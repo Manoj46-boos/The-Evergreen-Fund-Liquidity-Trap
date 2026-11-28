@@ -106,6 +106,9 @@ tools/stitch-dolly.mjs
 # 100-judge panel BEFORE/AFTER deliverables (PNGs, metrics — not repo content)
 download/before-after/
 
-# U-10 harness runtime artifacts
-evidence/
+# U-10 harness runtime artifacts — but the panel's Program B-F evidence set
+# (evidence/programs/, the 44 labeled BEFORE_/AFTER_ renders) IS repo content:
+# the Panel Acceptance Report's evidence index names this directory.
+evidence/*
+!evidence/programs/
 novelty-report.json
