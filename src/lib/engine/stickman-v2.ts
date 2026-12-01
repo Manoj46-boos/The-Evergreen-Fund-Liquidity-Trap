@@ -3730,7 +3730,14 @@ export function drawStickmanV2(
     // 6px screen floor — the U-16 ink law's accent weight, the same value
     // the kicker rule and the % rule carry. One of the four hooks that
     // make the silhouette nameable at phone scale.
-    ctx.lineWidth = featureFloor(6);
+    // PANEL FIX (round 2 — D-17 POSTER-FACE PARITY): the 6px floor is a
+    // FEED floor. At the poster's hero rigs the lens radius grows with the
+    // face while the rim stayed pinned at 6 screen px — the wire read as a
+    // thick filled ring ("opaque amber discs", not glasses) on the very
+    // frames that earn the click. The rim keeps its 6px floor below rig 2
+    // and above it scales with the lens (capped at 22% of the lens radius),
+    // so the wire reads as a wire at every scale.
+    ctx.lineWidth = Math.min(featureFloor(6), lensHost * 0.22);
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(-14 + eyeDX, -5.5, lensHost, 0, Math.PI * 2);
@@ -3742,10 +3749,18 @@ export function drawStickmanV2(
     // the left lens' upper-left quadrant (ONE glint, not two — a glint on
     // every lens is a spreadsheet). The accent reads at 320px as the
     // glasses' one lit point.
+    // PANEL FIX (D-17 parity): the glint weight follows the same law —
+    // 3.5px feed floor, proportion-capped (13% of the lens radius) at hero
+    // rigs, so the poster's one lit point is a glint, not a cyan blot.
     ctx.strokeStyle = PALETTE.upVivid;
-    ctx.lineWidth = featureFloor(3.5);
+    ctx.lineWidth = Math.min(featureFloor(3.5), lensHost * 0.13);
+    // PANEL FIX (D-17 parity, part 2): the glint's RADIUS rides the lens
+    // (0.62) — at hero rigs the arc swept ~90 screen px and read as a cyan
+    // streak across the lens. The radius caps at 0.5/scale (≈20px arc at
+    // rig 2.5) so the lit point stays a point; below rig 1 the cap exceeds
+    // 0.62 and the certified feed read is untouched.
     ctx.beginPath();
-    ctx.arc(-14 + eyeDX, -5.5, lensHost * 0.62, Math.PI * 1.12, Math.PI * 1.38);
+    ctx.arc(-14 + eyeDX, -5.5, lensHost * Math.min(0.62, 0.5 / Math.max(0.8, scale)), Math.PI * 1.12, Math.PI * 1.38);
     ctx.stroke();
     ctx.strokeStyle = PALETTE.goldDeep;
     ctx.lineWidth = featureFloor(6);

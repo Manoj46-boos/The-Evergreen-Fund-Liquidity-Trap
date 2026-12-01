@@ -143,13 +143,22 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // 1.6s cap); amplitudes keep the certified per-family calibration
   // (bigText 0.34, stampCard 0.30-0.32 — the wide-reading-column scenes run
   // gentler and let the face carry the emotion; the guard sweep referees).
-  'c1-question': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.paradox, px: 1390, py: 560 },  // ch1 pivot — "the exit button works — at the size you need?"
+  // PANEL FIX (100-judge review round 2): the A-1 editorial flip moved the
+  // host to 0.52-0.62W and the reading column to 130..1160 — a push pivoted
+  // at the old px=1390 slides the column's x=130 edge to −130px at the peak
+  // (the headline clipped mid-glyph at the frame edge, reaction windows are
+  // guard-exempt so the sweep never caught it). All wide-reading-column
+  // reaction keys re-anchor to the certified pivot class (px 620, amp 0.30
+  // — the same calibration the c2/c3/c6 entries ship): the push leans INTO
+  // the type, the column stays on screen (x≈33 at peak), the face still
+  // carries the emotion.
+  'c1-question': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },  // ch1 pivot — "the exit button works — at the size you need?"
   'c2-launchcount': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },                  // ch2 pivot — "A LAUNCH COUNT — not assets"
   'c3-contract': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },                     // ch3 pivot — "COMPARE THE CONTRACT"
-  'c4-trade': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.paradox, px: 1390, py: 560 },    // THE TWIST — "Not a contradiction. It is the trade."
-  'c5-both': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1390, py: 560 },        // the paradox resolve — "Both — at different dates."
+  'c4-trade': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },    // THE TWIST — "Not a contradiction. It is the trade."
+  'c5-both': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },        // the paradox resolve — "Both — at different dates."
   'c6-transfer': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },                     // ch6 pivot — "NAV MOVES VALUE"
-  'c7-correct': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.paradox, px: 1390, py: 560 },  // ch7 pivot — "An efficient implementation tool"
+  'c7-correct': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },  // ch7 pivot — "An efficient implementation tool"
   'c9-window': { atFrac: 0.32, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 620, py: 560 },     // the final takeaway — "5% ≠ YOUR EXIT"
 };
 

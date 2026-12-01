@@ -423,7 +423,11 @@ export function statRevealScene(g: SceneCtx): void {
       ctx.fillText('invested in a semi-liquid fund', rx, ry + 114);
       ctx.globalAlpha = resolveP;
       ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText('your exit, before any change in value or applicable fees', rx, ry + 114);
+      // PANEL FIX (U-15b): the swap-in line drew bare — at 40px it ran past
+      // the right frame edge under the cold-open dolly ("applicable fee|").
+      // Same width cap the $50,000 register already uses: squeeze-to-fit
+      // inside the slot's own column, never past the frame bound.
+      ctx.fillText('your exit, before any change in value or applicable fees', rx, ry + 114, Math.min(880, W - rx - 36));
       ctx.restore();
       ry += 120 * 0.52 + 52 + 50 + 34;
     }
