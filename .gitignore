@@ -112,3 +112,6 @@ download/before-after/
 evidence/*
 !evidence/programs/
 novelty-report.json
+# clip/master render intermediates (regenerated every run)
+.clip-frames/
+.master-frames/
