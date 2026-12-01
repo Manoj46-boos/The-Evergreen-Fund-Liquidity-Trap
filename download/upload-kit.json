@@ -1,0 +1,275 @@
+{
+  "film": {
+    "shippingCut": "first-upload",
+    "shippingCutLabel": "FIRST-UPLOAD CUT",
+    "shippingCutNote": "ships FIRST — the cold open + the structural shift + the audit + the conclusion (the panel-endorsed first video)",
+    "firstUploadChapters": [
+      "The number that changes the question",
+      "A structural shift, not a product fad",
+      "The eight-question liquidity audit",
+      "The conclusion: liquidity is a system"
+    ],
+    "earnedFollowUp": {
+      "cut": "full",
+      "label": "EXTENDED CUT",
+      "note": "the full 26.4-minute film — ships after the first cut earns it",
+      "gate": "ship when the first cut has earned it (retention + subs baseline)"
+    },
+    "titleOptions": [
+      "The Evergreen Fund Liquidity Trap: What \"Semi-Liquid\" Really Means",
+      "Evergreen Funds: The 5% Liquidity Number Most Investors Misread",
+      "What \"Quarterly Liquidity\" Actually Means in Semi-Liquid Funds (Evidence-Led)"
+    ],
+    "recommendedTitle": "Evergreen Funds: The 5% Liquidity Number Most Investors Misread",
+    "descriptionHook": "The full film: the five percent that is a limit on the fund, not your allowance — four wrappers, three 2026 case files, one audit.",
+    "chapters": "the shipping cut's chapter cards are the YouTube chapters",
+    "tags": [
+      "evergreen fund",
+      "semi-liquid funds",
+      "interval fund",
+      "liquidity trap",
+      "non-traded REIT",
+      "private credit",
+      "net asset value",
+      "redemption",
+      "proration",
+      "investing education",
+      "BCRED",
+      "fund liquidity"
+    ]
+  },
+  "shorts": [
+    {
+      "slot": 1,
+      "shortTitle": "5% of the fund — not 5% of yours.",
+      "native": "text",
+      "durS": 40,
+      "youtubeTitle": "$1,000,000 becomes $50,000. The 5% trap in 40 seconds.",
+      "description": "The 5% is a limit on the FUND — not your withdrawal allowance. Everyone asks, everyone prorates.\n\nThe full film: the five percent that is a limit on the fund, not your allowance — four wrappers, three 2026 case files, one audit.\nFull film: The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means — 26 minutes, evidence-led, every number dated and sourced.\n\n• $1,000,000 becomes a $50,000 exit\n• the 5% is a fund-level cap",
+      "hashtags": [
+        "#semiliquid",
+        "#evergreenfund",
+        "#liquidity"
+      ],
+      "pinnedComment": "Would you have read \"5% quarterly liquidity\" as YOUR 5%? Be honest — most investors do. The full film breaks the exact mechanism.",
+      "tags": [
+        "evergreen fund",
+        "semi-liquid funds",
+        "interval fund",
+        "liquidity trap",
+        "non-traded REIT",
+        "private credit",
+        "net asset value",
+        "redemption",
+        "proration",
+        "investing education",
+        "BCRED",
+        "fund liquidity",
+        "proration explained",
+        "fund shares"
+      ]
+    },
+    {
+      "slot": 2,
+      "shortTitle": "They asked for 10%. Half got paid.",
+      "native": "stats",
+      "durS": 38,
+      "youtubeTitle": "They asked for 10%. Half got paid. Here is the plumbing.",
+      "description": "REQUESTED ≠ FULFILLED. The other half is still invested — on terms the board re-sets every offer.\n\nThe full film: the five percent that is a limit on the fund, not your allowance — four wrappers, three 2026 case files, one audit.\nFull film: The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means — 26 minutes, evidence-led, every number dated and sourced.\n\n• REQUESTED ≠ FULFILLED\n• the other half is still invested",
+      "hashtags": [
+        "#semiliquid",
+        "#evergreenfund",
+        "#liquidity"
+      ],
+      "pinnedComment": "The proration math is the part nobody reads until their own exit lands in it. Full film has the worked example.",
+      "tags": [
+        "evergreen fund",
+        "semi-liquid funds",
+        "interval fund",
+        "liquidity trap",
+        "non-traded REIT",
+        "private credit",
+        "net asset value",
+        "redemption",
+        "proration",
+        "investing education",
+        "BCRED",
+        "fund liquidity",
+        "redemption policy",
+        "fund mechanics"
+      ]
+    },
+    {
+      "slot": 3,
+      "shortTitle": "BCRED met every request. Then it didn’t.",
+      "native": "text",
+      "durS": 42,
+      "youtubeTitle": "BCRED met every request. Then it didn’t. The 2026 case file.",
+      "description": "Q1: upsized to 7%, all fulfilled. Q2: 10% asked, 5% paid. Dates and denominators on every number.\n\nThe full film: the five percent that is a limit on the fund, not your allowance — four wrappers, three 2026 case files, one audit.\nFull film: The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means — 26 minutes, evidence-led, every number dated and sourced.\n\n• Q1: upsized to 7%, all fulfilled\n• Q2: 10% asked, 5% paid",
+      "hashtags": [
+        "#semiliquid",
+        "#evergreenfund",
+        "#liquidity"
+      ],
+      "pinnedComment": "Same fund, two quarters, two outcomes. The full film walks all three 2026 case files with the filings.",
+      "tags": [
+        "evergreen fund",
+        "semi-liquid funds",
+        "interval fund",
+        "liquidity trap",
+        "non-traded REIT",
+        "private credit",
+        "net asset value",
+        "redemption",
+        "proration",
+        "investing education",
+        "BCRED",
+        "fund liquidity",
+        "BCRED",
+        "case study",
+        "2026"
+      ]
+    },
+    {
+      "slot": 4,
+      "shortTitle": "NAV 100. Real value 90.",
+      "native": "text",
+      "durS": 40,
+      "youtubeTitle": "NAV says 100. The real value is 90. Who pays the gap?",
+      "description": "Exit before the mark and the stayers pay. NAV lag is not a rounding error — it transfers value.\n\nThe full film: the five percent that is a limit on the fund, not your allowance — four wrappers, three 2026 case files, one audit.\nFull film: The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means — 26 minutes, evidence-led, every number dated and sourced.\n\n• the gap = who bears it\n• exit before the mark, stayers pay",
+      "hashtags": [
+        "#semiliquid",
+        "#evergreenfund",
+        "#liquidity"
+      ],
+      "pinnedComment": "The NAV 100/90 gap is the film’s most-shared section. Who bears it depends on WHEN you leave.",
+      "tags": [
+        "evergreen fund",
+        "semi-liquid funds",
+        "interval fund",
+        "liquidity trap",
+        "non-traded REIT",
+        "private credit",
+        "net asset value",
+        "redemption",
+        "proration",
+        "investing education",
+        "BCRED",
+        "fund liquidity",
+        "NAV lag",
+        "mark to model"
+      ]
+    },
+    {
+      "slot": 5,
+      "shortTitle": "The 8-question liquidity audit.",
+      "native": "text",
+      "durS": 45,
+      "youtubeTitle": "The 8-question liquidity audit. Screenshot this.",
+      "description": "Obligation. Denominator. Cash. Stress. Eight questions before any semi-liquid allocation.\n\nThe full film: the five percent that is a limit on the fund, not your allowance — four wrappers, three 2026 case files, one audit.\nFull film: The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means — 26 minutes, evidence-led, every number dated and sourced.\n\n• Obligation. Denominator. Cash. Stress.\n• screenshot the eight words",
+      "hashtags": [
+        "#semiliquid",
+        "#evergreenfund",
+        "#liquidity"
+      ],
+      "pinnedComment": "Save this one — the eight questions (and the four wrappers they map to) are the film’s core framework.",
+      "tags": [
+        "evergreen fund",
+        "semi-liquid funds",
+        "interval fund",
+        "liquidity trap",
+        "non-traded REIT",
+        "private credit",
+        "net asset value",
+        "redemption",
+        "proration",
+        "investing education",
+        "BCRED",
+        "fund liquidity",
+        "due diligence",
+        "checklist"
+      ]
+    },
+    {
+      "slot": 6,
+      "shortTitle": "A redemption window is not an exit.",
+      "native": "text",
+      "durS": 36,
+      "youtubeTitle": "A redemption window is not an exit. 5% ≠ YOUR EXIT.",
+      "description": "The window opens. The capacity may not be yours. Understand the queue before you buy the yield.\n\nThe full film: the five percent that is a limit on the fund, not your allowance — four wrappers, three 2026 case files, one audit.\nFull film: The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means — 26 minutes, evidence-led, every number dated and sourced.\n\n• 5% ≠ YOUR EXIT\n• understand the queue first",
+      "hashtags": [
+        "#semiliquid",
+        "#evergreenfund",
+        "#liquidity"
+      ],
+      "pinnedComment": "5% ≠ YOUR EXIT — the whole film in four words. The queue is the risk, not the calendar.",
+      "tags": [
+        "evergreen fund",
+        "semi-liquid funds",
+        "interval fund",
+        "liquidity trap",
+        "non-traded REIT",
+        "private credit",
+        "net asset value",
+        "redemption",
+        "proration",
+        "investing education",
+        "BCRED",
+        "fund liquidity",
+        "5 percent rule",
+        "liquidity risk"
+      ]
+    }
+  ],
+  "ladder": [
+    {
+      "week": 1,
+      "slotISO": "2026-11-24",
+      "weekday": "Tuesday",
+      "shortSlot": 1,
+      "funnelTo": "The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means"
+    },
+    {
+      "week": 1,
+      "slotISO": "2026-11-27",
+      "weekday": "Friday",
+      "shortSlot": 2,
+      "funnelTo": "The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means"
+    },
+    {
+      "week": 2,
+      "slotISO": "2026-12-01",
+      "weekday": "Tuesday",
+      "shortSlot": 3,
+      "funnelTo": "The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means"
+    },
+    {
+      "week": 2,
+      "slotISO": "2026-12-04",
+      "weekday": "Friday",
+      "shortSlot": 4,
+      "funnelTo": "The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means"
+    },
+    {
+      "week": 3,
+      "slotISO": "2026-12-08",
+      "weekday": "Tuesday",
+      "shortSlot": 5,
+      "funnelTo": "The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means"
+    },
+    {
+      "week": 3,
+      "slotISO": "2026-12-11",
+      "weekday": "Friday",
+      "shortSlot": 6,
+      "funnelTo": "The Evergreen Fund Liquidity Trap — What \"Semi-Liquid\" Really Means"
+    }
+  ],
+  "discipline": [
+    "two Shorts per week (Tuesday + Friday) — the audit’s funnel cadence",
+    "every description closes on the long film (the funnel line ships in the kit)",
+    "the pinned comment lands within 10 minutes of upload (comment economy)",
+    "after the six-Short set, rotate titles from film.titleOptions on a 6-week cooling gap",
+    "levers: scroll-stopping first frame (U-22/U-23) + 45%+ AVD (Phase 2-4 scenes) + this ladder"
+  ]
+}
