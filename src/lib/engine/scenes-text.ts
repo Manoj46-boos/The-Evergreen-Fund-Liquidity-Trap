@@ -6,6 +6,7 @@
 import { clamp01, easeInOutSine, easeOutBack, easeOutCubic, easeOutQuad, impactSquash, landSettle, cardEnter, slamStrike } from './easing';
 import { PALETTE, TONE, card, rgba, roundRect, setFont, paintBg, scenePlate, chapterArch, glowBlob, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, NUM } from './theme';
 import { bokehField, lightRays, softBloom, sparkles, drawK3D, drawPct, drawPct3D, kMotifs, floatCoins, impactRing, microShake, dustBurst, camState } from './effects';
+import { wrapFreeColumn, chipLabelFit } from './theme';
 import { SceneCtx, declareOnScreenHeadline, reactionStart, beatExpressionOf } from './scene-context';
 import { reactionAt } from './scene-context';
 import { expressionPose } from './scenes-host';
@@ -91,9 +92,11 @@ export function bigTextScene(g: SceneCtx): void {
   const voSents = (g.beat.vo || '').match(/[^.!?]+[.!?]*/g)?.map((sx) => sx.trim()).filter(Boolean) ?? [];
   const effLines: string[] = [...lines];
   if (lines.length === 1 && voSents.length > 1) {
-    let sub2 = voSents[1];
-    if (sub2.length > 64) sub2 = sub2.slice(0, 63).replace(/[,;:\s]+\S*$/, '') + '…';
-    effLines.push(sub2);
+    // U3/P2-07: the support line carries the FULL second sentence — the old
+    // 64-character slice (ellipsis mid-clause) is retired; the line FITS by
+    // measured wrap into the free column (below), and any residual cut
+    // announces itself with a designed ellipsis (the caption doctrine).
+    effLines.push(voSents[1]);
   }
   declareOnScreenHeadline(effLines.join(' '));
   // P2 density payload (100-judge dossier, Prototype 8-2 — THE STATEMENT
@@ -211,12 +214,25 @@ export function bigTextScene(g: SceneCtx): void {
     if (cur) stmtRows.push(cur);
   }
   // the gold support line (line 2 / the D-08 sentence) fits the same column
+  // U3/P2-07: MEASURED WRAP — the support line wraps into the statement's
+  // own free column (COL_X..COL_R), the column whose right edge is the
+  // certified host-cone bound (the reaction close-up's head band starts at
+  // COL_R — the close-up lives at x=1390). No single-line draw can run
+  // into the head band again; two rows max, a designed ellipsis announces
+  // any residual cut.
   const gold = effLines[1] ?? '';
   setFont(ctx, 62, 600, FONT_DISPLAY);
   const goldM = ctx.measureText(gold).width;
   const goldSize = Math.max(40, Math.min(62, (62 * COL_W) / Math.max(1, goldM)));
+  const goldRowsAll = gold ? wrapFreeColumn(ctx, gold, COL_X, W, goldSize, 600, 0, COL_R / W, FONT_DISPLAY) : [];
+  const goldRows = chipLabelFitText(goldRowsAll, ctx, goldSize, FONT_DISPLAY);
   const stmtLead = stmtSize * 1.14;
-  const stmtY0 = H * 0.26 + stmtSize * 0.42; // the first row's baseline
+  // P2-26: at the camera's pull-out register the statement column takes its
+  // ALTERNATE vertical anchor (0.40H) — the pull-out band (camScale < 0.97)
+  // no longer leaves the lower half of the frame dead; the column re-centers
+  // and the underline/hosts keep their certified geometry below it.
+  const pullOut = camState.scale < 0.97;
+  const stmtY0 = H * (pullOut ? 0.40 : 0.26) + stmtSize * 0.42; // the first row's baseline
   const stmtBot = stmtY0 + (stmtRows.length - 1) * stmtLead;
   const goldY = stmtBot + 86;
   const drawBlock = (dx: number, alphaMul: number): void => {
@@ -257,11 +273,14 @@ export function bigTextScene(g: SceneCtx): void {
       ctx.fillText(ln, COL_X + dx, stmtY0 + ri * stmtLead);
     });
     if (gold) {
-      setFont(ctx, goldSize, 600, FONT_DISPLAY);
-      ctx.fillStyle = rgba(PALETTE.shadow, 0.18);
-      ctx.fillText(gold, COL_X + dx - 4, goldY);
-      ctx.fillStyle = PALETTE.goldDeep;
-      ctx.fillText(gold, COL_X + dx, goldY);
+      // U3: the wrapped support rows (never a single line into the head)
+      goldRows.forEach((ln, i) => {
+        setFont(ctx, goldSize, 600, FONT_DISPLAY);
+        ctx.fillStyle = rgba(PALETTE.shadow, 0.18);
+        ctx.fillText(ln, COL_X + dx - 4, goldY + i * (goldSize * 1.25));
+        ctx.fillStyle = PALETTE.goldDeep;
+        ctx.fillText(ln, COL_X + dx, goldY + i * (goldSize * 1.25));
+      });
     }
     ctx.restore();
   };
@@ -408,6 +427,51 @@ export function bigTextScene(g: SceneCtx): void {
 }
 
 // ── stampCard: "RECORD HIGHS — ACCURATE" ─────────────────────────────────────
+// ── REPORT PART 3 · U3 companion — the designed-cut row cap ─────────────────
+// The film's caption doctrine (report §4.4): a cut must announce itself with
+// a designed mark. Wraps longer than two rows cut on the second row's last
+// full word with an ellipsis — never a silent drop.
+function capRowsWithEllipsis(rows: string[], ctx: CanvasRenderingContext2D, size: number, font: string): string[] {
+  if (rows.length <= 2) return rows;
+  setFont(ctx, size, 600, font);
+  // measure against the FIRST row's width (the column bound the wrap used)
+  const bound = Math.max(ctx.measureText(rows[0]).width, 200);
+  let t2 = rows[1];
+  while (t2.length > 8 && ctx.measureText(t2 + '…').width > bound) t2 = t2.slice(0, -1).replace(/\s+\S*$/, '');
+  return [rows[0], t2 + '…'];
+}
+const chipLabelFitText = capRowsWithEllipsis;
+
+// ── REPORT PART 3 · U1 — THE REACTION-AWARE PAYOFF LAYOUT ─────────────────
+// One layout function, two positions: while a reaction window is live the
+// ribbon shifts right (+300px, clear of the close-up head band at 620±230)
+// and up (−70px, one band above it). Every element that keys off (cx, cy)
+// follows — no second drawing path.
+export function stampLayoutFor(rP: number, W: number, H: number) {
+  const reacting = rP > 0.02;
+  const shiftX = reacting ? 300 : 0; // 960 → 1260: clear of the head band (620 ± 230)
+  const shiftY = reacting ? -70 : 0;
+  return { cx: W / 2 + shiftX, cy: H * 0.44 + shiftY, shiftY, reacting };
+}
+
+// ── REPORT PART 3 · U2 — THE STAMP-HOST MEASURED-FIT LAW ──────────────────
+// Extends the stamp's measured fit to the host's body zone: shrink the stamp
+// type until the plate's left edge keeps a 48px channel to the host; if the
+// readable floor would be violated, the HOST steps right instead. Works for
+// every stamp — not a per-beat patch.
+export function stampSizeClearOfHost(
+  ctx: CanvasRenderingContext2D,
+  txt: string,
+  cx: number,
+  hostRightEdge: number,
+  W: number
+): number {
+  let size = 110;
+  const tw = (s: number) => { setFont(ctx, s, 700, FONT_DISPLAY); return ctx.measureText(txt).width; };
+  while (size > 56 && (cx - tw(size) / 2 - 60 < hostRightEdge + 48 || tw(size) > W - 320)) size -= 4;
+  return Math.max(56, size);
+}
+
 export function stampCardScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   // P1-2 + panel re-review: the stamp SLAMS — it gets the deep room (0.88)
@@ -425,12 +489,12 @@ export function stampCardScene(g: SceneCtx): void {
     const shake = microShake(t, 500, HERO.shakePx);
     if (shake.dx !== 0 || shake.dy !== 0) ctx.translate(shake.dx, shake.dy);
   }
-  const cx = W / 2;
-  // PHASE-0 round 2 (stampCard band went 23% -> 25%: the sub move alone
-  // left the 0.10-0.30H zone dead above the stamp). A kicker chip at
-  // 0.18H anchors the top — the stamp verdict needs a context line ("THE
-  // RECEIPTS" register: what is being stamped and why). The stamp holds
-  // 0.44H, the sub at cy+180 (~0.61H), the host envelope 0.667H+.
+  // U1: the reaction register is computed FIRST and lays the ribbon out —
+  // the payoff frame's layout is reaction-aware (stampLayoutFor above).
+  const rP0 = reactionAt(g.s.sceneKey, t, g.d);
+  const layout = stampLayoutFor(rP0, W, H);
+  const cx = layout.cx;
+  const cy = layout.cy;
   {
     const kp = clamp01((t - 150) / 450);
     if (kp > 0) {
@@ -439,21 +503,22 @@ export function stampCardScene(g: SceneCtx): void {
       const kx = String((s as any).kicker ?? 'THE CONTRACT — CHECK THE PLUMBING');
       setFont(ctx, 34, 700);
       const tw = ctx.measureText(kx).width;
-      // VAULT NOIR v3 — dark glass kicker with a brass edge
+      // U1: the kicker chip's centerline follows the ribbon's cx and rides
+      // the ribbon's vertical shift (one layout, two positions).
+      const kY = H * 0.18 + layout.shiftY;
       ctx.fillStyle = 'rgba(7,14,30,0.82)';
-      roundRect(ctx, W / 2 - tw / 2 - 30, H * 0.18 - 30, tw + 60, 60, 30);
+      roundRect(ctx, cx - tw / 2 - 30, kY - 30, tw + 60, 60, 30);
       ctx.fill();
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = rgba(PALETTE.gold, 0.65);
-      roundRect(ctx, W / 2 - tw / 2 - 30, H * 0.18 - 30, tw + 60, 60, 30);
+      roundRect(ctx, cx - tw / 2 - 30, kY - 30, tw + 60, 60, 30);
       ctx.stroke();
       ctx.fillStyle = PALETTE.goldInk;
       ctx.textAlign = 'center';
-      ctx.fillText(kx, W / 2, H * 0.18 + 10);
+      ctx.fillText(kx, cx, kY + 10);
       ctx.restore();
     }
   }
-  const cy = H * 0.44;
   const ap = clamp01(t / 500);
   // A-2 (the press clock — hoisted above the stamp draw): the host's palms
   // land at 470ms; the plate yields 3px under the press through the window.
@@ -495,8 +560,14 @@ export function stampCardScene(g: SceneCtx): void {
     // D-13 fit law on the stamp: the 110px word MEASURES and shrinks until
     // the plate fits the frame with its margins — a long verdict can never
     // ship its frame (and the A-2 palm edge) past the frame bound again.
-    setFont(ctx, 110, 700, FONT_DISPLAY);
-    let stampSize = 110;
+    // U2: the HOST edge joins the measured fit — the stamp shrinks until the
+    // plate's left edge keeps a 48px channel to the standing host's body
+    // zone (host at W*0.19, body ≈ ±96 at rig 1.6), not just the frame
+    // edges. The floor-guarded remainder steps the HOST right instead
+    // (hostX below) — the word is never buried behind its own presenter.
+    const hostRight = W * 0.19 + 96;
+    let stampSize = stampSizeClearOfHost(ctx, txt, cx, hostRight, W);
+    setFont(ctx, stampSize, 700, FONT_DISPLAY);
     while (stampSize > 56 && ctx.measureText(txt).width > W - 320) {
       stampSize -= 4;
       setFont(ctx, stampSize, 700, FONT_DISPLAY);
@@ -635,12 +706,11 @@ export function stampCardScene(g: SceneCtx): void {
   }
   // host nodding
   const hp = clamp01((t - 900) / 600);
-  // ── U3/D23 (STANDARD MARKET VISUAL REVIEW — THE FINAL TAKEAWAY'S FACE):
-  // c9-window ("5% ≠ YOUR EXIT") runs the reaction window — the stamp
-  // host TAKES the frame at rig 3.1 / faceScale 1.8 while the director's
-  // push + veil close in. The verdict gets a face.
-  const rP = reactionAt(g.s.sceneKey, t, g.d);
-  if (rP > 0.02) {
+  // ── U1 (the payoff's reaction register — computed once, above): the
+  // c9-window close-up keeps his zone while the ribbon has ALREADY moved
+  // clear of the head band (stampLayoutFor). rP re-reads the same clock.
+  const rP = rP0;
+  if (layout.reacting) {
     const r0 = reactionStart(g.s.sceneKey, t, g.d);
     const pose = Stickman.poseAt(t, { gesture: 'serious', speaking: false, glanceBias: 0.9 });
     const posed = r0 >= 0 ? heroTake(pose, t, r0) : pose;
@@ -678,6 +748,13 @@ export function stampCardScene(g: SceneCtx): void {
     const alpha = Math.max(hp, clamp01((t - 120) / 380));
     // the plate's left band — the reachable edge (the plate spans
     // ±(tw/2+60) about cx; the host stands at W*0.19)
+    // U2b: if the fitted verdict still cannot keep its 48px channel from
+    // the host's body zone, the HOST steps right (capped at W*0.30) —
+    // the floor-guarded remainder of the measured-fit law.
+    let hostX = W * 0.19;
+    if (cx - tw / 2 - 60 < W * 0.19 + 144) {
+      hostX = Math.min(W * 0.30, cx - tw / 2 - 230);
+    }
     const plateEdgeX = cx - tw / 2 - 40;
     registerRect('stampCard:plateEdge', plateEdgeX - 26, cy - 80, 52, 160, 'contact');
     if (t >= pressT0) {
@@ -688,7 +765,7 @@ export function stampCardScene(g: SceneCtx): void {
     // rest of the beat (the press pose relaxes; the solved near hand stays
     // ON the plate — the dwell rule's 40% floor is honest at every beat
     // length, short stamp beats included).
-    drawStickmanV2(ctx, W * 0.19, H * 0.597, 1.6, t, {
+    drawStickmanV2(ctx, hostX, H * 0.597, 1.6, t, {
       pose, alpha, look: 0.6, parallax: true,
       contact: t >= pressT0
         // easeAt 120: the press approach is 210ms — the palm is on the plate
@@ -917,7 +994,9 @@ export function quoteCardScene(g: SceneCtx): void {
       const label = qPayoff.label ?? 'the share that leaves';
       setFont(ctx, 34, 700);
       const numW = ctx.measureText(String(qPayoff.gold)).width;
-      setFont(ctx, 26, 600);
+      // U15: the label measures at its raised 30px face — the chip plate
+      // grows with the type (the measured-fit law).
+      setFont(ctx, 30, 600);
       const labW = ctx.measureText(label).width;
       const chipW = numW + labW + 96;
       const chX = ruleX, chY = footY + 34;
@@ -939,7 +1018,9 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.fillStyle = PALETTE.goldDeep;
       ctx.textAlign = 'left';
       ctx.fillText(String(qPayoff.gold), chX, chY + 30);
-      setFont(ctx, 26, 600);
+      // U15/P2-24 class: the quote chip's label rises to the 30px floor
+      // (was 26 — the audit's sub-floor type class).
+      setFont(ctx, 30, 600);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.fillText(label, chX + numW + 18, chY + 29);
       ctx.restore();
@@ -955,7 +1036,10 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const kS = H * 0.30;
-      const kx = W * 0.795, ky = H * 0.52;
+      // U13/P2-16: the brand K draws at the quote column's RIGHT MARGIN
+      // (0.70W) — the 0.795W slot put it behind the standing host's legs,
+      // reading as an X-artifact on three quote beats.
+      const kx = W * 0.70, ky = H * 0.52;
       ctx.beginPath();
       ctx.moveTo(kx - kS * 0.40, ky - kS);
       ctx.lineTo(kx - kS * 0.40, ky + kS);
@@ -1373,7 +1457,14 @@ export function commentPromptScene(g: SceneCtx): void {
     // frame ("the market side, honestly" clipped mid-word). Every bubble
     // now clamps INSIDE the safe margins after its own measured width.
     const halfBW = tw / 2 + 26 + AV;
-    const x = Math.max(halfBW + 34, Math.min(W * (0.14 + (i % 3) * 0.3) + Math.sin(t / 1300 + i * 2.1) * 14, W - halfBW - 34));
+    // U3/P2-05: the clamp respects the HOST CONE, not just the frame edge —
+    // the host's body cone starts at W*0.83 − 130; no bubble ever runs
+    // behind him again.
+    const hostLeft = W * 0.83 - 130;
+    const x = Math.max(halfBW + 34, Math.min(
+      W * (0.14 + (i % 3) * 0.3) + Math.sin(t / 1300 + i * 2.1) * 14,
+      Math.min(W - halfBW - 34, hostLeft - halfBW - 24)
+    ));
     const y = H * (0.52 + (i % 2) * 0.14) + Math.cos(t / 1100 + i) * 10;
     const toneCol = i % 2 ? PALETTE.up : PALETTE.gold;
     ctx.save();
@@ -1480,7 +1571,8 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.globalAlpha = hhp;
       drawNextVideoHook(ctx, nx + 24, ny + 24, cardW - 48, 250, t);
       // the loop's caption — the film's own question, verbatim
-      setFont(ctx, 24, 700);
+      // U15/P2-12: the caption rises to the 30px floor (was 24).
+      setFont(ctx, 30, 700);
       ctx.fillStyle = '#C9D8F2';
       ctx.textAlign = 'left';
       ctx.fillText('THE NEXT FILM OPENS ON THE SAME QUESTION', nx + 44, ny + 258);
@@ -1495,7 +1587,9 @@ export function endScreenScene(g: SceneCtx): void {
     if (shp > 0) {
       ctx.save();
       ctx.globalAlpha = ap * shp;
-      setFont(ctx, 22, 700);
+      // U15/P2-12: START HERE rises to the 30px floor (was 22); the chip
+      // grows with the raised face.
+      setFont(ctx, 30, 700);
       const shW = ctx.measureText('START HERE').width + 66;
       const shX = nx + cardW - shW - 40, shY = ny + 44;
       registerRect('endScreen:startHere', shX - 4, shY - 4, shW + 8, 42);
@@ -1511,10 +1605,10 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.stroke();
       ctx.fillStyle = PALETTE.up;
       ctx.beginPath();
-      ctx.arc(shX + 22, shY + 17, 7, 0, Math.PI * 2);
+      ctx.arc(shX + 24, shY + 19, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText('START HERE', shX + 38, shY + 24);
+      ctx.fillText('START HERE', shX + 42, shY + 27);
       ctx.restore();
     }
   }
@@ -1566,13 +1660,14 @@ export function endScreenScene(g: SceneCtx): void {
     ctx.stroke();
     ctx.restore();
   }
-  setFont(ctx, 27, 700, FONT_UI);
+  // U15/P2-12: NEXT WEEK rises to the 30px floor (was 27).
+  setFont(ctx, 30, 700, FONT_UI);
   ctx.fillStyle = PALETTE.goldDeep;
   ctx.fillText('NEXT WEEK', nx + 24, ny + 382);
   // the next title — one measured line (fitCheck keeps the card's edge;
-  // the F-2 card width is the measure)
-  setFont(ctx, 28, 600);
-  const ntSize = fitCheck(ctx, [nextVideoTitle], 28, 20, cardW - 100, FONT_UI);
+  // the F-2 card width is the measure). U15: the fit floor rises 20 → 30.
+  setFont(ctx, 30, 600);
+  const ntSize = fitCheck(ctx, [nextVideoTitle], 30, 30, cardW - 100, FONT_UI);
   setFont(ctx, ntSize, 600);
   ctx.fillStyle = PALETTE.ink;
   ctx.fillText(nextVideoTitle, nx + 24, ny + 408);

@@ -32,7 +32,7 @@
  */
 
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont } from './theme';
-import { drawPct } from './effects';
+import { drawPct, drawPct3D } from './effects';
 import { POSES } from './stickman';
 // U-04 — ONE COSTUME LAW: the poster renders through the SAME drawHost
 // wrapper the film stages with — the packaging costume and the film
@@ -258,70 +258,83 @@ export function drawThumbnail(
   const { goldDisplay: BRASS, gold: GOLD, goldDeep: BRASSD, ink: INK, upVivid: ICE, down: CORAL, downVivid: CORALV } = PALETTE;
   const v = THUMB_VARIANTS[Math.min(variant, THUMB_VARIANTS.length - 1) as 0 | 1 | 2 | 3 | 4 | 5];
 
-  // ── v0 — THE PULL (the v3 control, kept) ────────────────────────────────
+  // ── v0 — THE PULL (control) — U18 RE-STAGE ────────────────────────────
+  // Report Part 3 · U18: the premium packaging pattern (Sprouts / How Money
+  // Works) — CHARACTER LEFT (large, rig 2.9) · OBJECT CENTER (the struck
+  // brass glyph with its pulled 5% slice) · VERDICT RIGHT (stacked top-right
+  // at 84px) · the small chip bottom-right at 44px. The v3 control's host
+  // was a half-cropped afterthought at the left edge (P2-13) in his own
+  // film's packaging.
   if (variant === 0) {
     vaultCanvas(ctx, W, H);
-    const cx = W * 0.40, cy = H * 0.55, R = H * 0.30;
-    brassDisc(ctx, cx, cy, R);
-    // the 5% slice — pulled OUT along the pull vector (capacity + proration)
-    const pull = 0.16;
-    const a0 = -Math.PI * 0.14, a1 = Math.PI * 0.06;
+    // U18: the re-stage draws on the FILM'S 1920x1080 design grid (the
+    // report's coordinates) and scales to the packaging canvas — the
+    // proportions hold at any thumbnail size.
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate((a0 + a1) / 2);
-    ctx.rotate(-(a0 + a1) / 2);
-    const sx = Math.cos((a0 + a1) / 2) * R * pull * 2.2;
-    const sy = Math.sin((a0 + a1) / 2) * R * pull * 2.2;
-    ctx.translate(sx, sy);
-    ctx.fillStyle = ICE;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, R * 1.02, a0, a1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(1, 4, 12, 0.5)';
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    ctx.restore();
-    const sliceGlowX = cx + Math.cos((a0 + a1) / 2) * R * (1 + pull * 2.2);
-    const sliceGlowY = cy + Math.sin((a0 + a1) / 2) * R * (1 + pull * 2.2);
-    const sg = ctx.createRadialGradient(sliceGlowX, sliceGlowY, 4, sliceGlowX, sliceGlowY, R * 0.7);
-    sg.addColorStop(0, 'rgba(65, 216, 239, 0.4)');
-    sg.addColorStop(1, 'rgba(65, 216, 239, 0)');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.arc(sliceGlowX, sliceGlowY, R * 0.7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(1, 4, 12, 0.5)';
-    ctx.beginPath();
-    ctx.ellipse(cx - 10, cy + R * 1.16, R * 0.9, R * 0.14, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // CHARACTER: the host, braced, pulling the slice with a rope
+    ctx.scale(W / 1920, H / 1080);
+    // THE OBJECT — center: the film's own 3-D % glyph (drawPct3D), grow=1,
+    // with the pulled ice slice riding its base (the signature asset).
+    drawPct3D(ctx, 890, 400, 210, 1, 3600, true, 0, 0, -1);
     {
-      const SC = 2.5;
-      const fx = W * 0.14;
-      const fy = H * 1.24;
-      const handX = fx + 118 * SC;
-      const handY = fy - 171 * SC;
-      ctx.strokeStyle = 'rgba(234, 242, 255, 0.8)';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(handX, handY);
-      ctx.quadraticCurveTo(W * 0.30, H * 0.62, sliceGlowX, sliceGlowY + 8);
-      ctx.stroke();
+      // the pulled 5% slice — the cold open's own wedge grammar at the
+      // glyph's base (the asset the film established; the packaging keeps it)
+      const sr = 84;
       ctx.save();
-      ctx.translate(fx, fy);
-      ctx.scale(SC, SC);
-      drawHost(ctx, 0, 0, 1, 3600, {
-        pose: POSES.pointR,
-        faceScale: 1.0,
-        look: 0.5, parallax: false,
-      }, 7);
+      ctx.translate(890, 400 + 210 * 0.72);
+      ctx.rotate(-0.06);
+      ctx.fillStyle = ICE;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, sr, -0.35, 0.22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(1, 4, 12, 0.5)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
       ctx.restore();
+      // the pull glow — the slice reads as JUST sheared free
+      const sg = ctx.createRadialGradient(930, 590, 4, 930, 590, sr * 1.4);
+      sg.addColorStop(0, 'rgba(65, 216, 239, 0.4)');
+      sg.addColorStop(1, 'rgba(65, 216, 239, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(930, 590, sr * 1.4, 0, Math.PI * 2);
+      ctx.fill();
     }
-    punchBlock(ctx, W, H, v.punch, Math.round(W * 0.555), H * 0.30, W - 45 - Math.round(W * 0.555));
-    badgeBlock(ctx, W, H, v.badge, 36, H - 205 - 42, 'right');
+    // THE CHARACTER — large at the left third, rig 2.9, presenting AT the
+    // object (the host owns his third of the frame; no crop). Ground at
+    // 880 (design grid): the kit's 640 anchor top-cropped the egg dome at
+    // rig 2.9 — the P2-13 pass condition ("not a cropped afterthought")
+    // governs the anchor.
+    drawHost(ctx, 250, 880, 2.9, 3600, { pose: { ...POSES.present, headTilt: -4 }, look: 0.9, parallax: false }, 7);
+    // THE VERDICT — stacked top-right at 84px (white line 1, brass line 2)
+    setFont(ctx, 84, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.white;
+    ctx.textAlign = 'left';
+    ctx.fillText('5% ≠', 1180, 330);
+    ctx.fillStyle = BRASS;
+    ctx.fillText('YOUR EXIT', 1180, 430);
+    ctx.restore(); // back to canvas scale
+    // THE CHIP — bottom-right at 44px (the badge's own words)
+    setFont(ctx, 44, 700, FONT_DISPLAY);
+    const bw0 = ctx.measureText(v.badge.big).width;
+    setFont(ctx, 30, 700);
+    const lw0 = ctx.measureText(v.badge.label).width;
+    const cw0 = bw0 + lw0 + 96;
+    const chx0 = W - 60 - cw0, chy0 = H - 60 - 74;
+    ctx.fillStyle = 'rgba(7,14,30,0.85)';
+    roundRect(ctx, chx0, chy0, cw0, 74, 37);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = rgba(ICE, 0.5);
+    roundRect(ctx, chx0, chy0, cw0, 74, 37);
+    ctx.stroke();
+    setFont(ctx, 44, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.white;
+    ctx.fillText(v.badge.big, chx0 + 30, chy0 + 52);
+    setFont(ctx, 30, 700);
+    ctx.fillStyle = '#C9D8F2';
+    ctx.fillText(v.badge.label, chx0 + 30 + bw0 + 24, chy0 + 50);
   }
   // ── v1 — THE FACE CLOSE-UP (D-31: "the rig can draw one") ───────────────
   else if (variant === 1) {

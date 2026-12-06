@@ -628,7 +628,12 @@ function cameraV2(
   //      cut (a held, emptying frame). Style 2 now carries the apex-safe
   //      truck like styles 1/3 — the frame keeps moving through the cut.
   let charExit = 0;
-  if (groupDur > 1400 && !isFinalGroup) {
+  // P2-30 (report Part 2, fix "Skip"): the exit grammar SKIPS the short
+  // 2.5-4s beat class — an exit inside a beat that young reads as exit
+  // flicker (the frame starts leaving while the sentence is still landing).
+  // The four-style rotation keeps cycling on the beats long enough to read
+  // an exit (the U-14 rotation note above still holds for those).
+  if (groupDur > 4000 && !isFinalGroup) {
     const exitP = clamp01((gt - (groupDur - 420)) / 420);
     // 100-JUDGE VISUAL AUDIT (U-14 — STYLES 2/3 MUST APPEAR IN REELS): the
     // rotation keyed on groupIdx parity alone, so the sampled reels only
@@ -1361,11 +1366,16 @@ export function drawFrame(
     // registers stay put — the report's "on figure frames only": the
     // reading surfaces stay clean.
     const sceneType = beat.beat.scene.type;
+    // P2-27 (report Part 2, fix "Figure"): the FIGURE-frame register drops
+    // 0.5 → 0.3 — grain that textured the figure's own 3.5px ink line work
+    // fought the character at feed scale. 0.3 is the premium register the
+    // pipeline's own two-tier doctrine measured transcode-visible while
+    // leaving the ink crisp ("felt, not seen" — the report's benchmark).
     const grainAlpha =
       sceneType === 'bigText' || sceneType === 'stampCard' || sceneType === 'quoteCard' ? 0.15
       : ['host', 'divergeK', 'channelIntro', 'recapSplit', 'paradoxResolve',
          'ownerWorker', 'endScreen', 'commentPrompt', 'takeaways',
-         'statReveal', 'caseFiles', 'bullCase', 'systemMap'].includes(sceneType) ? 0.5
+         'statReveal', 'caseFiles', 'bullCase', 'systemMap'].includes(sceneType) ? 0.3
       : 0.22;
     drawGrain(ctx, W, H, grainAlpha, t);
   }

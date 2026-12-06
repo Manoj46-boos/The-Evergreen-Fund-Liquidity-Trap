@@ -497,6 +497,90 @@ export function chip(
   return w;
 }
 
+/**
+ * ── REPORT PART 3 · U3 — THE FREE-COLUMN TEXT LAW ─────────────────────────
+ * One measured wrapper: text wraps into the column LEFT of the host zone.
+ * The report's law: "text wraps into [margin, 0.74W] and the clamp respects
+ * the host cone, not just the frame edge". `rightFrac` lets a caller pin the
+ * column to its own certified host cone (bigText's reaction close-up lives
+ * at x=1390 — its cone starts at 0.604W, so bigText passes COL_R/W instead
+ * of the default 0.74 band that serves the 0.78W+ companion hosts).
+ * Used by bigText's support line, commentPrompt's bubbles and ownerWorker's
+ * panel lines — the three convicted sites (P2-05, P2-07, P2-11).
+ */
+export const HOST_ZONE_LEFT = 0.74; // of W — the companion host's body cone starts here
+
+export function wrapFreeColumn(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  colX: number,
+  W: number,
+  size: number,
+  weight: 300 | 400 | 600 | 700 = 400,
+  gutter = 60,
+  rightFrac: number = HOST_ZONE_LEFT,
+  font: string = FONT_UI
+): string[] {
+  setFont(ctx, size, weight, font);
+  const maxW = Math.max(200, W * rightFrac - gutter - colX);
+  return wrapWordsIn(ctx, text, maxW, size, weight, font);
+}
+
+/** Local measured word-wrap (the charts.wrapText semantics without the
+ *  module cycle — theme must not import charts). */
+function wrapWordsIn(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  size: number,
+  weight: 300 | 400 | 600 | 700,
+  font: string
+): string[] {
+  setFont(ctx, size, weight, font);
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const test = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; }
+    else cur = test;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+/**
+ * ── REPORT PART 3 · U6 — CHIP LABELS NEVER DROP A WORD SILENTLY ───────────
+ * Two measured rows; a third row's words are cut by a DESIGNED ellipsis on
+ * the second row (the film's caption doctrine: a cut announces itself) —
+ * never the silent slice() drop the audit convicted (P2-17).
+ */
+export function chipLabelFit(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  maxW: number,
+  size = 34,
+  weight: 300 | 400 | 600 | 700 = 600
+): string[] {
+  setFont(ctx, size, weight);
+  const rows = wrapWordsIn(ctx, label, maxW, size, weight, FONT_UI);
+  if (rows.length <= 2) return rows;
+  let s = rows[1];
+  while (s.length > 8 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1).replace(/\s+\S*$/, '');
+  return [rows[0], s + '…'];
+}
+
+/**
+ * ── REPORT PART 3 · U16 — THE SIGNATURE HOST AT FEED SCALE ────────────────
+ * Face-scale lift for every finance host: 1.0 at hero rigs (already
+ * readable), rising to 1.18 at the small staging band — so the glasses and
+ * eyes read at the 320px phone gate (P2-25). The rig already supports
+ * faceScale; the side hosts never passed it.
+ */
+export function feedFaceScale(scale: number): number {
+  return scale >= 2.0 ? 1.0 : Math.min(1.18, 1.0 + Math.max(0, 1.8 - scale) * 0.20);
+}
+
 /** Measures a chip's width without drawing. */
 export function chipWidth(
   ctx: CanvasRenderingContext2D,
@@ -995,16 +1079,19 @@ export function drawRoomRail(
       tags.forEach(([fx, label, col]) => {
         const tx = W * fx;
         ctx.fillStyle = rgba(col, 0.42);
-        roundRect(ctx, tx, fy - 10, 86, 34, 8);
+        roundRect(ctx, tx, fy - 12, 112, 40, 9);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.ink, 0.34);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, tx, fy - 10, 86, 34, 8);
+        roundRect(ctx, tx, fy - 12, 112, 40, 9);
         ctx.stroke();
+        // U15/P2-24: the rail's chip labels rise to the 26px furniture
+        // floor (was 20px — the audit's sub-floor type class); the plate
+        // grows to carry the raised face (measured, same law).
         ctx.fillStyle = rgba(PALETTE.ink, 0.62);
-        ctx.font = '700 20px Inter, sans-serif';
+        ctx.font = '700 26px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(label, tx + 43, fy + 14);
+        ctx.fillText(label, tx + 56, fy + 16);
       });
       // the LIVE dot — the tape is alive
       ctx.fillStyle = rgba(PALETTE.down, 0.55);
@@ -1153,16 +1240,16 @@ export function drawRoomRail(
       chips.forEach(([fx, label, col]) => {
         const tx = W * fx;
         ctx.fillStyle = rgba(col, 0.40);
-        roundRect(ctx, tx, fy - 10, 118, 36, 9);
+        roundRect(ctx, tx, fy - 12, 140, 42, 10);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.ink, 0.36);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, tx, fy - 10, 118, 36, 9);
+        roundRect(ctx, tx, fy - 12, 140, 42, 10);
         ctx.stroke();
         ctx.fillStyle = rgba(PALETTE.ink, 0.62);
-        ctx.font = '700 19px Inter, sans-serif';
+        ctx.font = '700 26px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(label, tx + 59, fy + 15);
+        ctx.fillText(label, tx + 70, fy + 16);
       });
     }
 

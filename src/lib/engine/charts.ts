@@ -969,12 +969,19 @@ export function barRow(
      *  silent legacy render. */
     t?: number;
     landT?: number;
+    /** P2-22 (report Part 2, fix "Value-label"): the value numeral the bar
+     *  NAMES, verbatim ("$15B") — overrides the computed "+N%" label. The
+     *  numeral binds to the DRAWN bar cap (the visible minimum fill), so a
+     *  small bar can never ship a floating label again. */
+    valueLabel?: string;
   }
 ): number {
   const { x, y, w, rowH, label, value, maxV, p, tone = 'up', suffix = '%' } = opts;
   const growE = easeOutQuad(clamp01(p / 0.55));
   const overshoot = easeOutBack(clamp01(p / 0.7));
-  const bw = Math.max(6, (value / maxV) * w * growE * (0.94 + 0.06 * overshoot));
+  // P2-22: the visible minimum fill rises 30 → 46px — a small bar reads as
+  // a BAR (fill + ink edge), not a stub its label floats beside.
+  const bw = Math.max(46, (value / maxV) * w * growE * (0.94 + 0.06 * overshoot));
   const c = TONE(tone).main;
   // PREMIUM UPGRADE FIX 3 (100-judge critique §5.1): bar data fills use the
   // VIVID data-ink (upVivid/downVivid) — one step brighter than tone.main so
@@ -1056,12 +1063,14 @@ export function barRow(
   if (landAge >= 0 && landAge < 380) {
     impactRing(ctx, x + (value / maxV) * w, by + 15, opts.t as number, opts.landT as number, 60, 1, c);
   }
-  // value text
+  // value text — P2-22: bound to the DRAWN cap (fillW), never floating;
+  // the bar's own valueLabel ("$15B") overrides the computed "+N%" when
+  // the beat declares one.
   const isGold = tone === 'gold';
   setFont(ctx, 34, 700);
   ctx.fillStyle = isGold ? PALETTE.goldDeep : muted ? PALETTE.ink : c;
   ctx.textAlign = 'left';
-  ctx.fillText(`+${value}${suffix}`, x + Math.max(30, bw) + 18, by + 25);
+  ctx.fillText(opts.valueLabel ?? `+${value}${suffix}`, x + bw + 18, by + 25);
   // optional tag chip
   if (opts.tag) {
     const ap = clamp01((p - 0.5) / 0.4);

@@ -183,8 +183,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('barsCompare', 'c2-assets', {
           bars: [
-            { label: '2018', value: 15, tone: 'muted', note: '$15B combined net assets' },
-            { label: '2025', value: 388, tone: 'up', note: '$388B combined net assets' },
+            { label: '2018', value: 15, tone: 'muted', note: '$15B combined net assets', valueLabel: '$15B' },
+            { label: '2025', value: 388, tone: 'up', note: '$388B combined net assets', valueLabel: '$388B' },
           ],
           title: 'US semi-liquid vehicles: net assets',
           source: 'Source: Federal Reserve staff note (FEDS), October 2026 — interval, tender-offer funds + non-traded perpetual BDCs',
@@ -393,7 +393,9 @@ export const SCRIPT: ChapterSpec[] = [
           'A tender-offer fund is different. The board determines whether to make an offer, when to make it and how large it should be. A quarterly pattern may be the expectation. It is not the same legal commitment as an interval fund\u2019s schedule.',
         pauseAfter: 650,
         scene: P('ownerWorker', 'c3-tender-board', {
-          left: { title: 'THE SCHEDULE', line: 'the interval fund\u2019s committed quarterly offer — a written obligation', tone: 'up' },
+          // U14/P2-29: eight-word panel reads — the captions wrap to ≤2 rows
+          // inside their band; the VO carries the full reasoning.
+          left: { title: 'THE SCHEDULE', line: 'the committed quarterly offer — a written obligation', tone: 'up' },
           right: { title: 'THE BOARD', line: 'the tender fund\u2019s discretion — whether, when, how large', tone: 'gold' },
         }),
       },
@@ -1046,8 +1048,8 @@ const CH7: ChapterSpec = {
         'An evergreen fund can simplify that. You make an allocation. The fund manages deployment, reinvestment and portfolio rebalancing. For an investor without a large private-markets operations team, that is valuable.',
       pauseAfter: 650,
       scene: P('ownerWorker', 'c7-answer', {
-        left: { title: 'YOU OPERATE', line: 'the drawdown path — unfunded commitments, reinvestment, rebalancing, all manual', tone: 'down' },
-        right: { title: 'THE FUND OPERATES', line: 'the evergreen path — one allocation, the machine does the work', tone: 'up' },
+        left: { title: 'YOU OPERATE', line: 'the drawdown path — commitments, reinvestment and rebalancing', tone: 'down' },
+        right: { title: 'THE FUND OPERATES', line: 'the evergreen path — the machine does the work', tone: 'up' },
       }),
     },
     {

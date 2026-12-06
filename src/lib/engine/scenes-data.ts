@@ -6,7 +6,7 @@
  */
 
 import { clamp, clamp01, easeInOutCubic, easeOutBack, easeOutCubic, hash01, hashStr, lerp, seamArrival, springTo } from './easing';
-import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, chapterArch, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, STROKE, kickerChip, NUM } from './theme';
+import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, chapterArch, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, STROKE, kickerChip, NUM, feedFaceScale, chipLabelFit } from './theme';
 import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
 import { SceneCtx, beatExpressionOf, declareOnScreenHeadline } from './scene-context';
 import { REACTIONS, reactionAt, reactionStart } from './scene-context';
@@ -15,7 +15,7 @@ import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard
 import { Stickman, POSES, blendPose, accentPulse, take, walkIn, accentFire } from './stickman';
 import { drawStickmanV2, drawHost, talkAt } from './stickman-v2';
 import { walkStrike, walkPush } from './scenes-host';
-import { registerRect, registerText, declareHostContact } from './collision';
+import { registerRect, registerText, declareHostContact, declareHostVerb } from './collision';
 // PHASE 1 (100-Judge audit Table 6): the prop ledger + the scale law are
 // resolved at draw time; the harness asserts both registries per frame.
 import { resolveProp } from './scene-props';
@@ -163,6 +163,9 @@ function hostSmall(
   // of its own. Undefined = the legacy standing cycle.
   edgeTap?: { x: number; y: number }
 ): void {
+  registerFigure(g.beat.scene.sceneKey ?? 'data', 'side-host', 'subject', scale, g.H, true);
+  // U20: the data family declares its contact verb too (the gate asserts it).
+  declareHostVerb(contact ? 'contact' : edgeTap ? 'edgeTap' : 'present');
   // v10 (panel CHAR-1/CHAR-3): the side host CYCLES through a gesture set
   // instead of holding one pose for the whole scene — "two poses: shrug,
   // arms-out" was the panel's read, and it was right: every hostSmall call
@@ -341,7 +344,10 @@ function hostSmall(
       // (chartTwin, pieChart, kDef, trioConverge, credibilityChips) resolve
       // to false: the presenter carries nothing there.
       satchel: resolveProp(g.beat.scene.type, 'satchel', gesture !== 'crossed'),
-      faceScale: 1 + 0.15 + (faceTarget - 1.15) * reaction,
+      // U16 (report Part 3 — THE SIGNATURE HOST AT FEED SCALE): the face
+      // never renders below the feed-scale lift (1.18 at the small band);
+      // the reaction close-ups keep their own stronger target.
+      faceScale: Math.max(1 + 0.15 + (faceTarget - 1.15) * reaction, feedFaceScale(scale)),
       jaw2x: 1 + (jawX - 1) * reaction,
       parallax,
       // P2-4 (audit Table 4): the reaction windows ARE the hero moments —
@@ -626,22 +632,32 @@ export function chartJourneyScene(g: SceneCtx): void {
   // make room, and the band registers with the guard so the next legend
   // regression fails the sweep instead of shipping.
   if (series.length > 1) {
+    // U4/P2-04: the legend advances by MEASURED width — each entry consumes
+    // its own (swatch + gap + measured text + 56px) pitch, and an entry
+    // that would cross the safe right bound is DROPPED, never overprinted
+    // (the fixed 560px pitch printed entry 2 straight across entry 1's
+    // long series name).
+    let lx = chartX;
     series.forEach((sr, i) => {
-      const lx = chartX + i * 560;
       const ap = clamp01((t - 300 - i * 200) / 500);
       if (ap <= 0) return;
+      setFont(ctx, 34, 600);
+      const nameW = ctx.measureText(sr.name).width;
+      const entryW = 46 + 14 + nameW;
+      const maxRight = chartX + chartW - 40;
+      if (lx + entryW > maxRight) return; // dropped at the bound — never overprinted
       ctx.save();
       ctx.globalAlpha = ap;
       ctx.fillStyle = TONE(sr.tone).main;
       roundRect(ctx, lx, chartY + 26, 46, 12, 6);
       ctx.fill();
-      setFont(ctx, 34, 600);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.textAlign = 'left';
-      registerRect(`journey:legend${i}`, lx, chartY + 14, 60 + ctx.measureText(sr.name).width, 44);
-      registerText(`journey:legendTxt${i}`, lx, chartY + 14, 60 + ctx.measureText(sr.name).width, 44);
+      registerRect(`journey:legend${i}`, lx, chartY + 14, entryW, 44);
+      registerText(`journey:legendTxt${i}`, lx, chartY + 14, entryW, 44);
       ctx.fillText(sr.name, lx + 60, chartY + 40);
       ctx.restore();
+      lx += entryW + 56; // U4: the measured pitch
     });
   }
 
@@ -867,6 +883,7 @@ export function chartJourneyScene(g: SceneCtx): void {
   // crown via lineChart's crownTopY — nothing plates him, he plates nothing.
   {
     declareHostContact('lineChart:plot@330', 'lineChart:xLabels');
+    declareHostVerb('contact'); // U20: the axis walker stands ON the chart's own baseline (the declared plot band)
     // the chip row (when the beat carries one) sits at the walkway — the
     // figure's feet land on its plate edge; the ids are deterministic from
     // the chip text (theme.chip's own registration).
@@ -1347,6 +1364,9 @@ export function barsCompareScene(g: SceneCtx): void {
       x: 190, y: H * 0.24 + i * 130, w: barW, rowH: 120,
       label: b.label, value: b.value, maxV: yMax,
       p: bp, tone: b.tone, tag: b.tag,
+      // P2-22: the beat's own value numeral ("$15B") — the label binds to
+      // the drawn cap; no floating "+15%" beside a stub.
+      valueLabel: (b as { valueLabel?: string }).valueLabel,
       // P4 (CHART IMPACT GRAMMAR): each bar LANDS — shake + ring from the
       // cap at the exact grow-complete instant (row start + 55% of the
       // 900ms grow envelope).
@@ -1503,7 +1523,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     const ap = clamp01((t - 300 - i * 320) / 700);
     if (ap <= 0) return;
     const x = W * 0.09 + i * (W * 0.28);
-    const y = H * 0.26;
+    const y = H * 0.315; // U8a: one band below the cornerNote chip's own row
     const w = W * 0.22;
     const h = H * 0.3;
     const tone = itemTones ? TONE(itemTones[i]) : null;
@@ -1584,9 +1604,13 @@ export function trioConvergeScene(g: SceneCtx): void {
   if (cornerNote) {
     const cnP = clamp01((t - 1400) / 700);
     if (cnP > 0) {
+      // U8a/P2-20 (the report's own-row pattern): the gold chip takes its
+      // OWN certified row below the title band (y=268) — the 196 slot
+      // plated the scene headline's glyphs. The trio cards drop one band
+      // (top H*0.26 → H*0.315) so the chip row stays certified-clear.
       setFont(ctx, LABEL_FLOOR, 700);
       const cnW = ctx.measureText(cornerNote.toUpperCase()).width + 60;
-      kickerChip(ctx, cornerNote.toUpperCase(), W - 60 - cnW, 196, { alpha: cnP });
+      kickerChip(ctx, cornerNote.toUpperCase(), W - 60 - cnW, 268, { alpha: cnP });
     }
   }
   // converge → checkmark
@@ -1665,7 +1689,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     // 22px deeper and would plate its right edge in the 941-1400 window
     // (the dense sweep convicted +1.0s/+7.5s).
     const contactTrio = t > 900
-      ? { x: cardEdge, y: H * 0.26 + 190, hand: 'palm' as const }
+      ? { x: cardEdge, y: H * 0.315 + 190, hand: 'palm' as const }
       : undefined;
     // parallax FALSE (the plane rule): the foreground shift pushed the hip
     // band 9px INTO the registered card rect (the sweep convicted 408-412s
@@ -3196,6 +3220,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // inside the room-tone band and the body across the hero rack's face
     // — guard-verified — so the scene takes the largest collision-clear
     // step), nudged right of the rack face.
+    declareHostVerb('contact'); // U20: the presenter palms the hero rack's top face (contact below)
     const rackRig = Math.min(1.6, Math.max(1.36, scaleForFigureArea(180, STICK_BASE_HEIGHT, 10, W, H)));
     drawStickmanV2(ctx, 1560, H * 0.665, rackRig, t,
       {
@@ -3412,7 +3437,11 @@ export function statCardsScene(g: SceneCtx): void {
     const short = String(c.label ?? '').split(' · ')[0];
     const maxLW = cx2 + (hw / 2 - 40) - 24 - (cx2 + 34 + bw + 22);
     if (maxLW > 140) {
-      const gl = wrapText(ctx, short, maxLW, 34, 600).slice(0, 2);
+      // U6/P2-17: the label wraps to two measured rows; a residual cut is
+      // ANNOUNCED with a designed ellipsis on the second row — the silent
+      // slice(0, 2) word-drop is retired (the BEFORE frame shipped
+      // "upfront placement fee, at" with "most" silently gone).
+      const gl = chipLabelFit(ctx, short, maxLW, 34);
       const baseY = gl.length > 1 ? cy2 + 40 : cy2 + 54;
       gl.forEach((ln, li) => {
         ctx.fillText(ln, cx2 + 34 + bw + 22, baseY + li * 30);
@@ -3708,6 +3737,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
     // pair's bboxes — the two-shot owns ~26% of the frame together). The
     // 1.9 step put the worker's cap inside the "THEIR SPENDING" label
     // band (vision-verified) — 1.7 is the label-clear raise.
+    declareHostVerb('contact'); // U20: the owner's climb hand is ON the shared rise (the terrain is the data)
     const pairRig = Math.min(1.7, Math.max(1.45, scaleForFigureArea(180, STICK_BASE_HEIGHT, 10, W, H)));
     drawStickmanV2(ctx, hx, side === 'left'
       ? terFoot.y + (hx - terFoot.x) * terSlope
@@ -3812,15 +3842,14 @@ export function ownerWorkerScene(g: SceneCtx): void {
     }
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.ink; // PHASE-0 (Fix 3): inkSoft -> ink (flat-frame flag)
-    // R7d: baselines 726 / 768 — above CAPTION_ZONE_TOP, clear of the
-    // terrain mass (bottom edge hy+70 = 718).
-    // Fix 5.10: the wrap measured at 30px while the draw ran 34px — the
-    // right panel's single line overran to x≈1697 and plated the paycheck
-    // stub's left edge. The wrap now measures the font it draws (34px) at
-    // 440 max width: two rows (baselines 726 / 768, the R7d rows), line 1
-    // ends at x≈1549 — 49px clear of the stub at 1598.
-    wrapText(ctx, pnl.line, 440, 34, 600).forEach((ln, j) => {
-      ctx.fillText(ln, hx, hy + 78 + j * 42);
+    // U14/P2-11 (report Part 3): the panel lines wrap into TWO measured rows
+    // at 560px, baselines hy+56 / hy+98 (704 / 746) — both above
+    // CAPTION_ZONE_TOP (800) at any camera state. The unbounded wrap drew a
+    // third row at y≈810 INSIDE the caption band and a clipped gold line at
+    // the frame bottom (the convicted BEFORE frame).
+    const rows2 = wrapText(ctx, pnl.line, 560, 34, 600).slice(0, 2);
+    rows2.forEach((ln, j) => {
+      ctx.fillText(ln, hx, hy + 56 + j * 42);
     });
     ctx.restore();
   });
@@ -4528,6 +4557,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
       // (the touch band), sealed by the press shadow.
       pointAt: pointRect ? { ...pointRect, hand: 'point', strength: 1, touch: true } : undefined,
     }, 26);
+  declareHostVerb('pointAt'); // U20: the beat stages the pointing host (the fingertip touches the range pin)
   }
   const kp = clamp01((t - 4200) / 700);
   if (kp > 0 && s.kicker) {

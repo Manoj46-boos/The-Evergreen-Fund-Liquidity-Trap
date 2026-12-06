@@ -922,6 +922,106 @@ if (guard && !process.argv.includes('--no-sweep')) {
   );
 }
 
+// ── U19 (report Part 3 — QA GATE ADDITIONS): three pure rect-algebra checks
+// over the registries the engine already fills, making the report's defect
+// classes PERMANENT gates:
+//   (1) every registered TEXT rect vs the figure head/chest envelope —
+//       the head-over-ribbon / arm-over-card-text / line-into-head classes;
+//   (2) successive journey legend rects must not intersect — the
+//       overprinted-legend class;
+//   (3) any chip rect vs a scene-title band — the chip-plates-headline
+//       class.
+// Plus U20's CONTACT BUDGET: every finance beat must declare one of
+// {contact, pointAt, edgeTap} — the character-data relationship as a law.
+{
+  const guardApi = require(path.join(BUILD, 'collision.js'));
+  const inter = (a, b) =>
+    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+    Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const overlaps = (a, b) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const FINANCE_TYPES = new Set([
+    'statReveal', 'wrapperMatrix', 'flowLiquidity', 'prorationDemo', 'caseFiles',
+    'navGap', 'feeStack', 'bullCase', 'auditChecklist', 'systemMap', 'chartJourney',
+    'chartTwin', 'barsCompare', 'statCards', 'trioConverge', 'ownerWorker',
+    'oddsSpread', 'magChips', 'aiDatacenter', 'gasPump', 'recessionGauge', 'dotGrid',
+    'pieChart', 'fundSplit', 'splitNumbers',
+  ]);
+  let u19 = 0;
+  // (1) text vs figure — sampled on the same grid + dense beats
+  const samples = [];
+  for (let t = 0; t < tl.durationMs; t += 4000) samples.push(t);
+  for (const b of tl.beats) {
+    const dur = b.endMs - b.startMs;
+    if (dur >= 1600) {
+      samples.push(b.startMs + dur * 0.7);
+      samples.push(b.startMs + dur * 0.55);
+    }
+  }
+  let textFigChecks = 0, legendChecks = 0, chipTitleChecks = 0;
+  for (const t of samples) {
+    guardApi.resetGuard(`u19@${(t / 1000).toFixed(1)}s`);
+    drawFrame(ctx, tl, t, OPTS);
+    const contactIds = new Set(guardApi.guardContactIds());
+    const texts = guardApi.guardTexts();
+    const figures = guardApi.guardFigures();
+    // (1) every TEXT rect vs the figure envelope (declared contacts exempt)
+    for (const tx of texts) {
+      if (contactIds.has(tx.id)) continue;
+      for (const fg of figures) {
+        if (overlaps(tx, fg) && inter(tx, fg) > 8 * 8) {
+          u19++;
+          console.error(`  !! U19 TEXT-vs-FIGURE — @${(t / 1000).toFixed(1)}s: text '${tx.id}' enters figure '${fg.id}' (${Math.round(inter(tx, fg))}px2)`);
+        }
+      }
+    }
+    textFigChecks++;
+    // (2) legend rows never intersect
+    const legends = guardApi.guardRects().filter((r) => /^journey:legend\d+$/.test(r.id));
+    legends.sort((a, b2) => a.x - b2.x);
+    for (let i = 1; i < legends.length; i++) {
+      if (overlaps(legends[i - 1], legends[i])) {
+        u19++;
+        console.error(`  !! U19 LEGEND-vs-LEGEND — @${(t / 1000).toFixed(1)}s: '${legends[i - 1].id}' overprints '${legends[i].id}'`);
+      }
+    }
+    legendChecks++;
+    // (3) chip vs scene-title band
+    const titles = guardApi.guardRects().filter((r) => r.id.startsWith('sceneTitle:'));
+    const chips = guardApi.guardRects().filter((r) => r.id.startsWith('chip:') || r.id.startsWith('kickerChip:'));
+    for (const ch of chips) {
+      for (const ti of titles) {
+        if (overlaps(ch, ti) && inter(ch, ti) > 100) {
+          u19++;
+          console.error(`  !! U19 CHIP-vs-TITLE — @${(t / 1000).toFixed(1)}s: '${ch.id}' plates '${ti.id}' (${Math.round(inter(ch, ti))}px2)`);
+        }
+      }
+    }
+    chipTitleChecks++;
+  }
+  // U20 — THE CONTACT BUDGET: every finance beat declares one of
+  // {contact, pointAt, edgeTap} on its sampled frames.
+  let u20 = 0;
+  const financeBeats = tl.beats.filter((b) => FINANCE_TYPES.has(b.beat.scene.type));
+  for (const b of financeBeats) {
+    const dur = b.endMs - b.startMs;
+    const tMid = b.startMs + dur * 0.6;
+    guardApi.resetGuard(`u20@${(tMid / 1000).toFixed(1)}s`);
+    drawFrame(ctx, tl, tMid, OPTS);
+    const verbs = guardApi.hostVerbs();
+    const hasVerb = verbs.some((v) => v === 'contact' || v === 'pointAt' || v === 'edgeTap');
+    const hasFigure = guardApi.guardFigures().length > 0 || guardApi.guardRects().some((r) => r.cls === 'host');
+    if (hasFigure && !hasVerb) {
+      u20++;
+      console.error(`  !! U20 CONTACT BUDGET — beat ${b.beat.scene.sceneKey} (${b.beat.scene.type}) stages a figure with NO contact/pointAt/edgeTap verb`);
+    }
+  }
+  console.log(
+    `U19 class gates: text-vs-figure ${textFigChecks} + legend ${legendChecks} + chip-vs-title ${chipTitleChecks} samples — ${u19 ? `${u19} VIOLATIONS` : 'clean'}; U20 contact budget: ${financeBeats.length} finance beats — ${u20 ? `${u20} VIOLATIONS` : 'clean'}`
+  );
+  if (u19 || u20) guardViolations += u19 + u20;
+}
+
 // ── PHASE 1 evidence table: every registered figure staging + prop decision,
 // printable per evidence frame (the BEFORE/AFTER review reads this table).
 console.log('\n── PHASE 1 REGISTRIES (scale law + prop ledger) ──');

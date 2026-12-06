@@ -111,6 +111,7 @@ download/before-after/
 # the Panel Acceptance Report's evidence index names this directory.
 evidence/*
 !evidence/programs/
+!evidence/report-pass/
 novelty-report.json
 # clip/master render intermediates (regenerated every run)
 .clip-frames/

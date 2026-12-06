@@ -109,6 +109,10 @@ interface State {
    *  hostBody (they register only the feet band). The display-type pass
    *  below checks these envelopes against the READING-text registry. */
   figures: Array<GuardRect & { id: string }>;
+  /** U20 (report Part 3 — THE CONTACT BUDGET): the character-data verbs this
+   *  frame declared (contact / pointAt / edgeTap / present). The QA gate
+   *  asserts every finance beat carries a real verb. */
+  hostVerbs: Set<string>;
 }
 
 /** Global guard state. The harness flips `enabled` before rendering. */
@@ -123,6 +127,7 @@ export const collisionGuard: State = {
   violations: [],
   camera: null,
   contactIds: new Set<string>(),
+  hostVerbs: new Set<string>(),
   figures: [],
 };
 
@@ -138,6 +143,7 @@ export function resetGuard(frame: string): void {
   collisionGuard.violations = [];
   collisionGuard.camera = null;
   collisionGuard.contactIds = new Set<string>();
+  collisionGuard.hostVerbs = new Set<string>();
   collisionGuard.figures = [];
 }
 
@@ -152,6 +158,25 @@ export function resetGuard(frame: string): void {
 export function declareHostContact(...ids: string[]): void {
   if (!collisionGuard.enabled) return;
   for (const id of ids) collisionGuard.contactIds.add(id);
+}
+
+/**
+ * U20 (report Part 3 — THE CONTACT BUDGET): every finance host declares
+ * WHICH character-data verb this frame uses — 'contact' (hand ON the
+ * object), 'pointAt' (clearance solve at the measured rect's edge) or
+ * 'edgeTap' (keyed content-word taps). 'present' means the host staged
+ * with NO data verb (a narrative beat) — the QA gate asserts that every
+ * FINANCE beat's frame carries contact/pointAt/edgeTap, making the
+ * character-to-data relationship a permanent class, not per-scene tuning.
+ */
+export function declareHostVerb(verb: 'contact' | 'pointAt' | 'edgeTap' | 'present'): void {
+  if (!collisionGuard.enabled) return;
+  collisionGuard.hostVerbs.add(verb);
+}
+
+/** The verbs this frame declared (for the contact-budget gate). */
+export function hostVerbs(): string[] {
+  return Array.from(collisionGuard.hostVerbs);
 }
 
 /** P1-2: publish this frame's camera (design-grid space) so violations are
@@ -258,6 +283,18 @@ export function guardCamera(): { dx: number; dy: number; scale: number } | null 
  *  floor on every declared contact verb. */
 export function guardRects(): Array<GuardRect & { id: string; cls?: 'content' | 'host' | 'contact' }> {
   return collisionGuard.content.slice();
+}
+
+/** U19 (report Part 3): the reading-text registry — the text-vs-figure gate
+ *  reads this (the audit's convicted classes lived in the text registry,
+ *  invisible to the content-only pass). */
+export function guardTexts(): Array<GuardRect & { id: string }> {
+  return collisionGuard.texts.slice();
+}
+
+/** U19: the figure head/chest envelopes registered this frame. */
+export function guardFigures(): Array<GuardRect & { id: string }> {
+  return collisionGuard.figures.slice();
 }
 
 /** Compute (and stash) all violations for the current frame:
