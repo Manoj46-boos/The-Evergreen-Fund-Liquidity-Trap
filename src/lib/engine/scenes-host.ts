@@ -15,7 +15,7 @@ import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivot
 import { CARD_TEXT_PAD_BOTTOM } from './collision';
 import { reactionAt, reactionStart } from './scene-context';
 import { sourceTag, wrapText } from './charts';
-import { registerRect, registerText, declareHostContact } from './collision';
+import { registerRect, registerText, declareHostContact, declareHostVerb } from './collision';
 // PHASE 1 (100-Judge audit Table 6): the HOST_SCALE rule + the figure
 // registry — companion rig derives from the tier law, the harness asserts it.
 import { registerFigure, hostScaleRig } from './scale-law';
@@ -1766,6 +1766,7 @@ export function splitNumbersScene(g: SceneCtx): void {
     registerHeroObject(g.beat.scene.sceneKey ?? g.beat.scene.type, 'vs-panel-system',
       W * 0.845, panelH, W, H);
     // the host — beside the mood panel he narrates, palm ON its right edge.
+    declareHostVerb('contact'); // U20: the host palms the panel edge (contact below)
     drawStickmanV2(ctx, Math.min(W * 0.915, vsPanelR + 96), H * 0.64, 1.5, t, {
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT,
       sentenceDurMs: g.sentenceDurMs, wordTimes: g.gWordTimes }),
@@ -1828,6 +1829,7 @@ export function splitNumbersScene(g: SceneCtx): void {
       'splitNum:THE MARKET:0', 'splitNum:THE MARKET:1', 'splitNum:THE MARKET:2',
       'splitNum:THE MOOD:0', 'splitNum:THE MOOD:1', 'splitNum:THE MOOD:2',
     );
+    declareHostVerb('contact'); // U20: the single-panel host palms the panel edge
     drawStickmanV2(ctx, hxSingle, H * 0.64, 1.55, t, {
       // P6 (SCALE THE CAST): the flagged cheering-speck staging 1.35 → 1.55
       // (+32% frame area); the guard sweep re-certifies the envelope.
