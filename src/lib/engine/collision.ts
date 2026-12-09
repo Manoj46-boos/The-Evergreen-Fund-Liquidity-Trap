@@ -52,7 +52,8 @@ export interface CollisionViolation {
    *  v10.1 (panel 11 re-review): 'host' — a side-host body envelope plating
    *  scene content (statCards host over the 12.4% card, aiDatacenter host
    *  in the scrolling rack field). */
-  kind: 'pill' | 'fixed' | 'edge' | 'text' | 'host' | 'cardPad' | 'hand' | 'figureType';
+  kind: 'pill' | 'fixed' | 'edge' | 'text' | 'host' | 'cardPad' | 'hand' | 'figureType'
+    | 'handContent' | 'figureContent' | 'chipStraddle';
 }
 
 /** PHASE-0 (panel report §7-D6): the ONE bottom-padding floor for text that
@@ -355,6 +356,12 @@ export function collectViolations(): CollisionViolation[] {
       const transitioning = cam ? Math.abs(cam.dy) > 30 || cam.scale > 1.08 : false;
       const isFigure = r0.cls === 'host' || r0.id.startsWith('stickman@');
       if (transitioning && isFigure && (ob.kind === 'pill' || ob.kind === undefined)) continue;
+      // R2 (the walk-window pill rule): a mid-walk figure's hip band is the
+      // same transient class as the certified transition grammar — the walk
+      // is the sentence-boundary travel the engine plays between stage
+      // blocks. The settled framing still asserts (the band re-registers as
+      // hostBodyHip the moment the walk ends).
+      if (r0.id.startsWith('hostBodyWalk@') && (ob.kind === 'pill' || ob.kind === undefined)) continue;
       // The crown band (hostBodyApex) can only geometrically overlap the
       // top furniture under a camera lift — at rest it sits ~14px BELOW
       // the rail band (design 71.6 vs 58). Any overlap IS a transition
@@ -504,9 +511,13 @@ export function collectViolations(): CollisionViolation[] {
     if (t.screen) continue;
     for (const c of g.content) {
       if (!c.id.startsWith('card@')) continue;
-      // the text must actually sit INSIDE the card horizontally — a rect
-      // merely passing over a plate edge is some other element's business
+      // the text must actually sit INSIDE the card — a rect merely passing
+      // over a plate edge is some other element's business.
+      // R2: the vertical guard is real now — a chip BELOW the card whose
+      // x-range happens to fall inside the card's column sat under the
+      // pad check with a negative pad and flagged (the chipTxt class).
       if (t.x < c.x - 2 || t.x + t.w > c.x + c.w + 2) continue;
+      if (t.y < c.y || t.y > c.y + c.h) continue;
       const pad = c.y + c.h - (t.y + t.h);
       if (pad < CARD_TEXT_PAD_BOTTOM - 1) {
         out.push({
@@ -624,6 +635,102 @@ export function collectViolations(): CollisionViolation[] {
           pill: { x: ts3.x, y: ts3.y, w: ts3.w, h: ts3.h },
           depth: Math.round(Math.min(oxF, oyF)),
           kind: 'figureType',
+        });
+      }
+    }
+  }
+
+  // ── R2 (report Part 3 — THE GATES' BLIND SPOT, section D) ────────────────
+  // The certified passes arbitrated pill-vs-rect, text-vs-text, hand-vs-TEXT
+  // and figure-vs-TEXT. The convicted F-series classes lived OUTSIDE that
+  // contract: a hand ON a numeral plate (F1), a figure ON a headline label
+  // (F5/F39), a chip straddling a card border (F21/F37). Three passes close
+  // the gap, all camera-exact, all with the meaningfulness thresholds.
+  const isContentObstacle = (r0: { id: string; cls?: string }) =>
+    r0.cls !== 'host' && r0.cls !== 'contact' && !r0.id.startsWith('stickman@') &&
+    !r0.id.startsWith('card@'); // card plates host their own text — the straddle pass owns them
+  const toScreenRect = (r0: { x: number; y: number; w: number; h: number; screen?: boolean }): GuardRect =>
+    cam && !r0.screen
+      ? {
+          x: (r0.x - 960) * cam.scale + 960 + cam.dx,
+          y: (r0.y - 540) * cam.scale + 540 + cam.dy,
+          w: r0.w * cam.scale,
+          h: r0.h * cam.scale,
+        }
+      : { x: r0.x, y: r0.y, w: r0.w, h: r0.h };
+
+  // 1. HAND-VS-CONTENT — the coverage-crime pass extended from text to every
+  //    registered content rect: a contact rect entering a numeral plate, a
+  //    stat row or a chart plot is the same crime as entering reading text.
+  for (const hnd of handRects) {
+    for (const c of g.content) {
+      if (!isContentObstacle(c)) continue;
+      if (g.contactIds.has(c.id) || g.contactIds.has(hnd.id)) continue;
+      const cs2 = toScreenRect(c);
+      const oxH = Math.min(hnd.x + hnd.w, cs2.x + cs2.w) - Math.max(hnd.x, cs2.x);
+      const oyH = Math.min(hnd.y + hnd.h, cs2.y + cs2.h) - Math.max(hnd.y, cs2.y);
+      if (oxH > 0 && oyH > 0 && Math.min(oxH, oyH) >= 8 && oxH * oyH >= 300) {
+        out.push({
+          frame: g.frame,
+          id: `${hnd.id}⇄${c.id}`,
+          rect: { x: hnd.x, y: hnd.y, w: hnd.w, h: hnd.h },
+          pill: { x: cs2.x, y: cs2.y, w: cs2.w, h: cs2.h },
+          depth: Math.round(Math.min(oxH, oyH)),
+          kind: 'handContent',
+        });
+      }
+    }
+  }
+
+  // 2. FIGURE-VS-CONTENT — every registered head/torso envelope is checked
+  //    against every content rect (not just reading text): the figure never
+  //    stands ON the headline label, the dot panel or the diagram.
+  for (const fig of g.figures) {
+    for (const c of g.content) {
+      if (!isContentObstacle(c)) continue;
+      if (c.id.startsWith('stickman@')) continue;
+      if (g.contactIds.has(c.id)) continue;
+      const fs2 = toScreenRect(fig);
+      const cs3 = toScreenRect(c);
+      const oxF = Math.min(fs2.x + fs2.w, cs3.x + cs3.w) - Math.max(fs2.x, cs3.x);
+      const oyF = Math.min(fs2.y + fs2.h, cs3.y + cs3.h) - Math.max(fs2.y, cs3.y);
+      if (oxF > 0 && oyF > 0 && Math.min(oxF, oyF) >= MIN_DEPTH && oxF * oyF >= 400) {
+        out.push({
+          frame: g.frame,
+          id: `${fig.id}⇄${c.id}`,
+          rect: { x: fs2.x, y: fs2.y, w: fs2.w, h: fs2.h },
+          pill: { x: cs3.x, y: cs3.y, w: cs3.w, h: cs3.h },
+          depth: Math.round(Math.min(oxF, oyF)),
+          kind: 'figureContent',
+        });
+      }
+    }
+  }
+
+  // 3. CHIP-STRADDLE — a chip/kicker plate that intersects a card plate but
+  //    is not fully contained inside it straddles the card's border (the
+  //    F21 "chip on the card edge" class). Fully-contained chips are the
+  //    designed composition; crossing chips are the defect.
+  for (const chp of g.content) {
+    if (!chp.id.startsWith('chip:') && !chp.id.startsWith('kickerChip:')) continue;
+    for (const cd of g.content) {
+      if (!cd.id.startsWith('card@')) continue;
+      const chS = toScreenRect(chp);
+      const cdS = toScreenRect(cd);
+      const ox = Math.min(chS.x + chS.w, cdS.x + cdS.w) - Math.max(chS.x, cdS.x);
+      const oy = Math.min(chS.y + chS.h, cdS.y + cdS.h) - Math.max(chS.y, cdS.y);
+      if (ox <= 0 || oy <= 0) continue; // no contact — fine
+      const contained =
+        chS.x >= cdS.x - 6 && chS.y >= cdS.y - 6 &&
+        chS.x + chS.w <= cdS.x + cdS.w + 6 && chS.y + chS.h <= cdS.y + cdS.h + 6;
+      if (!contained && Math.min(ox, oy) >= MIN_DEPTH && ox * oy >= 400) {
+        out.push({
+          frame: g.frame,
+          id: `${chp.id}⇄${cd.id}`,
+          rect: { x: chS.x, y: chS.y, w: chS.w, h: chS.h },
+          pill: { x: cdS.x, y: cdS.y, w: cdS.w, h: cdS.h },
+          depth: Math.round(Math.min(ox, oy)),
+          kind: 'chipStraddle',
         });
       }
     }

@@ -1505,21 +1505,31 @@ export function hostSceneV2(g: SceneCtx): void {
     // proration pair ($100,000 requested / $50,000 received), compact.
     // The two bars + labels are drawn from the same data prorationDemo
     // teaches with — no new facts, a re-staged film prop.
+    // R2-FLAW-F6: the shipped bands stacked — the right-aligned desk name
+    // (baseline fy0+30) shared its band with row 0's label (baseline
+    // fy0+48) and the row-0 value crossed row 1's label band on the fixed
+    // panel width: text on text, in every host beat that uses the prop.
+    // The desk name owns the TOP band alone; the rows ride 84/140; each
+    // value's column is measured so label and value can never share a band.
     const fx0 = ex0;
     const fy0 = ey0;
     const fw = ew;
     const fh = eh;
     const barX = fx0 + 36;
-    const barW = fw * 0.42;
+    const barW = fw * 0.34;
+    setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.goldInk;
+    ctx.fillText('REDEMPTION DESK', barX, fy0 + 34);
     const rowsD: Array<{ k: string; v: string; frac: number; tone: string }> = [
       { k: 'YOU REQUESTED', v: '$100,000', frac: 1, tone: 'gold' },
       { k: 'YOU RECEIVED', v: '$50,000', frac: 0.5, tone: 'down' },
     ];
     rowsD.forEach((r, i) => {
-      // rows ride LOW (56/112) — the desk's name keeps the top band to
-      // itself (the guard's text-vs-text pass never sees a value cap
-      // under the label's baseline)
-      const by = fy0 + 56 + i * 56;
+      // rows ride LOW (84/144) — the desk's name keeps the top band to
+      // itself; each row's label sits above its own bar, its value on the
+      // measured column right of the bar — three owners, three bands.
+      const by = fy0 + 84 + i * 60;
       setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.textAlign = 'left';
@@ -1534,10 +1544,6 @@ export function hostSceneV2(g: SceneCtx): void {
       ctx.fillStyle = TONE(r.tone).main;
       ctx.fillText(r.v, barX + barW + 36, by + 20);
     });
-    setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = PALETTE.goldInk;
-    ctx.fillText('REDEMPTION DESK', fx0 + fw - 24, fy0 + 30);
     } else {
     // variant 3 — THE HOUSEHOLD FIELD: the film's 500-household motif,
     // compact — the market half vs the mood half (the splitNumbers

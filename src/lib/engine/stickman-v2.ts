@@ -495,7 +495,11 @@ function boilOff(): { dx: number; dy: number } {
   // feed — no legal amplitude reaches 1.5px there), so the table takes the
   // report's alternative: rigs under 1.5 draw CLEAN vectors (half a texture
   // reads worse than none), rigs at 1.5+ keep the capped alive-ink wobble.
-  if (boilRigScale < 1.5) return { dx: 0, dy: 0 };
+  // R2-FLAW-F12 (the report's R12): rigs under 1.5 drew CLEAN vectors while
+  // the hero host boiled — two materials for one character in one film.
+  // The small data-scene figures now carry a WHISPER of life (amp 0.5):
+  // alive ink at every rig, one material everywhere.
+  const whisper = boilRigScale < 1.5 ? 0.5 : 1;
   // P2-6: quiet = on-threes (3 phases, full amplitude); fast = on-twos
   // (2 phases), half amplitude.
   const mod = boilFast ? 2 : 3;
@@ -505,7 +509,7 @@ function boilOff(): { dx: number; dy: number } {
   // must squint at. Mid rigs (1.5-2) keep the certified 4px cap; below
   // 1.5 the vectors stay clean (the existing gate).
   const capPx = boilRigScale >= 2 ? 6.0 : BOIL_CAP_PX;
-  const amp = (boilFast ? 0.5 : 1) * Math.min(AMP.boilPx, capPx / boilRigScale);
+  const amp = whisper * (boilFast ? 0.5 : 1) * Math.min(AMP.boilPx, capPx / boilRigScale);
   const phase = Math.floor(boilT / BOIL_MS) % mod;
   const j = boilJoint++;
   // BLUEPRINT Phase 1 (AMP.boilPx): ±0.85 -> ±2.2 px — the drawn-ink
@@ -867,7 +871,11 @@ export function handGlyph(
   // now renders the OPEN four-finger hand (the fingers wrap the held
   // edge); below, the fist mass holds (the feed twin).
   if (mode === 'grip') {
-    mode = rigScale >= 1.4 ? 'open' : 'fist';
+    // R2-FLAW-F1: the grip mapped to OPEN at 1.4 — the four finger bars
+    // merged into the white mitten-blob below 1.8 (the welded-spoon read).
+    // The grip holds the clean FIST mass until 1.8, where the fingers can
+    // actually separate on screen.
+    mode = rigScale >= 1.8 ? 'open' : 'fist';
   }
   // 100-JUDGE VISUAL AUDIT (Phase 1 — HANDS TO FIVE GLYPHS): the hero-tier
   // swap. At rig ≥ 2 (the editorial and reaction stagings — the frames the
@@ -880,7 +888,11 @@ export function handGlyph(
   // the DEFAULT resting hand from rig 1.4 up — one hand language on every
   // staging a viewer can see a face at, not just the hero frames; below
   // 1.4 the mitten holds (fingers dissolve to noise at feed scale).
-  if (!mode && rigScale >= 1.4) {
+  // R2-FLAW-F1 (the report's R1): the open hand's four finger bars merge
+  // into one white mass between rigs 1.4-1.8 — the tier gate rises to 1.8
+  // so every rig below draws the clean MITTEN (a clean mass beats merged
+  // fingers).
+  if (!mode && rigScale >= 1.8) {
     mode = 'open';
   }
   if (mode === 'count1' && rigScale >= 2) {
@@ -924,14 +936,18 @@ export function handGlyph(
     // (0.30s → 0.14s along the axis, base width 0.30s → 0.34s) so the
     // fingers leave the mass as one webbed bundle — never as separate
     // splinters; the ±0.34 rad splay still breathes with the re-grip clock
+    // R2-FLAW-F1: the count fan obeys the same minimum-gap law — adjacent
+    // extended fingers never weld into one mass.
+    const countW0 = Math.max(s * 0.34, 9);
+    const countSpread = Math.max(0.34 * grip, (countW0 + 2.2) / (s * 0.9));
     for (let f = 0; f < n; f++) {
-      const off = (f - (n - 1) / 2) * 0.34 * grip;
+      const off = (f - (n - 1) / 2) * countSpread;
       const fa = a + off;
       const bx = x + Math.sin(a) * s * 0.14, by = y + Math.cos(a) * s * 0.14;
       const ex = x + Math.sin(fa) * s * 1.04, ey = y + Math.cos(fa) * s * 1.04;
       const px2 = Math.sin(fa + Math.PI / 2), py2 = Math.cos(fa + Math.PI / 2);
       // D-15: screen-space finger floors — the count fan survives the feed
-      const w0 = Math.max(s * 0.34, 9), w1 = Math.max(s * 0.15, 5), dx = Math.sin(fa), dy = Math.cos(fa);
+      const w0 = countW0, w1 = Math.max(s * 0.15, 5), dx = Math.sin(fa), dy = Math.cos(fa);
       ctx.moveTo(bx - px2 * w0 / 2, by - py2 * w0 / 2);
       ctx.lineTo(ex - px2 * w1 / 2, ey - py2 * w1 / 2);
       ctx.quadraticCurveTo(ex + dx * w1 * 0.7, ey + dy * w1 * 0.7, ex + px2 * w1 / 2, ey + py2 * w1 / 2);
@@ -1070,14 +1086,21 @@ export function handGlyph(
     // with the re-grip clock); drawn as ONE path so the union silhouette
     // stays a single hand at every angle
     ctx.beginPath();
+    // R2-FLAW-F1 (the report's R1, part 2): the MINIMUM FINGER GAP — the
+    // drawn fingers may never weld. The root separation (off * hs * 1.1
+    // between adjacent roots) must exceed the finger's own root width w0
+    // plus a 2.2px air gap; the fan spread widens to honour it.
+    const fingerGap = Math.max(2.2, hs * 0.10);
+    const w0Probe = Math.min(7, Math.max(hs * 0.19, 5));
+    const spread = Math.max(0.20 * grip, (w0Probe + fingerGap) / (hs * 1.1));
     for (let f = 0; f < 4; f++) {
-      const off = (f - 1.5) * 0.20 * grip;
+      const off = (f - 1.5) * spread;
       const ffa = fa + off;
       const bx = x + Math.sin(fa) * hs * 0.48 + pxn * off * hs * 1.1;
       const by = y + Math.cos(fa) * hs * 0.48 + pyn * off * hs * 1.1;
       const ex = x + Math.sin(ffa) * hs * 1.10, ey = y + Math.cos(ffa) * hs * 1.10;
       const px2 = Math.sin(ffa + Math.PI / 2), py2 = Math.cos(ffa + Math.PI / 2);
-      const w0 = Math.min(7, Math.max(hs * 0.19, 5)), w1 = Math.min(4.5, Math.max(hs * 0.13, 3.2)), dx2 = Math.sin(ffa), dy2 = Math.cos(ffa);
+      const w0 = w0Probe, w1 = Math.min(4.5, Math.max(hs * 0.13, 3.2)), dx2 = Math.sin(ffa), dy2 = Math.cos(ffa);
       ctx.moveTo(bx - px2 * w0, by - py2 * w0);
       ctx.lineTo(ex - px2 * w1, ey - py2 * w1);
       ctx.quadraticCurveTo(ex + dx2 * w1 * 0.9, ey + dy2 * w1 * 0.9, ex + px2 * w1, ey + py2 * w1);
@@ -1680,7 +1703,12 @@ export function drawStickmanV2(
     if (pdist > REACH) {
       const pull = (pdist - REACH) / pdist;
       const shift = (pdx / pdist) * (pdist - REACH) * 0.85;
-      const maxShift = REACH * 0.35;
+      // R2-FLAW-F34 (the rubber-arm sibling): the root shift capped at 0.35
+      // REACH still dragged the torso ~2.3 head-lengths toward far targets —
+      // the near arm stretched over empty panels. The step-toward law caps
+      // at 0.22 REACH; the residual distance degrades honestly into the
+      // straightened arm (the clamp below), never a longer body.
+      const maxShift = REACH * 0.22;
       cx += Math.max(-maxShift, Math.min(maxShift, shift));
     }
     void pdy;
@@ -1709,7 +1737,10 @@ export function drawStickmanV2(
   // declared via declareHostContact as anywhere else.
   registerFigure(
     `figureHead@${Math.round(cx)},${Math.round(groundY)}`,
-    cx - 40 * scale, groundY - 241 * scale, 80 * scale, 181 * scale
+    // R2: the envelope narrows to the drawn head + hair margin (62·scale —
+    // the shipped 80·scale covered 40px of air each side at hero rigs and
+    // grazed neighbouring text registers diagonally).
+    cx - 31 * scale, groundY - 241 * scale, 62 * scale, 181 * scale
   );
   if (r.hostBody) {
     // CONTACT VERBS: while a hand is planted on a scene object the certified
@@ -1762,8 +1793,14 @@ export function drawStickmanV2(
     // vs-body plating, which is meaningless for a figure still entering.
     // The head bands (dome/apex) stay — they are the top-edge rule's bands.
     if (cx > envHalf * scale + 2) {
+      // R2 (the walk-window pill rule): a MID-WALK hip band registers as
+      // hostBodyWalk — the pill pass treats the walk window the way it
+      // treats certified camera transitions (the figure is transient; the
+      // settled framing is what the caption-plating rule protects).
       registerRect(
-        `hostBodyHip@${Math.round(cx)},${Math.round(groundY)}`,
+        r.walkPhase !== undefined
+          ? `hostBodyWalk@${Math.round(cx)},${Math.round(groundY)}`
+          : `hostBodyHip@${Math.round(cx)},${Math.round(groundY)}`,
         cx - envHalf * scale, groundY - 118 * scale, envHalf * 2 * scale, 142 * scale,
         'host'
       );

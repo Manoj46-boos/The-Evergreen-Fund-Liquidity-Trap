@@ -638,6 +638,7 @@ export function chartJourneyScene(g: SceneCtx): void {
     // (the fixed 560px pitch printed entry 2 straight across entry 1's
     // long series name).
     let lx = chartX;
+    let legendRow = 0;
     series.forEach((sr, i) => {
       const ap = clamp01((t - 300 - i * 200) / 500);
       if (ap <= 0) return;
@@ -645,17 +646,27 @@ export function chartJourneyScene(g: SceneCtx): void {
       const nameW = ctx.measureText(sr.name).width;
       const entryW = 46 + 14 + nameW;
       const maxRight = chartX + chartW - 40;
-      if (lx + entryW > maxRight) return; // dropped at the bound — never overprinted
+      // R2-FLAW-F36: an entry that crosses the bound was DROPPED — the
+      // legend shipped with its second series unnamed ("the second legend
+      // entry is absent"). Entries now WRAP to a second legend row
+      // (chartY+78) so both series always carry their name.
+      if (lx + entryW > maxRight && legendRow === 0) {
+        legendRow = 1;
+        lx = chartX;
+      } else if (lx + entryW > maxRight) {
+        return; // two rows are full — keep the never-overprint guarantee
+      }
+      const rowY = legendRow === 0 ? chartY + 26 : chartY + 78;
       ctx.save();
       ctx.globalAlpha = ap;
       ctx.fillStyle = TONE(sr.tone).main;
-      roundRect(ctx, lx, chartY + 26, 46, 12, 6);
+      roundRect(ctx, lx, rowY, 46, 12, 6);
       ctx.fill();
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.textAlign = 'left';
-      registerRect(`journey:legend${i}`, lx, chartY + 14, entryW, 44);
-      registerText(`journey:legendTxt${i}`, lx, chartY + 14, entryW, 44);
-      ctx.fillText(sr.name, lx + 60, chartY + 40);
+      registerRect(`journey:legend${i}`, lx, rowY - 12, entryW, 44);
+      registerText(`journey:legendTxt${i}`, lx, rowY - 12, entryW, 44);
+      ctx.fillText(sr.name, lx + 60, rowY + 14);
       ctx.restore();
       lx += entryW + 56; // U4: the measured pitch
     });
@@ -1361,7 +1372,11 @@ export function barsCompareScene(g: SceneCtx): void {
     const bp = clamp01((t - 300 - i * 300) / 700); // B18: every bar full at <= 1.6s
     if (bp <= 0) return;
     barRow(ctx, {
-      x: 190, y: H * 0.24 + i * 130, w: barW, rowH: 120,
+      // R2-FLAW-F20/F5: the row field indents to x=240 — the shipped 190
+      // put the 2025 row's label register 40px under the stage host's head
+      // envelope (the walker stands at the left margin). The fist target
+      // moves with the row.
+      x: 240, y: H * 0.24 + i * 130, w: barW, rowH: 120,
       label: b.label, value: b.value, maxV: yMax,
       p: bp, tone: b.tone, tag: b.tag,
       // P2-22: the beat's own value numeral ("$15B") — the label binds to
@@ -1474,8 +1489,15 @@ export function barsCompareScene(g: SceneCtx): void {
   // natural reach (no P2 root pull needed).
   // U3 (STANDARD MARKET VISUAL REVIEW — SCALE LAW): the bar-lineage host
   // rises 1.35 → 1.5 — the fist ON the bar cap reads at the feed.
-  hostSmall(g, 118, 'present', 13, H * 0.66, 1.5, 0, 'aha', 1.4, 1, true, 0.4,
-    undefined, undefined, { x: 224, y: 458, hand: 'fist' as const }, 'right');
+  // R2-FLAW-F20/F5: the shipped x=118 rode the beat's push/truck to the
+  // left frame edge (the BEFORE frame shipped him half-clipped). He stands
+  // at x=150 — a full body inside the frame at the worst-case camera, his
+  // head envelope clear of the row labels (rows indent to 240), the fist
+  // still landing on row two's bar cap.
+  // R2: the gripped row is the DESIGNED touch — declared.
+  if (bars.length > 1) declareHostContact(`barRow:${String(bars[1].label).slice(0, 14)}`);
+  hostSmall(g, 150, 'present', 13, H * 0.66, 1.5, 0, 'aha', 1.4, 1, true, 0.4,
+    undefined, undefined, { x: 286, y: 458, hand: 'fist' as const }, 'right');
 }
 
 // ── trioConverge scene ─────────────────────────────────────────────────────
@@ -1523,7 +1545,12 @@ export function trioConvergeScene(g: SceneCtx): void {
     const ap = clamp01((t - 300 - i * 320) / 700);
     if (ap <= 0) return;
     const x = W * 0.09 + i * (W * 0.28);
-    const y = H * 0.315; // U8a: one band below the cornerNote chip's own row
+    // R2-FLAW-F19 (the thesis frame): the card row drops one band below
+    // the market room's glass pane (the shipped 0.315H top grazed its
+    // bottom edge under the push camera), and the presenter's palm target
+    // comes from the innerTarget law — beside the card's edge, never on
+    // its text.
+    const y = H * 0.335; // U8a: one band below the cornerNote chip's own row
     const w = W * 0.22;
     const h = H * 0.3;
     const tone = itemTones ? TONE(itemTones[i]) : null;
@@ -1570,6 +1597,9 @@ export function trioConvergeScene(g: SceneCtx): void {
     }
     ctx.globalAlpha = ap;
     registerRect(`trio:${names[i]}`, x, y, w, h + 40);
+    // R2: the presenter's palm rests ON the third card's edge by design —
+    // the registered card joins the declared-contact set.
+    if (i === 2) declareHostContact(`trio:${names[i]}`);
     ctx.restore();
     if (!useItems) {
       lineChart(ctx, {
@@ -1689,7 +1719,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     // 22px deeper and would plate its right edge in the 941-1400 window
     // (the dense sweep convicted +1.0s/+7.5s).
     const contactTrio = t > 900
-      ? { x: cardEdge, y: H * 0.315 + 190, hand: 'palm' as const }
+      ? { x: cardEdge, y: H * 0.335 + 190, hand: 'palm' as const }
       : undefined;
     // parallax FALSE (the plane rule): the foreground shift pushed the hip
     // band 9px INTO the registered card rect (the sweep convicted 408-412s
@@ -2638,7 +2668,11 @@ export function aiDatacenterScene(g: SceneCtx): void {
   // scene was the last raw-white room in the film.
   // the aiDatacenter's RACKS are this chapter's scene-level owned object
   // (the audit's own example) — the room keeps its clean top band here.
-  scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.95, null);
+  // R2-FLAW-F35: furniture OFF is now REAL — the shipped plate still drew
+  // the market room's glass terminal pane top-right and the fourth stat
+  // card (AUDIT, x 1260-1740, y 104-302) rendered THROUGH the pane. The
+  // corridor owns the room's architecture; the pane retires here.
+  scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.95, null, { furniture: false });
   // P0-4 panel re-review: bokeh trimmed 1.15→0.95 / gold 0.5→0.4 — the
   // corner discs read as "stray decorative circles" at full strength; at
   // 0.95 they stay atmosphere without asserting themselves.
@@ -2910,6 +2944,9 @@ export function aiDatacenterScene(g: SceneCtx): void {
     const hBase = 768;
     const hh = 360;
     registerRect('dc-heroRack', hx - hw / 2, hBase - hh, hw, hh, 'content', { edge: false });
+    // R2: the host's gesture terminates ON the hero rack — the DESIGNED
+    // touch (the audit's own contact rule), declared.
+    declareHostContact('dc-heroRack');
     // PHASE 3 COMPOSITION (Fix 1 — DATA-BEAT HERO FLOOR): the rack field IS
     // this beat's hero object — the server room the scene is about (the
     // racks + their floor plane): 1260×600 = 35.2% of the frame, over the
@@ -3301,6 +3338,12 @@ export function statCardsScene(g: SceneCtx): void {
   // ── THE HERO CARD — 1150px wide (60% of frame), one 190px numeral ──
   const hx0 = 180;
   const hy0 = H * 0.22;
+  // R2: the hero card is the SPEAKER's designed prop — the palm-on-edge
+  // staging declares it (the figure/hand passes arbitrate against
+  // everything else).
+  declareHostContact('statCards:hero');
+  declareHostContact(`card@${hx0},${Math.round(hy0)}`);
+  declareHostContact(`toneRoom@${hx0},${Math.round(hy0)}`);
   const hw = 1150;
   const hh = 400;
   // P3-5: the hero rack's mid-plane translate (the guard registers the
@@ -3739,8 +3782,13 @@ export function ownerWorkerScene(g: SceneCtx): void {
     // band (vision-verified) — 1.7 is the label-clear raise.
     declareHostVerb('contact'); // U20: the owner's climb hand is ON the shared rise (the terrain is the data)
     const pairRig = Math.min(1.7, Math.max(1.45, scaleForFigureArea(180, STICK_BASE_HEIGHT, 10, W, H)));
+    // R2-FLAW-F26: the terrain slope put the drawn line at SHIN height
+    // across the figure's ±55px stance — the ramp read as running through
+    // the legs. The ground solves at the STANCE MIDPOINT (the average of
+    // the line under both feet), so the ramp passes under the soles.
+    const stanceSink = side === 'left' ? Math.abs(terSlope) * 28 : 0;
     drawStickmanV2(ctx, hx, side === 'left'
-      ? terFoot.y + (hx - terFoot.x) * terSlope
+      ? terFoot.y + (hx - terFoot.x) * terSlope + stanceSink
       : branchY(hx), pairRig, t, {
       pose,
       subject: true,
@@ -3777,7 +3825,10 @@ export function ownerWorkerScene(g: SceneCtx): void {
       const tp = clamp01((g.sceneT - 2400) / 600);
       if (tp > 0) {
         const e = easeOutCubic(tp);
-        const sw = 168, sh = 96;
+        // R2-FLAW-F26: the stub grows to carry the 34px floor — the 26px
+        // PAYCHECK face and the 24px 'wages' label were the audit's
+        // sub-floor type class on the film's own brand prop.
+        const sw = 208, sh = 116;
         const sx = 1598, sy = branchBFlat + 6;
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
@@ -3801,10 +3852,10 @@ export function ownerWorkerScene(g: SceneCtx): void {
         roundRect(ctx, 0, 0, sw, 36, 10);
         ctx.fill();
         ctx.fillRect(0, 18, sw, 18);
-        setFont(ctx, 26, 700);
+        setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
         ctx.fillStyle = PALETTE.card;
         ctx.textAlign = 'center';
-        ctx.fillText('PAYCHECK', sw / 2, 27);
+        ctx.fillText('PAYCHECK', sw / 2, 30);
         // the perforation — the tear-off edge
         ctx.strokeStyle = PALETTE.cardBorder;
         ctx.lineWidth = 2;
@@ -3815,10 +3866,10 @@ export function ownerWorkerScene(g: SceneCtx): void {
         ctx.stroke();
         ctx.setLineDash([]);
         // the WAGES line — the running-out dashes + the down-tick
-        setFont(ctx, 24, 600);
+        setFont(ctx, Math.max(LABEL_FLOOR, 34), 600);
         ctx.fillStyle = PALETTE.inkFaint;
         ctx.textAlign = 'left';
-        ctx.fillText('wages', 38, 62);
+        ctx.fillText('wages', 38, 74);
         ctx.strokeStyle = PALETTE.downVivid;
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
@@ -4465,14 +4516,18 @@ export function oddsSpreadScene(g: SceneCtx): void {
     // m0 / m2 slide along their row so the two above-cards never overlap
     // (m0 [125,475], m2 [570,920]) — the stem still meets the card's span.
     const cardCx = i === 0 ? 300 : i === 2 ? 745 : x;
-    setFont(ctx, 34, 600);
+    // R2-FLAW-F25 (the report's F11/F25): the marker cards wrapped their
+    // labels at 24px — sub-floor white smudges at feed scale. The wrap
+    // runs at the LABEL_FLOOR, the card grows with the measured rows, and
+    // the stems stay clear of the kicker row.
+    setFont(ctx, LABEL_FLOOR, 600);
     ctx.textAlign = 'center';
-    const lines = wrapText(ctx, m.label, 330, 24, 600);
+    const lines = wrapText(ctx, m.label, 330, LABEL_FLOOR, 600);
     const cw2 = 350;
-    const chh2 = 30 + lines.length * 32 + 18;
+    const chh2 = 44 + lines.length * 40 + 18;
     const cy2 = belowRow
       ? trackY + 66 + drop * 0.5
-      : trackY - 100 - chh2 + drop;
+      : trackY - 108 - chh2 + drop;
     const cx2 = Math.min(Math.max(cardCx, trackX + cw2 / 2 - 95), trackX + trackW - cw2 / 2 + 95);
     // the stem — pin → card edge (direction follows the row)
     ctx.strokeStyle = rgba(c.main, 0.5);
@@ -4494,7 +4549,8 @@ export function oddsSpreadScene(g: SceneCtx): void {
     roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 18);
     ctx.stroke();
     ctx.fillStyle = c.main;
-    lines.forEach((ln, j) => ctx.fillText(ln, cx2, cy2 + 42 + j * 32));
+    ctx.font = '600 ' + LABEL_FLOOR + 'px Inter, sans-serif';
+    lines.forEach((ln, j) => ctx.fillText(ln, cx2, cy2 + 46 + j * 40));
     ctx.restore();
   });
 

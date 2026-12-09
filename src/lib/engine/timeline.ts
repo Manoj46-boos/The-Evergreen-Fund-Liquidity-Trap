@@ -71,7 +71,11 @@ const BEAT_LEAD_IN = 70;
 // v2 (PATCH 8): 1250ms hid the host while the next VO had already started —
 // words with no face. 900ms + the built-in 380ms fade keeps the pace up and
 // the presenter visible sooner.
-const CHAPTER_CARD_DUR = 900;
+// R2-FLAW-F23 (the report's R11): a 900ms card does not read as a CHAPTER
+// BREAK — viewers lose the map of a 26-minute film. The card holds 1.4s
+// (the report's number): still far under the old 1250ms-after-fade class,
+// long enough for the numeral poster to register as a chapter event.
+const CHAPTER_CARD_DUR = 1400;
 const END_SCREEN_HOLD = 6500;
 
 /**

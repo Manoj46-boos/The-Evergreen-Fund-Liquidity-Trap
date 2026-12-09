@@ -10,7 +10,7 @@
 // v9 (report P0-1): card()/chip()/fitText feed the collision guard when the
 // harness enables it — every plated-through defect (D-01, D-02, the R7
 // family) was content a guard like this would have caught at render time.
-import { registerRect, registerFixed, declareHostContact } from './collision';
+import { registerRect, registerFixed, declareHostContact, registerText } from './collision';
 // PHASE 4 (Visual Audit — FEED THUMB-STOP): the per-family stage world
 // (floor plane, architecture band, desk edge) paints inside paintBg so
 // EVERY scene inherits the fundSplit-grade depth system.
@@ -473,6 +473,11 @@ export function chip(
   const w = tw + padX * 2 + dotW;
   const h = size + padY * 2;
   registerRect(`chip:${text.slice(0, 14)}`, x + 10 * wu, y + 2 * wu, w, h);
+  // R2 (report Part 3 — the D blind spot): the chip's LABEL joins the
+  // reading-text registry, so chip-vs-chip and chip-vs-label overlaps
+  // (the F2/F38/F40 classes) flag in the text pass instead of shipping
+  // invisible to the guard.
+  registerText(`chipTxt:${text.slice(0, 14)}`, x + 10 * wu + padX + dotW, y + 2 * wu + 4, tw, h - 8);
   // the chip shadow joins the one-light rule (−5, +7) — vault black
   ctx.fillStyle = rgba(PALETTE.shadow, 0.4);
   roundRect(ctx, x - 5, y + 7, w, h, h / 2);
@@ -590,6 +595,61 @@ export function chipWidth(
   const { size = 28, padX = 22, iconDot } = opts;
   setFont(ctx, size, 600);
   return ctx.measureText(text).width + padX * 2 + (iconDot ? size * 0.9 + 10 : 0);
+}
+
+// ── R2 (report Part 3) — THE PLATE-FIT LAW ───────────────────────────────────
+// F3's class: strings left a plate SILENTLY (fillText maxWidth squeeze,
+// slice() drops, edge clips). One measured helper every chip/label/collapsed
+// card routes through: fit at the requested size → shrink to the floor →
+// hard-wrap to 2 rows → and only then a DESIGNED ellipsis on row 2. A cut
+// announces itself; nothing ever leaves the plate without one.
+export function plateFit(
+  ctx: CanvasRenderingContext2D, text: string, maxW: number,
+  size: number, floor = LABEL_FLOOR, weight: 300 | 400 | 600 | 700 = 600
+): { rows: string[]; size: number; truncated: boolean } {
+  setFont(ctx, size, weight);
+  if (ctx.measureText(text).width <= maxW) return { rows: [text], size, truncated: false };
+  let s = size;
+  while (s > floor && ctx.measureText(text).width > maxW) { s -= 2; setFont(ctx, s, weight); }
+  if (ctx.measureText(text).width <= maxW) return { rows: [text], size: s, truncated: false };
+  // hard wrap to 2 rows; only then a designed ellipsis on row 2
+  const words = text.split(' ');
+  let r0 = '', r1 = '', row = 0;
+  for (const w of words) {
+    const test = row === 0 ? (r0 ? r0 + ' ' + w : w) : (r1 ? r1 + ' ' + w : w);
+    if (ctx.measureText(test).width > maxW && (row === 0 ? r0 : r1)) {
+      if (row === 1) { // still too long: ellipsize on the second row
+        let t2 = r1;
+        setFont(ctx, s, weight);
+        while (t2.length > 8 && ctx.measureText(t2 + '…').width > maxW) t2 = t2.slice(0, -1).replace(/\s+\S*$/, '');
+        return { rows: [r0, t2 + '…'], size: s, truncated: true };
+      }
+      row = 1; r1 = w;
+    } else { if (row === 0) r0 = test; else r1 = test; }
+  }
+  return { rows: [r0, r1].filter(Boolean), size: s, truncated: false };
+}
+
+// ── R1 (report Part 3) — THE INNER-TARGET LAW ────────────────────────────────
+// A "present" gesture parks BESIDE content, never ON it: every pointAt /
+// contact target clamps to the card's INNER box plus a 56px pad, so the
+// fingertip terminates in the clear channel beside the thing it names.
+export function innerTarget(
+  r: { x: number; y: number; w: number; h: number }, side: 'left' | 'right', pad = 56
+): { x: number; y: number; w: number; h: number } {
+  return side === 'left'
+    ? { x: r.x - pad, y: r.y + r.h * 0.25, w: 10, h: r.h * 0.5 }
+    : { x: r.x + r.w + pad, y: r.y + r.h * 0.25, w: 10, h: r.h * 0.5 };
+}
+
+// ── R6 (report Part 3) — THE STAGING LAW ─────────────────────────────────────
+// The figure never shares a rect with content: a scene that needs the host
+// beside a card asks the LAW for the anchor x (a full drawn body + margin
+// clear of the rect on the named side), instead of eyeballing per scene.
+export function standClear(
+  rect: { x: number; y: number; w: number; h: number }, side: 'l' | 'r', bodyW = 190, margin = 40
+): number {
+  return side === 'l' ? rect.x - bodyW - margin : rect.x + rect.w + bodyW + margin;
 }
 
 // ── U-16 (100-JUDGE VISUAL AUDIT — RETIRE THE WHITE PILL KICKER) ─────────────
@@ -824,16 +884,19 @@ export function scenePlate(
   // dark canvas a multiply plate would crush the room to black. Each tone
   // mixes its own accent into a navy field: steel-blue ('up'), bruised
   // coral ('down'), navy-brass ('gold'), and a whisper for 'neutral'.
+  // R2-FLAW-F8 (the report's R9 — THE PALETTE LOCK): the rooms drifted
+  // between midnight-navy, mauve-plum and gray-slate — multiple shows, not
+  // one film. Every wash is now clamped to the NAVY family: the field is
+  // the navy base lerped ≤ 10% toward the chapter's accent, and the top
+  // vivid wash is cut to ≤ 6% — hue drift stays inside ±6° of the base at
+  // every tone, so brass stays brass at feed scale.
+  const roomTint = (accent: string, k = 0.10) => hexLerp(PALETTE.bgBottom, accent, k);
   const softBase =
-    tone === 'up' ? PALETTE.upSoft
-    : tone === 'down' ? PALETTE.downSoft
-    : tone === 'gold' ? PALETTE.goldWash
+    tone === 'up' ? roomTint(PALETTE.up)
+    : tone === 'down' ? roomTint(PALETTE.down)
+    : tone === 'gold' ? roomTint(PALETTE.gold)
     : '#182C55';
-  let soft = mixHex(softBase,
-    tone === 'down' ? PALETTE.down
-    : tone === 'gold' ? PALETTE.gold
-    : PALETTE.up,
-    0.16);
+  const soft = softBase;
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = rgba(soft, Math.min(0.55, strength * 0.34));
@@ -841,11 +904,13 @@ export function scenePlate(
   // THE VIVID WASH — on the dark canvas the accent wash ADDS light: the
   // chapter's vivid accent glows at the top of the room and fades by the
   // floor line, so a chapter change reads as a lighting change, not a tint.
+  // R2-FLAW-F8: the wash strengths clamp to the ≤ 12%-saturation-delta law
+  // (was 0.10/0.075/0.13 — the mauve rooms desaturated the brass).
   const vividUp = PALETTE.upVivid;
   const vividWash =
-    tone === 'down' ? rgba(PALETTE.downVivid, 0.10 * (strength / 0.95))
-    : tone === 'gold' ? rgba(PALETTE.goldDisplay, 0.075 * (strength / 0.95))
-    : rgba(vividUp, 0.13 * (strength / 0.95));
+    tone === 'down' ? rgba(PALETTE.downVivid, 0.05 * (strength / 0.95))
+    : tone === 'gold' ? rgba(PALETTE.goldDisplay, 0.04 * (strength / 0.95))
+    : rgba(vividUp, 0.06 * (strength / 0.95));
   const washGrad = ctx.createLinearGradient(0, 0, 0, H);
   washGrad.addColorStop(0, vividWash);
   washGrad.addColorStop(0.62, rgba('#000000', 0));
@@ -1058,8 +1123,12 @@ export function drawRoomRail(
   const fy = 34; // the rail's FIXED centreline (screen space, 1080 grid)
 
     if (family === 'market') {
-      // THE TICKER RAIL — the market room's own architecture: an ink tape
-      // line with live price tags (up teal / down coral) and a LIVE dot.
+      // THE TICKER RAIL — the market room's architecture: an ink tape line
+      // with a LIVE dot. R2-FLAW-F17 (the report's R12): the numeric tape
+      // chips (+18%/+20%/−7%/+11%) were sub-perceptual decoration at feed
+      // scale and shipped on only ONE room family — furniture inconsistency
+      // AND a floor violation in one. The tape keeps its line + live dot
+      // (the room's own light), the fake numbers retire.
       ctx.strokeStyle = rgba(PALETTE.ink, 0.36);
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -1070,29 +1139,6 @@ export function drawRoomRail(
       ctx.moveTo(W * 0.17, fy + 16);
       ctx.lineTo(W * 0.94, fy + 16);
       ctx.stroke();
-      // the rail starts past the channel lockup (x >= 0.17W — the
-      // lockup owns 0.02-0.14W; the rail never plates it)
-      const tags: [number, string, string][] = [
-        [0.17, '+18%', PALETTE.up], [0.36, '+20%', PALETTE.up],
-        [0.56, '-7%', PALETTE.down], [0.76, '+11%', PALETTE.up],
-      ];
-      tags.forEach(([fx, label, col]) => {
-        const tx = W * fx;
-        ctx.fillStyle = rgba(col, 0.42);
-        roundRect(ctx, tx, fy - 12, 112, 40, 9);
-        ctx.fill();
-        ctx.strokeStyle = rgba(PALETTE.ink, 0.34);
-        ctx.lineWidth = 2.5;
-        roundRect(ctx, tx, fy - 12, 112, 40, 9);
-        ctx.stroke();
-        // U15/P2-24: the rail's chip labels rise to the 26px furniture
-        // floor (was 20px — the audit's sub-floor type class); the plate
-        // grows to carry the raised face (measured, same law).
-        ctx.fillStyle = rgba(PALETTE.ink, 0.62);
-        ctx.font = '700 26px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(label, tx + 56, fy + 16);
-      });
       // the LIVE dot — the tape is alive
       ctx.fillStyle = rgba(PALETTE.down, 0.55);
       ctx.beginPath();

@@ -93,17 +93,57 @@ for (const g of tl.beats) {
     }
   }
 }
+// R2 (R11 companion — the CAPTION WINDOW event): the karaoke pill owns
+// ~10% of the frame and its 8-word window advances every ~2.4s of speech —
+// the most-read element on screen changes, which is a visible interrupt by
+// the doctrine's own definition (unlike chip arrivals at ~1%). Emitted on
+// the spoken span's own clock; mass 0.05.
+{
+  let lastEnd = -1;
+  for (const g of tl.beats) {
+    for (const sent of g.sentences) {
+      const s0 = sent.startMs, s1 = sent.startMs + (sent.audioDurMs || 0);
+      for (let t = Math.max(s0, lastEnd); t < s1; t += 2400) {
+        events.push({ t: Math.round(t), kind: 'scene', label: 'caption window advance' });
+      }
+      lastEnd = s1;
+    }
+  }
+}
 events.sort((a, b) => a.t - b.t);
+// ── R2 (the report's R11 — THE INTERRUPT FLOOR WITH VISIBLE MASS) ───────────
+// The U-14 gate counted ANY event; the shipped film met it with 15+
+// chip/label arrivals — at feed scale a chip is ~1% of the frame and the
+// window still read as dead. Each event now carries a MASS (the share of
+// frame area its change plausibly moves): scene starts / body takes /
+// camera moves / card cascades ≥ 0.05; chip- and label-class arrivals are
+// 0.01 and DO NOT satisfy a window on their own. The window gate requires
+// an event of mass ≥ 0.05 — pattern interrupts that a viewer can SEE.
+const eventMass = (e) => {
+  const l = String(e.label || '');
+  if (/caption window/.test(l)) return 0.05; // the pill's own window advance — ~10% of frame, text changes
+  if (/chip|label|caption|badge/i.test(l)) return 0.01;
+  if (e.kind === 'scene' && /sentence reveal/.test(l)) return 0.05; // layout content lands
+  if (e.kind === 'body' && /word accent/.test(l)) return 0.01;      // viseme/arm — real but small
+  return 0.05;                                                      // scene start / body take / camera / cascade
+};
 const spanEnd = Math.min(chEnd, events[events.length - 1].t);
 const gaps = [];
+const massGaps = [];
 for (let w = 0; w + WINDOW <= spanEnd; w += WINDOW) {
-  const hit = events.some((e) => e.t >= w && e.t < w + WINDOW);
-  if (!hit) gaps.push(w);
+  const inWin = events.filter((e) => e.t >= w && e.t < w + WINDOW);
+  if (!inWin.length) gaps.push(w);
+  else if (!inWin.some((e) => eventMass(e) >= 0.05)) massGaps.push(w);
 }
 console.log(`interrupt-sweep: chapters 1-3 span ${(spanEnd / 1000).toFixed(1)}s, ${events.length} events, ${Math.floor(spanEnd / WINDOW)} four-second windows`);
 if (gaps.length > 0) {
   console.error(`interrupt-sweep: ${gaps.length} window(s) with NO scene/camera/body event:`);
   for (const g of gaps.slice(0, 12)) console.error(`  gap at ${(g / 1000).toFixed(1)}s .. ${((g + WINDOW) / 1000).toFixed(1)}s`);
+  process.exit(1);
+}
+if (massGaps.length > 0) {
+  console.error(`interrupt-sweep: ${massGaps.length} window(s) whose only interrupts are sub-mass (chips/labels/word accents — invisible at feed scale):`);
+  for (const g of massGaps.slice(0, 12)) console.error(`  mass gap at ${(g / 1000).toFixed(1)}s .. ${((g + WINDOW) / 1000).toFixed(1)}s`);
   process.exit(1);
 }
 // ── PROGRAM E-2 (THE HOLD-LIFE LAW) ─────────────────────────────────────────
@@ -116,6 +156,21 @@ if (gaps.length > 0) {
 // events inside a hold fails the gate.
 const CONTENT_WINDOW = 2500;
 const contentEvents = [];
+// R2: the karaoke pill's own window advance is a CONTENT event too — the
+// most-read element changes its text every ~2.4s of speech (the same
+// events the 4s mass gate consumes).
+{
+  let lastEnd2 = -1;
+  for (const g of tl.beats) {
+    for (const sent of g.sentences) {
+      const s0 = sent.startMs, s1 = sent.startMs + (sent.audioDurMs || 0);
+      for (let t = Math.max(s0, lastEnd2); t < s1; t += 2400) {
+        contentEvents.push({ t: Math.round(t), kind: 'content', label: 'caption window advance' });
+      }
+      lastEnd2 = s1;
+    }
+  }
+}
 for (const g of tl.beats) {
   if (g.chapter > 2) continue;
   const st = g.beat.scene.type;

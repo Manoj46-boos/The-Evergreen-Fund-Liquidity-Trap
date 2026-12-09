@@ -100,9 +100,24 @@ export function drawCaptions(
   }
 
   // ── v9 window: word-capped, sliding, 2 words of spoken context back ──
+  // R2-FLAW-F7 companion: when the 1-row class cannot FIT its window (long
+  // words at real-TTS pacing), the window SLIDES FORWARD first — the
+  // already-spoken context words yield before any tail word is lost (a
+  // word only ever disappears off the LEFT edge, the natural karaoke
+  // direction). The 2-row split stays the last resort.
   const len = words.length;
   let winStart = len <= maxWords ? 0 : Math.max(0, Math.min(lastSpoken - 2, len - maxWords));
   let winEnd = Math.min(len, winStart + maxWords);
+  const winFits = (): boolean => {
+    const ws = words.slice(winStart, winEnd);
+    return ws.reduce((n, wd) => n + ctx.measureText(wd.w).width + spaceW, 0) - (ws.length ? spaceW : 0) <= maxW;
+  };
+  if (maxRows === 1 && !winFits()) {
+    while (winStart < Math.max(0, lastSpoken - 1) && !winFits()) {
+      winStart += 1;
+      winEnd = Math.min(len, winStart + maxWords);
+    }
+  }
   // never strand a fully-spoken window behind (early window keeps moving)
   if (lastSpoken >= 0 && winEnd <= lastSpoken) {
     winStart = Math.max(0, lastSpoken - 1);
@@ -112,9 +127,13 @@ export function drawCaptions(
   // P0-6 (audit Table 2 — "kill the truncation read"): the ellipsis
   // CHARACTER is gone — three panels read it as "caption cut mid-sentence
   // looks like a rendering bug". Continuation now announces itself with
-  // the DESIGNED mark (drawContMark above): drawn chevrons, brand-quiet —
+  // the DESIGNED mark (drawContMark below): drawn chevrons, brand-quiet —
   // a deliberate device, not a font truncating a string.
-  const MARK_W = 0; // PHASE 2: the arrow reserve retires with the arrows
+  // R2-FLAW-F7 (the report's R7): the mark's width reserve had been set to
+  // ZERO — the "designed continuation mark" was a dead code path and
+  // mid-sentence windows read as fragments with no continuation cue. The
+  // chevrons return at their designed width.
+  const MARK_W = 30; // R2: the designed chevron pair returns (F7)
   const ellW = continued ? MARK_W : 0;
   // trails starts from the window math and is RE-AFFIRMED after any
   // display-side tail drop below ("never drop clause tails"): a clause
@@ -128,16 +147,55 @@ export function drawCaptions(
 
   // ── rows: break on clause boundaries near the width midpoint ──
   let rows: CaptionWord[][] = [];
-  if (maxRows === 1) {
-    // host scenes: one row — keep the spoken words, drop unspoken overflow
-    while (winWords.length && measure(winWords) + ellW + trlW > maxW && winWords.length > Math.min(3, lastSpoken - winStart + 1)) {
-      winWords = winWords.slice(0, -1);
+  if (maxRows === 1 && measure(winWords) + ellW + trlW <= maxW) {
+    rows = [winWords];
+  } else if (maxRows === 1) {
+    // R2-FLAW-F7 (the report's R7 — NEVER DROP A WORD): the 1-row class
+    // dropped unspoken overflow words — a fragment-then-jump read. A
+    // window that cannot fit ONE row keeps every spoken word and splits
+    // into the 2-row clause-break path below (the pill grows one band;
+    // the host-scene grounds were certified with 96px of pill clearance).
+    const total = measure(winWords);
+    if (total + ellW + trlW <= maxW) {
+      rows = [winWords];
+    } else {
+      // candidate breaks: after clause-ending punctuation
+      const breaks: number[] = [];
+      winWords.forEach((wd, i) => {
+        if (i < winWords.length - 1 && /[,;:.!?—–”)%]$/.test(wd.w)) breaks.push(i + 1);
+      });
+      let best = -1;
+      let bestScore = Infinity;
+      for (const b of breaks) {
+        const w1 = measure(winWords.slice(0, b));
+        const w2 = total - w1 - spaceW;
+        if (w1 + ellW <= maxW && w2 + trlW <= maxW) {
+          const score = Math.abs(w1 - total / 2);
+          if (score < bestScore) { bestScore = score; best = b; }
+        }
+      }
+      if (best > 0) {
+        let b = best;
+        while (winWords.length - b === 1 && b > 1) {
+          const w1 = measure(winWords.slice(0, b - 1));
+          const w2 = total - w1 - spaceW;
+          if (w1 + ellW <= maxW && w2 + trlW <= maxW) b -= 1; else break;
+        }
+        rows = [winWords.slice(0, b), winWords.slice(b)];
+      } else {
+        // width fallback (the greedy break) — no word is dropped here
+        // either: rows carry the whole window
+        const r0: CaptionWord[] = [];
+        const r1: CaptionWord[] = [];
+        let cur = 0;
+        for (const wd of winWords) {
+          const ww = ctx.measureText(wd.w).width;
+          if (cur === 0 && measure(r0) + ellW + ww > maxW && r0.length > 0) cur = 1;
+          (cur === 0 ? r0 : r1).push(wd);
+        }
+        rows = [r0, r1].filter((r) => r.length);
+      }
     }
-    // P0-6 ("never drop clause tails"): words dropped for width still
-    // announce continuation — a vanished tail with no mark is the
-    // rendering-bug read the audit flagged.
-    if (winWords.length < winEnd - winStart) trails = true;
-    if (winWords.length) rows = [winWords];
   } else {
     const total = measure(winWords);
     if (total + ellW + trlW <= maxW) {
@@ -299,11 +357,32 @@ export function drawCaptions(
   ctx.translate(0, enterDy);
   ctx.textBaseline = 'middle';
   setFont(ctx, fontSize, 700, FONT_UI);
+  // R2-FLAW-F7 (the report's R7): the DESIGNED CONTINUATION MARK — a
+  // brand-quiet double chevron on the leading edge of a window that
+  // continues a sentence, and on the trailing edge of a window the
+  // narration runs past. Drawn geometry, never a font ellipsis.
+  const drawContMark = (x: number, y: number, dir: 1 | -1, a: number) => {
+    ctx.save();
+    ctx.globalAlpha = a * 0.8;
+    ctx.strokeStyle = rgba('#A9BCE0', 0.9);
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const o of [0, 9]) {
+      ctx.beginPath();
+      ctx.moveTo(x + o * dir, y - 7);
+      ctx.lineTo(x + o * dir + 7 * dir, y);
+      ctx.lineTo(x + o * dir, y + 7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
   rows.forEach((row, ri) => {
     const last = ri === rows.length - 1;
     const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
     let x = W / 2 - rowW / 2;
     const y = py + 22 + ri * rowH + fontSize / 2;
+    if (ri === 0 && continued) drawContMark(x + 4, y, 1, fade);
     for (const w of row) {
       const spoken = tMs >= w.t;
       const activeW = spoken && tMs <= w.t + w.d + 90;
@@ -334,6 +413,7 @@ export function drawCaptions(
       }
       x += ctx.measureText(w.w).width + spaceW;
     }
+    if (last && trails) drawContMark(x + 4, y, 1, fade);
   });
   ctx.restore();
 }

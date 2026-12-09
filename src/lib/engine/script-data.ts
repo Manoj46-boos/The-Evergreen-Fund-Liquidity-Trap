@@ -509,7 +509,12 @@ const CH4: ChapterSpec = {
   title: 'When everyone asks to leave',
   beats: [
     {
-      vo: "Now let's follow the cash.",
+      // R2-FLAW-F29 (the report's R11 — MICRO-BEATS): the 2.5s host whip
+      // cut (scene, gesture, exit inside 2.5s) read as channel-surfing and
+      // skipped the exit grammar by design. The beat carries one more
+      // sentence — the question the next scene answers — so the staging,
+      // the gesture AND the exit grammar all play inside ≥ 4s.
+      vo: "Now let's follow the cash. Where does the money actually come from?",
       pauseAfter: 500,
       scene: P('host', 'c4-cash', {
         stage: 'spot',
@@ -596,7 +601,9 @@ const CH4: ChapterSpec = {
       scene: P('wrapperMatrix', 'c4-gate', { focus: -1, mode: 'gates' }),
     },
     {
-      vo: 'And the gate has two sides.',
+      // R2-FLAW-F29: the 2.9s splitNumbers whip joins the ≥ 4s class — one
+      // more sentence (the corner note's own words) lets the exit grammar play.
+      vo: 'And the gate has two sides. One mechanism — two consequences.',
       pauseAfter: 550,
       scene: P('splitNumbers', 'c4-sides', {
         mode: 'vs',

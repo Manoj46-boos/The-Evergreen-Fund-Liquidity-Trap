@@ -251,13 +251,19 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
   let step = niceStep(span / Math.max(2, gridLines));
   while (span / step > 8) step *= 2; // cap tick count
   const v0 = Math.ceil(yMin / step) * step;
+  // R2-FLAW-F36: the y-label rounded EVERY tick to an integer — on charts
+  // whose span lives inside 0..1 (the ramp-in journey), the ticks at 0.5
+  // and 1.0 BOTH printed "1" at different heights. The label keeps the
+  // decimals the step needs: a step below 1 prints one decimal, below 0.25
+  // two — the axis is now injective (no two ticks share a label).
+  const tickDecimals = step < 0.25 ? 2 : step < 1 ? 1 : 0;
   const label = (v: number): string =>
     yFormat === 'ndx' ? Math.round(v / 100) / 10 + 'k'
     : yFormat === 'eci' ? Math.round(v).toString()
     : yFormat === 'pct' ? v.toFixed(1) + '%'
     : yFormat === 'idx100'
       ? (v >= 100 ? '+' : '') + Math.round(v - 100) + '%'
-      : Math.round(v).toString();
+      : tickDecimals ? v.toFixed(tickDecimals) : Math.round(v).toString();
   // collect tick values first (float-noise safe)
   const ticks: number[] = [];
   for (let v = v0; v <= yMax + step * 1e-6; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
@@ -981,7 +987,11 @@ export function barRow(
   const overshoot = easeOutBack(clamp01(p / 0.7));
   // P2-22: the visible minimum fill rises 30 → 46px — a small bar reads as
   // a BAR (fill + ink edge), not a stub its label floats beside.
-  const bw = Math.max(46, (value / maxV) * w * growE * (0.94 + 0.06 * overshoot));
+  // R2-FLAW-F20: 46px still read as a sliver on the 1300px track (15/388
+  // scale) — the frame read as "one bar and a label". The floor rises to
+  // 84px (the smallest mass a cold viewer names as a bar) and the value
+  // numeral rides the readable band (40px).
+  const bw = Math.max(84, (value / maxV) * w * growE * (0.94 + 0.06 * overshoot));
   const c = TONE(tone).main;
   // PREMIUM UPGRADE FIX 3 (100-judge critique §5.1): bar data fills use the
   // VIVID data-ink (upVivid/downVivid) — one step brighter than tone.main so
@@ -1065,9 +1075,10 @@ export function barRow(
   }
   // value text — P2-22: bound to the DRAWN cap (fillW), never floating;
   // the bar's own valueLabel ("$15B") overrides the computed "+N%" when
-  // the beat declares one.
+  // the beat declares one. R2-FLAW-F20: the numeral rides the 40px READ
+  // band — the 34px tags were the "small value tags" the audit convicted.
   const isGold = tone === 'gold';
-  setFont(ctx, 34, 700);
+  setFont(ctx, Math.max(TYPE_FLOOR, 40), 700);
   ctx.fillStyle = isGold ? PALETTE.goldDeep : muted ? PALETTE.ink : c;
   ctx.textAlign = 'left';
   ctx.fillText(opts.valueLabel ?? `+${value}${suffix}`, x + bw + 18, by + 25);

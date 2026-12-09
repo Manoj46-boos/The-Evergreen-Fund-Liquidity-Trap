@@ -276,26 +276,44 @@ export function drawThumbnail(
     // with the pulled ice slice riding its base (the signature asset).
     drawPct3D(ctx, 890, 400, 210, 1, 3600, true, 0, 0, -1);
     {
-      // the pulled 5% slice — the cold open's own wedge grammar at the
-      // glyph's base (the asset the film established; the packaging keeps it)
-      const sr = 84;
+      // R2-FLAW-F43 (the report's R5 — THE THUMBNAIL'S SIGNATURE OBJECT):
+      // the pulled slice drew as a CYAN cursor-shaped wedge ON the glyph's
+      // ring — a UI affordance parked on the brand object, and a different
+      // material from the film's brass slice. The thumbnail now uses the
+      // film's own wedge grammar (R5): a true 18° brass wedge at the
+      // glyph's ring radius, with the cut notch and the contact shadow —
+      // the same object class the film opens on.
+      const sr = 210 * 0.62;
+      // the wedge rests at the GLYPH'S BASE — below the bowls, on the ground
+      // (the film's own rest state), never ON the ring it was cut from
+      const wedgeY = 400 + 210 * 1.34;
       ctx.save();
-      ctx.translate(890, 400 + 210 * 0.72);
+      // contact shadow
+      ctx.fillStyle = 'rgba(1,4,12,0.4)';
+      ctx.beginPath();
+      ctx.ellipse(896, wedgeY + 14, sr * 0.9, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.translate(890, wedgeY);
       ctx.rotate(-0.06);
-      ctx.fillStyle = ICE;
+      ctx.fillStyle = BRASS;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, sr, -0.35, 0.22);
+      ctx.arc(0, 0, sr, -0.157, 0.157);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(1, 4, 12, 0.5)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(234,242,255,0.85)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(-0.157) * sr, Math.sin(-0.157) * sr);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(0.157) * sr, Math.sin(0.157) * sr);
       ctx.stroke();
       ctx.restore();
       // the pull glow — the slice reads as JUST sheared free
-      const sg = ctx.createRadialGradient(930, 590, 4, 930, 590, sr * 1.4);
-      sg.addColorStop(0, 'rgba(65, 216, 239, 0.4)');
-      sg.addColorStop(1, 'rgba(65, 216, 239, 0)');
+      const sg = ctx.createRadialGradient(930, wedgeY, 4, 930, wedgeY, sr * 1.4);
+      sg.addColorStop(0, 'rgba(240, 199, 94, 0.34)');
+      sg.addColorStop(1, 'rgba(240, 199, 94, 0)');
       ctx.fillStyle = sg;
       ctx.beginPath();
       ctx.arc(930, 590, sr * 1.4, 0, Math.PI * 2);

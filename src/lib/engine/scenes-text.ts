@@ -314,32 +314,39 @@ export function bigTextScene(g: SceneCtx): void {
     ctx.lineCap = 'round';
     // AUDIT-ROUND-3 (Fix 4): the underline WIPES left→right (a drawn
     // gesture under the words) instead of expanding from the center.
+    // R2-FLAW-F10 (the report's R10 — THE LEASH READS AS CARRIED WEIGHT):
+    // the rail was a dead rule line with a tiny % tile at its end — as a
+    // still it read as a stray leash. The rail now SAGS 8px under its
+    // load (a carrying curve, not a rule) and the tile DOUBLES — the
+    // object the host walks the fee out with is readable at feed scale.
     const w = (HOST_DOCK - COL_X) * easeOutCubic(up2);
     const railY = H * 0.585;
+    const midX = COL_X + w / 2;
+    const sag = 8 * up2;
     ctx.beginPath();
     ctx.moveTo(COL_X, railY);
-    ctx.lineTo(COL_X + w, railY);
+    ctx.quadraticCurveTo(midX, railY + sag, COL_X + w, railY);
     ctx.stroke();
     // the PUSHED OBJECT — the % tile rides the rail's wipe edge, then
-    // docks at the rail's end: line → tile → host hand, one contact chain.
+    // docks at the rail's end: rope → tile → host hand, one contact chain.
     const tileE = clamp01((t - 1300) / 800);
     if (tileE > 0) {
       const tileX = COL_X + w;
       const dockJolt = tileE >= 1 ? Math.sin(clamp01((t - 2700) / 240) * Math.PI) * 3 : 0;
       ctx.save();
-      ctx.translate(tileX, railY + 26 + dockJolt);
+      ctx.translate(tileX, railY + 40 + dockJolt);
       ctx.rotate(-0.04);
       ctx.fillStyle = 'rgba(7,14,30,0.88)';
-      roundRect(ctx, -34, -34, 68, 68, 14);
+      roundRect(ctx, -68, -68, 136, 136, 20);
       ctx.fill();
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
-      roundRect(ctx, -34, -34, 68, 68, 14);
+      roundRect(ctx, -68, -68, 136, 136, 20);
       ctx.stroke();
-      setFont(ctx, 44, 700, FONT_DISPLAY);
+      setFont(ctx, 88, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.textAlign = 'center';
-      ctx.fillText('%', 0, 16 * clamp01(tileE * 1.4));
+      ctx.fillText('%', 0, 32 * clamp01(tileE * 1.4));
       ctx.textAlign = 'left';
       ctx.restore();
     }
@@ -468,7 +475,7 @@ export function stampSizeClearOfHost(
 ): number {
   let size = 110;
   const tw = (s: number) => { setFont(ctx, s, 700, FONT_DISPLAY); return ctx.measureText(txt).width; };
-  while (size > 56 && (cx - tw(size) / 2 - 60 < hostRightEdge + 48 || tw(size) > W - 320)) size -= 4;
+  while (size > 56 && (cx - tw(size) / 2 - 60 < hostRightEdge + 48 || tw(size) > W - 400)) size -= 4;
   return Math.max(56, size);
 }
 
@@ -568,7 +575,10 @@ export function stampCardScene(g: SceneCtx): void {
     const hostRight = W * 0.19 + 96;
     let stampSize = stampSizeClearOfHost(ctx, txt, cx, hostRight, W);
     setFont(ctx, stampSize, 700, FONT_DISPLAY);
-    while (stampSize > 56 && ctx.measureText(txt).width > W - 320) {
+    // R2-FLAW-F22 (the report's R12): the fit bound tightens W-320 → W-400 —
+    // at the director's max punch-in (1.06) the plate + camera must stay
+    // inside the letter-safe box: emphasis never crops its own payload.
+    while (stampSize > 56 && ctx.measureText(txt).width > W - 400) {
       stampSize -= 4;
       setFont(ctx, stampSize, 700, FONT_DISPLAY);
     }
@@ -842,18 +852,28 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
-  // the giant ghost mark — the beat IS a quotation; the glyph is the
-  // composition's anchor, pulled INTO the block (left of the bar, behind
-  // the first rows) instead of floating in the old top quarter
+  // the ghost quote mark — the beat IS a quotation. R2-FLAW-F9 (the
+  // report's R10): the 360px glyph read as a giant media-player "<" with
+  // its arm crossing the composition; the mark shrinks to a 56px-class
+  // BRAND element inside a thin ring — the stamp's own grammar — pinned
+  // left of the rule, never full-height, never touching the text column.
   {
     const gp = clamp01((t - 200) / 700);
     if (gp > 0) {
       ctx.save();
-      ctx.globalAlpha = gp * (soft ? 0.22 : 0.3);
-      setFont(ctx, 360, 700, FONT_DISPLAY);
-      ctx.textAlign = 'left';
+      ctx.globalAlpha = gp * (soft ? 0.4 : 0.55);
+      const qix = ruleX - 46, qiy = 250;
+      ctx.translate(qix, qiy);
+      ctx.scale(0.6 + 0.4 * easeOutBack(gp), 0.6 + 0.4 * easeOutBack(gp));
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.stroke();
+      setFont(ctx, 34, 700, FONT_DISPLAY);
+      ctx.textAlign = 'center';
       ctx.fillStyle = accent;
-      ctx.fillText('\u201C', ruleX - 74, 560);
+      ctx.fillText('\u201C', 0, 13);
       ctx.restore();
     }
   }
@@ -869,6 +889,9 @@ export function quoteCardScene(g: SceneCtx): void {
   const qY0 = 340;
   // the vertical pull-quote bar — draws on top→bottom, reaching the block's
   // full height just as the last line lands (the reveal reads as ONE pen)
+  // R2 (R10): the vertical pull-quote rule is INSET 16px from the text
+  // column — the shipped rule sat 56px from the text and the ghost mark's
+  // arm crossed both; the inset keeps the pen and the type separate.
   const ruleEnd = qY0 + Math.max(0, rows - 1) * leading + 48;
   {
     const rp = clamp01((t - 60) / 900);
@@ -877,7 +900,7 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = ap;
       ctx.fillStyle = accent;
-      ctx.fillRect(ruleX, 288, 8, (ruleEnd - 288) * e);
+      ctx.fillRect(ruleX, 288, 6, (ruleEnd - 288) * e);
       ctx.restore();
     }
   }
@@ -1027,25 +1050,33 @@ export function quoteCardScene(g: SceneCtx): void {
     }
   }
   {
+    // R2-FLAW-F9 (the report's R10 — THE QUOTE ICON): the brand K ghost
+    // drew at H*0.30 full-height, 18px strokes — at a glance it read as a
+    // media-player back button beside the quote (the audit's "<" tell).
+    // The mark shrinks to a 56px-class BRAND element inside a thin ring —
+    // the stamp's own grammar — at the same right-margin slot, never
+    // full-height, never competing with the pull-quote's own rule.
     const kp2 = clamp01((t - 500) / 700);
     if (kp2 > 0) {
       ctx.save();
-      ctx.globalAlpha = kp2 * 0.20;
+      ctx.globalAlpha = kp2 * 0.5;
+      const kx = W * 0.70, ky = H * 0.30;
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(kx, ky, 34, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.strokeStyle = PALETTE.gold;
-      ctx.lineWidth = 18;
+      ctx.lineWidth = 5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      const kS = H * 0.30;
-      // U13/P2-16: the brand K draws at the quote column's RIGHT MARGIN
-      // (0.70W) — the 0.795W slot put it behind the standing host's legs,
-      // reading as an X-artifact on three quote beats.
-      const kx = W * 0.70, ky = H * 0.52;
+      const kS = 30; // the K's half-height — a 60px brand mark
       ctx.beginPath();
-      ctx.moveTo(kx - kS * 0.40, ky - kS);
-      ctx.lineTo(kx - kS * 0.40, ky + kS);
-      ctx.moveTo(kx + kS * 0.30, ky - kS);
-      ctx.lineTo(kx - kS * 0.16, ky - kS * 0.04);
-      ctx.lineTo(kx + kS * 0.38, ky + kS);
+      ctx.moveTo(kx - kS * 0.42, ky - kS);
+      ctx.lineTo(kx - kS * 0.42, ky + kS);
+      ctx.moveTo(kx + kS * 0.34, ky - kS);
+      ctx.lineTo(kx - kS * 0.16, ky - kS * 0.02);
+      ctx.lineTo(kx + kS * 0.42, ky + kS);
       ctx.stroke();
       ctx.restore();
     }
@@ -1074,7 +1105,7 @@ export function quoteCardScene(g: SceneCtx): void {
     // feed, not a marker (the review's sub-1.2 "quoteCard walker").
     // 100-JUDGE VISUAL AUDIT (U-05 — THE IDLE PRESENCE FLOOR): 1.5 → 1.6 —
     // every text-scene host owns ≥ 36% of frame height (413px).
-    drawStickmanV2(ctx, 1560, H * 0.645, 1.6, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+    drawStickmanV2(ctx, 1560, H * 0.645, 1.6, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1540, y: footY - 6, hand: 'palm' } }, 33);
   }
 }
 
@@ -1435,46 +1466,59 @@ export function commentPromptScene(g: SceneCtx): void {
   ctx.fillText(sub, W / 2, H * 0.42);
   ctx.restore();
 
-  // floating comment bubbles — v8: white cards with teal/gold borders
-  // (the panel called the old warm-tan fills "dirty paper scraps")
-  // v10 (panel TYPE-4): bubbles get SENDER IDENTITY — a small tone-colored
-  // avatar dot at the left inside each bubble, and a TAIL anchoring them to
-  // the comment field. "Real comment UI has a sender identity" was the
-  // panel's read; tag-chip → comment. The trailing ellipsis text is gone
-  // (read as a truncation bug).
+  // floating comment bubbles — v8: white cards with teal/gold borders.
+  // R2-FLAW-F40 (the report's R2 + F40): the bubbles sat on a fixed grid
+  // with no bubble-vs-bubble check — "my portfolio disagrees with my mood"
+  // plated "sentiment side 100%" and the host stood on a bubble's tail.
+  // The bubbles now flow through a MEASURED row-packing layout: each row
+  // fills left→right inside the safe column, wraps to the next row when
+  // the measured width would cross the host cone, and every bubble is
+  // registered so the text pass arbitrates them forever after.
+  // The second-row distractor swaps to the film's own register (F40's
+  // tonal note): an institutional viewer's honest comment.
   const comments = [
     'the market side, honestly', 'a bit of both, honestly', 'sentiment side 100%',
-    'gas prices got me', 'my portfolio disagrees with my mood',
+    'the redemption queue, honestly', 'my portfolio disagrees with my mood',
   ];
-  comments.forEach((c, i) => {
-    const bp = clamp01((t - 600 - i * 500) / 800);
+  const safeL = 90;
+  const hostConeL = W * 0.83 - 150; // the host's body cone starts here
+  type Bubble = { x: number; y: number; w: number; c: string; i: number };
+  const placed: Bubble[] = [];
+  {
+    let rowY = H * 0.50;
+    let rowX = safeL;
+    const rowH2 = 96;
+    comments.forEach((c, i) => {
+      setFont(ctx, 34, 600);
+      const AV = 30;
+      const tw = ctx.measureText(c).width;
+      const bw = tw + 52 + AV;
+      if (rowX + bw > hostConeL - 30) {
+        rowX = safeL;
+        rowY += rowH2;
+      }
+      placed.push({ x: rowX + bw / 2, y: rowY, w: bw, c, i });
+      rowX += bw + 34;
+    });
+  }
+  placed.forEach((b) => {
+    const bp = clamp01((t - 600 - b.i * 500) / 800);
     if (bp <= 0) return;
-    setFont(ctx, 34, 600); // v9 (D-07): floor
-    const tw = ctx.measureText(c).width;
-    const AV = 30; // avatar column
-    // 100-JUDGE REPORT (fix D29 — THE EDGE-CLIPPED BUBBLE): bubble 0's
-    // center at 0.14W put its left edge at x≈3 — the plate ran off the
-    // frame ("the market side, honestly" clipped mid-word). Every bubble
-    // now clamps INSIDE the safe margins after its own measured width.
-    const halfBW = tw / 2 + 26 + AV;
-    // U3/P2-05: the clamp respects the HOST CONE, not just the frame edge —
-    // the host's body cone starts at W*0.83 − 130; no bubble ever runs
-    // behind him again.
-    const hostLeft = W * 0.83 - 130;
-    const x = Math.max(halfBW + 34, Math.min(
-      W * (0.14 + (i % 3) * 0.3) + Math.sin(t / 1300 + i * 2.1) * 14,
-      Math.min(W - halfBW - 34, hostLeft - halfBW - 24)
-    ));
-    const y = H * (0.52 + (i % 2) * 0.14) + Math.cos(t / 1100 + i) * 10;
-    const toneCol = i % 2 ? PALETTE.up : PALETTE.gold;
+    setFont(ctx, 34, 600);
+    const tw = ctx.measureText(b.c).width;
+    const AV = 30;
+    const x = b.x, y = b.y + Math.cos(t / 1100 + b.i) * 8;
+    const toneCol = b.i % 2 ? PALETTE.up : PALETTE.gold;
     ctx.save();
     ctx.globalAlpha = bp * 0.95;
-    ctx.fillStyle = i % 2 ? PALETTE.upSoft : PALETTE.goldWash;
-    roundRect(ctx, x - tw / 2 - 26 - AV, y - 34, tw + 52 + AV, 62, 30);
+    registerRect(`comment:bubble${b.i}`, x - b.w / 2, y - 34, b.w, 62);
+    registerText(`comment:bubbleTxt${b.i}`, x - tw / 2, y - 30, tw, 56);
+    ctx.fillStyle = b.i % 2 ? PALETTE.upSoft : PALETTE.goldWash;
+    roundRect(ctx, x - b.w / 2, y - 34, b.w, 62, 30);
     ctx.fill();
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = rgba(toneCol, 0.6);
-    roundRect(ctx, x - tw / 2 - 26 - AV, y - 34, tw + 52 + AV, 62, 30);
+    roundRect(ctx, x - b.w / 2, y - 34, b.w, 62, 30);
     ctx.stroke();
     // tail — anchors the bubble into the field
     ctx.beginPath();
@@ -1482,20 +1526,20 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.lineTo(x - 2, y + 44);
     ctx.lineTo(x + 10, y + 26);
     ctx.closePath();
-    ctx.fillStyle = i % 2 ? PALETTE.upSoft : PALETTE.goldWash;
+    ctx.fillStyle = b.i % 2 ? PALETTE.upSoft : PALETTE.goldWash;
     ctx.fill();
     // sender avatar — a tone dot with a white core
     ctx.beginPath();
-    ctx.arc(x - tw / 2 - 26 - AV + 30, y - 3, 11, 0, Math.PI * 2);
+    ctx.arc(x - b.w / 2 + 30, y - 3, 11, 0, Math.PI * 2);
     ctx.fillStyle = rgba(toneCol, 0.85);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(x - tw / 2 - 26 - AV + 30, y - 3, 4.5, 0, Math.PI * 2);
+    ctx.arc(x - b.w / 2 + 30, y - 3, 4.5, 0, Math.PI * 2);
     ctx.fillStyle = PALETTE.inkDeep;
     ctx.fill();
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
-    ctx.fillText(c, x - tw / 2 + 6, y + 6);
+    ctx.fillText(b.c, x - tw / 2, y + 6);
     ctx.restore();
   });
   const pose = Stickman.poseAt(t, { gesture: 'pointR', speaking: false });
@@ -1615,29 +1659,21 @@ export function endScreenScene(g: SceneCtx): void {
   setFont(ctx, 34, 700); // v9 (D-07): floor
   ctx.fillStyle = PALETTE.goldDeep;
   ctx.textAlign = 'left';
-  // ── 100-JUDGE VISUAL AUDIT (defect D-32 — THE END SCREEN UNDERSSELLS THE
-  // NEXT CLICK): the v10 farewell showed a next-video card and a subscribe
-  // chip with NO animated hook and NO loop-back to the cold open's question
-  // — "session retention, the cheapest views a channel gets, is left on the
-  // table". The card's lower stack is rebuilt:
-  //   1. THE LOOP-BACK — the cold open's own question returns verbatim
-  //      ("A million in. You want all of it back."), closing the film's
-  //      argument loop and handing the viewer a resolved question to carry
-  //      into the next click;
-  //   2. THE ANIMATED HOOK — a brass rail under the question with the 5%
-  //      wedge riding it on a 3s loop (scrub-safe f(t)), easing toward the
-  //      WATCH NEXT chevron: the eye is WALKED from the question to the
-  //      click. The rail is the wedge's own thumbnail promise, still in
-  //      motion on the film's last frame.
-  ctx.fillText('THE QUESTION WE OPENED WITH', nx + 24, ny + 296);
+  // ── 100-JUDGE VISUAL AUDIT (defect D-32) + R2-FLAW-F41 (THE CROWDED
+  // CARD): the card stacked THREE labels, a chip, a rail and a title into
+  // 420px — the title rode the plate's own bottom edge. The stack
+  // declutters: the hook keeps ITS caption; the loop-back question
+  // replaces the second gold eyebrow; NEXT WEEK + title own the foot with
+  // a measured 24px clearance to the plate's edge.
+  ctx.fillText('THE QUESTION WE OPENED WITH', nx + 24, ny + 290);
   setFont(ctx, 33, 700, FONT_DISPLAY);
   ctx.fillStyle = PALETTE.ink;
   const loopBack = 'A million in. You want all of it back.';
-  registerText('endScreen:loopback', nx + 24, ny + 268, 640, 44);
-  ctx.fillText(loopBack, nx + 24, ny + 330);
+  registerText('endScreen:loopback', nx + 24, ny + 262, 640, 44);
+  ctx.fillText(loopBack, nx + 24, ny + 324);
   // the rail + the riding wedge (the animated hook)
   {
-    const railY = ny + 348;
+    const railY = ny + 342;
     ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1663,14 +1699,16 @@ export function endScreenScene(g: SceneCtx): void {
   // U15/P2-12: NEXT WEEK rises to the 30px floor (was 27).
   setFont(ctx, 30, 700, FONT_UI);
   ctx.fillStyle = PALETTE.goldDeep;
-  ctx.fillText('NEXT WEEK', nx + 24, ny + 382);
+  ctx.fillText('NEXT WEEK', nx + 24, ny + 372);
   // the next title — one measured line (fitCheck keeps the card's edge;
   // the F-2 card width is the measure). U15: the fit floor rises 20 → 30.
+  // R2-FLAW-F41: the title keeps 24px of clear plate below its own
+  // descenders — it can never ride the card's edge again.
   setFont(ctx, 30, 600);
   const ntSize = fitCheck(ctx, [nextVideoTitle], 30, 30, cardW - 100, FONT_UI);
   setFont(ctx, ntSize, 600);
   ctx.fillStyle = PALETTE.ink;
-  ctx.fillText(nextVideoTitle, nx + 24, ny + 408);
+  ctx.fillText(nextVideoTitle, nx + 24, ny + 398);
   ctx.restore();
 
   // AUDIT-ROUND-2 (fix 24, panel round 2 — "OR NOTHING"): the big soft
@@ -1714,7 +1752,7 @@ export function endScreenScene(g: SceneCtx): void {
   // with it (W*0.475, body 862-962, inside the left-55% safe zone) and
   // the palm tracks the card's own right edge (nx + cardW − 6): the hand
   // lands ON the object it presents at every card width.
-  drawStickmanV2(ctx, W * 0.475, H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: nx + cardW - 6, y: 505, hand: 'palm' } }, 37);
+  drawStickmanV2(ctx, Math.min(W * 0.55, nx + cardW + 190 + 30), H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: nx + cardW - 6, y: 505, hand: 'palm' } }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially
@@ -1876,7 +1914,7 @@ export function endScreenScene(g: SceneCtx): void {
     ctx.textAlign = 'center';
     setFont(ctx, 48, 700);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(channelName.toUpperCase(), W * 0.28, H * 0.155);
+    ctx.fillText(String(channelName ?? 'THE DATA DESK').toUpperCase(), W * 0.28, H * 0.155);
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText('evidence-led finance documentaries', W * 0.28, H * 0.155 + 46);

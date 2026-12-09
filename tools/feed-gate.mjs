@@ -45,11 +45,21 @@ const OPTS = { captions: 'karaoke', channelName: 'The Data Desk', nextVideoTitle
 
 // the representative sample: hero close-up, data rooms, walkers, reactions,
 // the card land, the cold open, the flip
+// R2: the samples resolve by SCENE KEY + hold fraction — absolute times
+// drifted when the chapter cards widened and the micro-beats merged, and a
+// stale sample landed on a beat's first frames (an empty entrance room).
+// Drift-immune by construction.
 const SAMPLE = [
-  ['coldopen-shock', 2900], ['hero-closeup', 74200], ['flip', 231300],
-  ['pie', 148500], ['gauge-walker', 553800], ['paradox', 845500],
-  ['fund', 906800], ['card-land', 659600], ['takeaway', 1022000],
-];
+  ['coldopen-shock', 'c1-open', 0.4], ['hero-closeup', 'c1-semi', 0.634],
+  ['flip', 'c3-trap', 0.25], ['pie', 'c2-assets', 0.752],
+  ['gauge-walker', 'c4-prorate', 0.249], ['paradox', 'c5-conclusion', 0.311],
+  ['fund', 'c6-governed', 0.597], ['card-land', 'c5-cliffwater', 0.3],
+  ['takeaway', 'c6-fees', 0.574],
+].map(([name, key, frac]) => {
+  const b = tl.beats.find((x) => x.beat.scene.sceneKey === key);
+  if (!b) throw new Error(`feed-gate: no beat with sceneKey ${key}`);
+  return [name, Math.round(b.startMs + (b.endMs - b.startMs) * frac)];
+});
 
 function luma(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
 
