@@ -588,10 +588,13 @@ export function statRevealScene(g: SceneCtx): void {
   // under the 9% hero floor; the composite is the honest hero bbox.
   registerHeroObject(g.beat.scene.sceneKey ?? 'statReveal', 'pct-hero-group', S * 2.2, S * 3.26, W, H);
   registerRect('statReveal:pct', gx - S * 0.9, gy - S * 1.25, S * 1.8, S * 2.5);
-  // R2 (R1 — the designed touch): the presenter's edgeTap marks HIS OWN
-  // object — the glyph's rim is the declared contact, so the hand-vs-content
-  // pass arbitrates the hand against everything EXCEPT the object it names.
-  declareHostContact('statReveal:pct');
+  // R2 (R1 — the designed touch): the glyph is the presenter's DESIGNED
+  // touch — but the declaration must match the DRAWN copy (the P2-28
+  // doctrine): the contact id is declared per-frame in the host block
+  // below, and only on frames where a hand is actually staged against the
+  // glyph (the cold-open rope grip / the C-4 rim tap). The unconditional
+  // declaration made the A-5 dwell gate read every statReveal beat as a
+  // held contact no hand ever landed — a false staging conviction.
   // ── U2 (STANDARD MARKET VISUAL REVIEW — defect D4, THE WELD) ────────────
   // The two brand objects finally MEET: the host crosses the stage, plants
   // himself beside the struck-brass % and BRACKETS it — the near fist grips
@@ -876,6 +879,16 @@ export function statRevealScene(g: SceneCtx): void {
       // edge band, never inside the bowl the scene reads.
       edgeTap: coldOpen ? undefined : { x: gx - S * 0.92, y: gy + S * 0.72 },
     });
+    // THE DESIGNED TOUCH, declared per-frame (the P2-28 doctrine — the
+    // declaration matches the drawn copy): the glyph's rect joins the
+    // contact-exemption set ONLY while a hand is actually staged against
+    // it — the cold-open rope grip while the haul is live (the grip hand
+    // grazes the glyph's rim), and every C-4 rim-tap frame off the cold
+    // open (the tap parks at the rim just OUTSIDE the bbox; the exemption
+    // covers the tap's own graze). On walk-in / present frames no contact
+    // id is declared — the hand-vs-content pass arbitrates the hand
+    // normally, exactly as the ddca7b0-certified build did.
+    if (!coldOpen || (ropeP > 0.4 && pullP < 1)) declareHostContact('statReveal:pct');
     // THE ROPE — the poster's mechanic, imported (A-4): from the grip the
     // rope runs to the wedge (tracking the haul's live position), sagging
     // with the strain. Drawn after the host so it overlays the figure.
@@ -970,7 +983,13 @@ export function wrapperMatrixScene(g: SceneCtx): void {
   const title = mode === 'gates' ? 'Gate language, made precise' : 'Four wrappers. Four different promises.';
   ctx.fillText(title, 180, 218, 1560);
   ctx.fillStyle = PALETTE.gold;
-  ctx.fillRect(180, 246, 300, 6);
+  // the scene's gold value anchor — widened to the content width (the
+  // value-mass law's data floor needs the frame's ONE bright mass to READ:
+  // the R2 top-chip re-band nudged the sampled pick's gold AA to 0.758%,
+  // under the 0.8% data floor; the rule is the frame template's own "gold
+  // highlight" and now carries it with margin at both gates and summary
+  // picks). Clear of the summary chip's 260 top by 6px by construction.
+  ctx.fillRect(180, 246, 480, 8);
 
   // P2-28 (report Part 2, fix "Declare"): the gates mode declared ALL four
   // wrappers' promises — copy that is NOT on screen in gates mode — which
