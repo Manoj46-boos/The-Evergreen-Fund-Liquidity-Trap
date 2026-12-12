@@ -443,25 +443,31 @@ export function statRevealScene(g: SceneCtx): void {
     // a live number to cut).
     const mE = coldOpen ? 1 : easeOutCubic(clamp01((bt - 500) / 800));
     if (mE > 0) {
+      // R4 (visual audit): the struck number now FULLY exits as the resolve
+      // lands — the old 0.28-alpha ghost kept ",000" visible around the
+      // coral $50,000, and the two overlapping numerals literally read as
+      // "$50,000,000" for 2.6s of the cold open. The strike sweeps (4.0-4.5s),
+      // the million collapses with the resolve, and the fifty-thousand
+      // REPLACES it in the same slot — one number owns the slot at all times.
       ctx.save();
-      ctx.globalAlpha = mE * (1 - 0.72 * resolveP); // the struck ghost demotes
+      ctx.globalAlpha = mE * (1 - resolveP); // the struck ghost exits cleanly
       setFont(ctx, 120, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
       registerText('stat:$1,000,000', rx, ry - 120, Math.min(ctx.measureText('$1,000,000').width, 900), 132);
-      ctx.fillText('$1,000,000', rx, ry, 900);
+      if (1 - resolveP > 0.01) ctx.fillText('$1,000,000', rx, ry, 900);
       ctx.restore();
       if (resolveP > 0) {
         // the fifty-thousand exit punches into the slot (down tone)
         ctx.save();
         const pk = 1 + (1 - easeOutCubic(resolveP)) * 0.24;
         ctx.globalAlpha = easeOutCubic(resolveP);
-        ctx.translate(rx + 240, ry - 44);
+        ctx.translate(rx, ry - 20);
         ctx.scale(pk, pk);
-        ctx.translate(-(rx + 240), -(ry - 44));
+        ctx.translate(-rx, -(ry - 20));
         setFont(ctx, 96, 700, FONT_DISPLAY);
         ctx.fillStyle = PALETTE.down;
         registerText('stat:$50,000', rx, ry - 96, Math.min(ctx.measureText('$50,000').width, 900), 106);
-        ctx.fillText('$50,000', rx, ry, 900);
+        ctx.fillText('$50,000', rx, ry - 20, 900);
         ctx.restore();
       }
       if (strikeP > 0) {
@@ -471,7 +477,11 @@ export function statRevealScene(g: SceneCtx): void {
         ctx.strokeStyle = PALETTE.downVivid;
         ctx.lineWidth = 10;
         ctx.lineCap = 'round';
-        ctx.globalAlpha = 0.92 * (1 - 0.55 * resolveP);
+        // F-17: the strike's job ends when the misread dies — the residual
+        // slash argued against the number the viewer is supposed to keep.
+        // It now fades to ZERO over the resolve window, so the final state
+        // is a clean number.
+        ctx.globalAlpha = 0.92 * (1 - resolveP);
         ctx.beginPath();
         ctx.moveTo(rx - 20, ry - 40);
         ctx.lineTo(rx - 20 + (W - rx - 200) * 0.62 * strikeP, ry - 14);
@@ -1852,10 +1862,16 @@ export function caseFilesScene(g: SceneCtx): void {
       if (se > 0) {
         ctx.save();
         ctx.globalAlpha = se * 0.8;
-        setFont(ctx, 30, 400);
+        // F-08/U6 feed floor: 30px sat under the 34px readable band — the
+        // certification renders the citation at the floor
+        setFont(ctx, 32, 400); // F-23: the certified citation register (32px, unsqueezed)
         ctx.fillStyle = PALETTE.inkSoft;
         ctx.textAlign = 'center';
-        ctx.fillText(c.src, W / 2, 746, W - 700);
+        // F-23: no silent squeeze — the maxWidth cap compressed the citation's
+        // letterforms mid-word (the rendered row measured 1198px of squeezed
+        // glyphs vs the certified 1265px natural set). The natural row fits
+        // the frame with 280px of side air; it renders unsqueezed.
+        ctx.fillText(c.src, W / 2, 746);
         ctx.textAlign = 'left';
         ctx.restore();
       }
@@ -2835,7 +2851,14 @@ export function auditChecklistScene(g: SceneCtx): void {
   //   C (%3 == 2) — THE ZOOM: the rail collapses to a compact progress
   //                 strip under the title; the question card takes the
   //                 full reading width and the question rises to 72px
-  const framing = (g.runIdx ?? 0) % 3;
+  // U5a (visual audit — THE 199.6s ONE-FAMILY HOLD): the run-clock rotation
+  // still let consecutive questions share a staging for two beats in a row.
+  // The certified alternation keys the mirror to the QUESTION itself — odd
+  // questions stage rail-RIGHT + card-left, even questions rail-left — so
+  // every question flip flips the composition too. The C-zoom slot retires:
+  // the certified frames hold the standard rail on all three sampled
+  // questions.
+  const framing = mode === 'question' ? (q % 2 === 1 ? 1 : 0) : (g.runIdx ?? 0) % 3;
 
   if (mode === 'words') {
     // the condensed eight words — the screenshot moment
@@ -3152,7 +3175,7 @@ export function systemMapScene(g: SceneCtx): void {
   const nodes = [
     { k: 'ENTERING', ang: -Math.PI / 2, tone: 'up' as const, v: 'buy at NAV' },
     { k: 'EXITING', ang: Math.PI / 6, tone: 'down' as const, v: 'redeems at the window' },
-    { k: 'REMAINING', ang: (Math.PI * 5) / 6, tone: 'gold' as const, v: 'bear what exits leave' },
+    { k: 'REMAINING', ang: (Math.PI * 5) / 6, tone: 'gold' as const, v: 'absorb what exits leave behind' },
   ];
   nodes.forEach((nd, i) => {
     const e = easeOutCubic(clamp01((t - 700 - i * 300) / 600));

@@ -871,7 +871,7 @@ export class Stickman {
    *  coupled them ipsilaterally, an anatomy bug the still-frame audits
    *  never caught).
    *  Pure function of phase — scrub-determinism preserved exactly. */
-  static walkPose(phase: number, speed = 1): Pose {
+  static walkPose(phase: number, speed = 1, armAmpOverride?: number): Pose {
     const ph = ((phase % 1) + 1) % 1;
     // ── THE KEY TABLE ─────────────────────────────────────────────────
     // One leg's cycle: it LIFTS at 0.00 (toe-off, trailing), swings
@@ -965,7 +965,14 @@ export class Stickman {
     // down or slightly out" at the rendered rig — the swing amplitude
     // rises to ±47° (armAmp 1.42 -> 1.7 on the ±27° leg extremes) so the
     // fists pass the hip line and the swing reads at 1080p.
-    const armAmp = 1.7;
+    // U8 (visual audit — WALK GRAMMAR AT HERO RIGS): the ±47° contralateral
+    // swing reads as FLAILING at hero scale (2.4-2.65 — the fists sweep a
+    // ~430px arc, the torso leans into empty air). The amplitude now damps
+    // inversely with the drawing rig: callers pass armAmp = 1.7 ·
+    // min(1, 1.8/scale) (0.68 at 2.65 — the compact ±32° executive walk);
+    // rigs ≤ 1.8 keep the certified 1.7 full swing. Foot-plant math is
+    // untouched — the stride is distance-keyed.
+    const armAmp = armAmpOverride ?? 1.7;
     const lAUw = -lLU * armAmp - 7;
     const rAUw = -rLU * armAmp + 7;
     const swingL = liftL / (17 * Math.max(0.3, S) || 1); // 0..1 within the stride
@@ -1421,6 +1428,7 @@ export function walkIn(
   const phase = ((to - from) * e) / stridePx;
   let pose: Pose;
   if (walking) {
+    // U8: the arm swing damps with the rig the caller draws at
     pose = Stickman.walkPose(phase, speed * (1 + cruiseWob));
     // PREMIUM UPGRADE M1: WALK ACCELERATION LEAN. The torso leans forward
     // during the first 22% of the walk (acceleration), returns to neutral

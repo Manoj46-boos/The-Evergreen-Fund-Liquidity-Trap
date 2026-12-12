@@ -54,11 +54,25 @@ function estWords(text) {
 }
 let SCRIPT = sd.SCRIPT;
 if (process.env.CUT === 'first') SCRIPT = sd.FIRST_UPLOAD_CUT;
+// U9 / F-18: the published master must not drift from its captions — the
+// karaoke clock consumes the MEASURED TTS manifest (.render-assets/tts,
+// the same cache the audio mix uses) and falls back to estWords ONLY for
+// keys the cache does not carry. estWords alone accumulates per-sentence
+// timing drift the high-RPM viewer hears against the highlight.
 const manifest = { lines: {} };
+const cacheDir = path.join(REPO, '.render-assets/tts');
+if (fs.existsSync(cacheDir)) {
+  for (const f of fs.readdirSync(cacheDir).filter((f2) => f2.endsWith('.json'))) {
+    try { Object.assign(manifest.lines, JSON.parse(fs.readFileSync(path.join(cacheDir, f), 'utf8'))); } catch (e) { /* a torn cache entry falls back per key */ }
+  }
+}
 SCRIPT.forEach((chapter, ci) => chapter.beats.forEach((beat, bi) =>
   splitSentences(beat.vo).forEach((text, si) => {
-    const { words, durMs } = estWords(text);
-    manifest.lines[`${ci}-${bi}-${si}`] = { key: `s-${ci}-${bi}-${si}`, durationMs: durMs, words };
+    const key = `${ci}-${bi}-${si}`;
+    if (!manifest.lines[key]) {
+      const { words, durMs } = estWords(text);
+      manifest.lines[key] = { key: `s-${ci}-${bi}-${si}`, durationMs: durMs, words };
+    }
   })));
 const tl = buildTimeline(manifest, Number(process.env.FPS));
 const OPTS = { captions: 'karaoke', channelName: 'The Data Desk', nextVideoTitle: 'NAV Lag Explained', watermark: true, progressBar: true };

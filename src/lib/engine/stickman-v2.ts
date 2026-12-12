@@ -1458,6 +1458,12 @@ export function drawStickmanV2(
     look?: number;
     shadow?: number;
     scarf?: boolean;
+    /** U7b: the suit's brass "%" lapel pin — costume law, opt-outable for
+     *  compositions where the chest is already occupied. */
+    pin?: boolean;
+    /** U7b fine placement (units, [+x right, +y down]) for stagings that
+     *  need the pin's certified ~10px navy gap from the near strap. */
+    pinShift?: [number, number];
     nod?: number;
     /** 0..1 mouth openness envelope, driven by word timings (v3, P0-4). */
     talk?: number;
@@ -2379,6 +2385,7 @@ export function drawStickmanV2(
       {
         const psX = rX(0.63, wW * 0.52);
         const psY = rY(0.63, wW * 0.52);
+
         ctx.fillStyle = rgba(PALETTE.goldDisplay, 0.95);
         ctx.beginPath();
         ctx.moveTo(psX - 9, psY + 2);
@@ -2402,7 +2409,48 @@ export function drawStickmanV2(
         ctx.moveTo(psX - 4, psY + 1.5);
         ctx.lineTo(psX + 4, psY - 2);
         ctx.stroke();
+        // U7b (visual audit R4) — THE SIGNATURE PIN: the brand's "%" mark as
+        // a small brass lapel pin on the suit's far breast, below-left of the
+        // scarf knot and clear of the near suspender strap (a ~10px navy gap
+        // is the certification: brass-on-brass fusion reads as noise at the
+        // feed gate). Two hollow rings + one thick slash, the slash BETWEEN
+        // and BEHIND the rings — the packaging kit's own glyph, now worn.
+        // Ring radii carry a screen-px floor so the pin survives the 320px
+        // feed without turning into the mush the audit flagged.
+        if (scale > 0.9 && r.pin !== false) {
+          // ring-1 centre hangs below-left of the POCKET SQUARE anchor (the
+          // suit's own breast jewellery line) — the anchor the certified
+          // rigs share; scenes may shift it (r.pinShift, units) when their
+          // staging needs the certified clearance from the near strap
+          const shift = r.pinShift;
+          const pinX = psX + (shift ? shift[0] : -14.4);
+          const pinY = psY + (shift ? shift[1] : -4.4);
+          const ringR = Math.max(4.0, 10 / scale);
+          const holeR = ringR * 0.28;
+          const slashW = Math.max(3.3, 8 / scale);
+          ctx.save();
+          ctx.strokeStyle = PALETTE.gold;
+          ctx.lineCap = 'round';
+          // the slash first — the rings sit ON it (the "/" reads behind)
+          ctx.lineWidth = slashW;
+          ctx.beginPath();
+          ctx.moveTo(pinX + 2.3, pinY + 14.5);
+          ctx.lineTo(pinX + 8.1, pinY - 5.0);
+          ctx.stroke();
+          // ring 1 (upper-left) — stroked annulus, the suit gradient shows
+          // through the punched centre
+          ctx.lineWidth = ringR - holeR;
+          ctx.beginPath();
+          ctx.arc(pinX, pinY, (ringR + holeR) / 2, 0, Math.PI * 2);
+          ctx.stroke();
+          // ring 2 (lower-right)
+          ctx.beginPath();
+          ctx.arc(pinX + 8.5, pinY + 10.7, (ringR + holeR) / 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
       }
+      }
+
       // the deep-V notch — the shirt shows through the vest's opening
       ctx.fillStyle = hexLerp(OUTFIT.tee, '#9FC0E8', 0.45);
       ctx.beginPath();
@@ -2516,6 +2564,12 @@ export function drawStickmanV2(
     ctx.beginPath();
     ctx.ellipse(neckX, neckY + 10, 10, 6.5, leanR * 0.6, 0, Math.PI * 2);
     ctx.stroke();
+    if (process.env.PIN_DEBUG) {
+      const m = ctx.getTransform();
+      const kx = m.a * neckX + m.c * (neckY + 10) + m.e;
+      const ky = m.b * neckX + m.d * (neckY + 10) + m.f;
+      console.error('PIN_DEBUG ' + JSON.stringify({ kx, ky, scale, ivory: (r.headStyle ?? 'ivory') === 'ivory', becker: (r.headStyle ?? 'ivory') === 'becker', t, flip: !!r.flip, faceScale: r.faceScale ?? 1 }));
+    }
     // P1 scarf v3 (100-judge dossier): the neck-wrap collar — a gold band
     // around the neck base, drawn after the torso so it sits ON the body.
     // This is what makes the scarf read as WORN (the tail lives behind the
@@ -2832,12 +2886,15 @@ export function drawStickmanV2(
     const aL5 = (pose.rAL - 26 * asm) * D2R;
     const shX3 = neckX + 4 + Math.sin(shT) * 4;
     const shY3 = neckY + 3 - Math.sin(shT) * 9 + shDrop;
-    // the hand NOW
-    const hex = shX3 + Math.sin(pose.rAU * D2R) * U_ARM + Math.sin((pose.rAU + pose.rAL) * D2R) * L_ARM;
-    const hey = shY3 + Math.cos(pose.rAU * D2R) * U_ARM + Math.cos((pose.rAU + pose.rAL) * D2R) * L_ARM;
-    // the hand one strike-phase ago
-    const hpX = shX3 + Math.sin(aU5) * U_ARM + Math.sin(aU5 + aL5) * L_ARM;
-    const hpY = shY3 + Math.cos(aU5) * U_ARM + Math.cos(aU5 + aL5) * L_ARM;
+    // the hand NOW — FK MUST match limb2 (:675-678): limb2 treats the
+    // lower angle as ABSOLUTE (elbow + sin(aLower)·lenL), not relative to
+    // the upper. The old sum (rAU+rAL) put the smear trail on a phantom
+    // hand detached from the drawn one on every content-word strike.
+    const hex = shX3 + Math.sin(pose.rAU * D2R) * U_ARM + Math.sin(pose.rAL * D2R) * L_ARM;
+    const hey = shY3 + Math.cos(pose.rAU * D2R) * U_ARM + Math.cos(pose.rAL * D2R) * L_ARM;
+    // the hand one strike-phase ago (same absolute-angle FK)
+    const hpX = shX3 + Math.sin(aU5) * U_ARM + Math.sin(aL5) * L_ARM;
+    const hpY = shY3 + Math.cos(aU5) * U_ARM + Math.cos(aL5) * L_ARM;
     ctx.save();
     const nx2 = -(hey - hpY), ny2 = (hex - hpX);
     const nl2 = Math.hypot(nx2, ny2) || 1;
@@ -3141,6 +3198,27 @@ export function drawStickmanV2(
   const becker = headStyle === 'becker';
   const ivory = headStyle === 'ivory';
   const headStroke = becker ? 0 : headStyle === 'thin' || ivory ? 9.5 : INK.headStroke;
+  // R4 (visual audit) — THE NECK BRIDGE: during walk strides the root bob
+  // separated the head from the collar by up to ~15 screen units and the
+  // read was a floating egg. A short neck capsule now spans collar → head
+  // centre on the ivory host family (becker cast heads keep their old
+  // sit-on-the-shoulders look). The head fill covers the top end, the
+  // collar wrap covers the base — invisible when attached, gap-filling
+  // the moment a stride separates them.
+  if (ivory && !becker) {
+    ctx.save();
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(neckX, neckY + 10);
+    ctx.lineTo(headCX, headCY + 6);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 8.5 + 2 * (3.5 / scale);
+    ctx.stroke();
+    ctx.strokeStyle = '#F6F1E3';
+    ctx.lineWidth = 8.5;
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.save();
   if (yawR !== 0) {
     // fix 11: pivot about the neck joint — the head leans around its

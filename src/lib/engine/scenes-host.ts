@@ -663,9 +663,6 @@ export function hostSceneV2(g: SceneCtx): void {
   // P1-2 (report §12.2): the editorial host's room — same plate, his tone.
   scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.95, chapterFamily(g.chapterIdx), { arch: chapterArch(g.chapterIdx) });
   kMotifs(ctx, W, H, t, 0.18);
-  // P1-6 (report): the editorial host's halo — the close-up composition
-  // gets the strongest lift (his face is the film's recurring close shot)
-  subjectHalo(ctx, W * 0.28, H * 0.46, 520, 0.85) // AUDIT-ROUND-3 (Fix 3): the bright value plane behind the host;
   ctx.strokeStyle = rgba(PALETTE.shadow, 0.07);
   ctx.lineWidth = 1.5;
   [W * 0.36, W * 0.62].forEach((x) => {
@@ -761,6 +758,17 @@ export function hostSceneV2(g: SceneCtx): void {
     return s >= 0 ? blockX(s) : BLOCKS[Math.floor(hashStr(id) * BLOCKS.length) % BLOCKS.length];
   };
   const hxTarget = blockFor(g.sentenceId);
+  // P1-6 (report) + F-19: the editorial host's halo was calibrated for the
+  // pre-flip host position. The certified grammar is TWO-STATE: while the
+  // host is ON his entrance walk the key light HOLDS the reading column
+  // (the eye is on the headline he is about to present — the walk itself
+  // carries the motion), and the moment he presents the pool sits on his
+  // OWN BLOCK (hxTarget — the three-value separation lands ON the subject,
+  // never on an empty third).
+  const walkDurMsHalo = g.s.walkAcross === true ? 2200 : 1600;
+  const haloOnHost = !((g.s.entrance as string | undefined) === 'walk' && g.t < walkDurMsHalo);
+  const haloX = process.env.HALO_X ? Number(process.env.HALO_X) : (haloOnHost ? hxTarget : W * 0.28);
+  subjectHalo(ctx, haloX, H * 0.46, 520, 0.85) // AUDIT-ROUND-3 (Fix 3) + F-19: two-state key light;
   // U13 (walk storytelling): walkAcross beats cross on a 2200ms runway.
   // Declared here so the entrance branch and the draw call share one clock.
   const walkAcross = g.s.walkAcross === true;
@@ -1325,15 +1333,22 @@ export function hostSceneV2(g: SceneCtx): void {
   // identifies the beat, not the wallpaper). Every beat's chip is unique
   // by construction; a beat that ships no headline keeps the brand line.
   const headSrc = ((g.s.headline as string) ?? pull.head).split('\n')[0] ?? '';
-  const kick = (g.s.kicker as string)
-    ?? (headSrc.trim()
-      ? headSrc.trim().toUpperCase().slice(0, 46)
-      : 'THE DATA DESK · THE EVERGREEN FUND');
+  // R4 (visual audit) — KICKER DEDUP: when no kicker prop ships, the chip
+  // derived itself from the headline's first line — beats without a kicker
+  // printed "EASIER ACCESS." directly above the headline "Easier access."
+  // (the same words twice, stacked). When the derived chip would repeat the
+  // headline verbatim (first line fits the 46-char chip), the chip is
+  // SUPPRESSED — the column opens on the serif. (A filler brand chip here
+  // instead re-collided with the walking host's dome band, which the
+  // collision guard caught at t≈260s: suppression is the safe grammar.)
+  const kickDerived = headSrc.trim() ? headSrc.trim().toUpperCase().slice(0, 46) : '';
+  const kickDup = !(g.s.kicker as string) && !!kickDerived && kickDerived === headSrc.trim().toUpperCase().slice(0, 46) && headSrc.trim().length <= 46;
+  const kick = (g.s.kicker as string) ?? (headSrc.trim() && !kickDup ? kickDerived : 'THE DATA DESK · THE EVERGREEN FUND');
   setFont(ctx, 34, 600); // v9 (D-07): floor
   const kw = ctx.measureText(kick).width;
-  registerRect('hostV2:kicker', colL, 168, kw + 48, 52);
   const ap = clamp01((t - 150) / 500);
-  if (ap > 0) {
+  if (ap > 0 && !kickDup) {
+    registerRect('hostV2:kicker', colL, 168, kw + 48, 52);
     ctx.save();
     ctx.globalAlpha = ap;
     ctx.fillStyle = PALETTE.goldWash;

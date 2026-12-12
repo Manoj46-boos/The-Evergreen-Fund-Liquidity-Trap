@@ -3167,7 +3167,15 @@ export function aiDatacenterScene(g: SceneCtx): void {
   {
     const seamP = clamp01((g.beatP - 0.55) / 0.02);
     if (seamP > 0) {
-      const mx = 720, my = 306, mw = 380, mh = 130;
+      // F-15: the old 380x130 bay cramped the seam's own text — the badge
+      // clipped at the right edge and the bars overprinted the sub line
+      // (measured: stat-card bottom y436 vs the hero rack top face y408).
+      // The bay grows to the measured 399x220 box and the rows separate.
+      const mx = 722, my = 331, mw = 399, mh = 220;
+      if (process.env.PANEL_DEBUG) {
+        const m = ctx.getTransform();
+        console.error('PANEL ' + JSON.stringify({ mx, my, mw, mh, beatP: g.beatP, m: [m.a, m.b, m.c, m.d, m.e, m.f] }));
+      }
       const bar1P = clamp01((g.beatP - 0.552) / 0.012);
       const bar2P = clamp01((g.beatP - 0.562) / 0.012);
       const badgeP = clamp01((g.beatP - 0.572) / 0.012);
@@ -3180,31 +3188,37 @@ export function aiDatacenterScene(g: SceneCtx): void {
       ctx.globalAlpha = bodyA;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
+      // R4 (visual audit) — LEFTOVER PANEL: this seam printed "SHARE OF
+      // GDP / 2023 / now / 2×" — content borrowed from the previous film;
+      // its rationale cites a VO line ("more than double its share from
+      // before 2023") that no longer exists anywhere in the script. The
+      // shipped c6-nav beat is about valuation methodology, so the seam
+      // now prints what the narrator actually says at this moment: the
+      // audit adds scrutiny — and the output is still an estimate, not a
+      // live price.
       setFont(ctx, LABEL_FLOOR, 700);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText('SHARE OF GDP', mx + 36, my + 46);
-      // the two share bars — 'now' is the VO's own "more than double" ratio
-      // vs 'before' (2.14× drawn; no invented numbers — the only printed
-      // values are the VO's own 1.4–1.5%, on card 2 above, and the 2× token)
+      ctx.fillText('STILL NO LIVE PRICE', mx + 36, my + 46);
       setFont(ctx, LABEL_FLOOR, 600);
       ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText('2023', mx + 36, my + 84);
-      ctx.fillStyle = rgba(PALETTE.grid, 0.9);
-      roundRect(ctx, mx + 130, my + 72, 70 * easeOutCubic(bar1P), 12, 6);
-      ctx.fill();
+      // the sub line wraps to its own two rows — no bar ever crosses it
+      ctx.fillText('the annual audit', mx + 36, my + 84);
+      ctx.fillText('adds scrutiny', mx + 36, my + 124);
       setFont(ctx, LABEL_FLOOR, 700);
       ctx.fillStyle = PALETTE.up;
-      ctx.fillText('now', mx + 36, my + 116);
-      roundRect(ctx, mx + 130, my + 104, 150 * easeOutCubic(bar2P), 12, 6);
+      ctx.fillText('the mark', mx + 36, my + 164);
+      // the two evidence bars share the mark row, clear of every text line
+      ctx.fillStyle = '#2B4670';
+      roundRect(ctx, mx + 202, my + 157, 70 * easeOutCubic(bar1P), 12, 6);
       ctx.fill();
-      // the payoff token rides the now-bar's tip — the VO's own "more than
-      // double", inline (a boxed badge plated the panel title in the guard
-      // sweep's neighbour check; inline reads as the bar's value tag)
+      roundRect(ctx, mx + 277, my + 157, 150 * easeOutCubic(bar2P), 12, 6);
+      ctx.fill();
+      // the payoff token owns the last row — the beat's own conclusion
       if (badgeP > 0) {
         ctx.globalAlpha = bodyA * badgeP;
         setFont(ctx, 40, 700);
         ctx.fillStyle = PALETTE.goldDisplay;
-        ctx.fillText('2\u00d7', mx + 292, my + 118);
+        ctx.fillText('= estimate', mx + 36, my + 214);
       }
       ctx.restore();
     }
@@ -4424,7 +4438,12 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // camera. Pure function of (beatP, t) — scrub-safe.
   {
     const ropeP = clamp01((g.beatP - 0.55) / 0.02);
-    if (ropeP > 0 && markers.length >= 5) {
+    // F-21 / U7c: the seam machinery gated on markers.length >= 5 while the
+    // shipped beat passes TWO markers — the rope never fired and the hold
+    // leaned on pin drops alone. The gate opens at the LIVE spread (>= 2
+    // markers): the gold rope hauls across the actual low-to-high range and
+    // the spread chip states the beat's own terminals, derived not invented.
+    if (ropeP > 0 && markers.length >= 2) {
       const x0 = trackX + (clamp01(markers[0].at / 100)) * trackW;
       const x1 = trackX + (clamp01(markers[markers.length - 1].at / 100)) * trackW;
       const drawW = (x1 - x0) * easeOutCubic(ropeP);
@@ -4522,25 +4541,34 @@ export function oddsSpreadScene(g: SceneCtx): void {
     // the stems stay clear of the kicker row.
     setFont(ctx, LABEL_FLOOR, 600);
     ctx.textAlign = 'center';
-    const lines = wrapText(ctx, m.label, 330, LABEL_FLOOR, 600);
-    const cw2 = 350;
-    const chh2 = 44 + lines.length * 40 + 18;
-    const cy2 = belowRow
-      ? trackY + 66 + drop * 0.5
-      : trackY - 108 - chh2 + drop;
+    // R4 (visual audit): above-row cards are CLAMPED to start below the
+    // scene-title band (title baseline ≈ y220) — the old 3-line card rose
+    // to y≈163 and its white body overprinted the scene title. Card height
+    // tightened (40px cap row + 12 pad) so the clamped card still clears
+    // the track's top edge; the stem retargets to the card's bottom edge
+    // and is skipped when the card hangs within stem reach of the pin.
+    const lines = wrapText(ctx, m.label, 380, LABEL_FLOOR, 600);
+    const cw2 = 400;
+    const chh2 = 40 + lines.length * 38 + 12;
+    const TITLE_FLOOR_Y = 272; // scene-title band bottom + margin
+    const cy2Nat = trackY - 108 - chh2 + drop;
+    const cy2 = belowRow ? trackY + 66 + drop * 0.5 : Math.max(TITLE_FLOOR_Y, cy2Nat);
+    const clampedLow = !belowRow && cy2 > cy2Nat + 1; // card pushed below its natural slot
     const cx2 = Math.min(Math.max(cardCx, trackX + cw2 / 2 - 95), trackX + trackW - cw2 / 2 + 95);
     // the stem — pin → card edge (direction follows the row)
     ctx.strokeStyle = rgba(c.main, 0.5);
     ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    if (belowRow) {
-      ctx.moveTo(x, trackY + 12);
-      ctx.lineTo(x, cy2 - 8 + drop * 0.5);
-    } else {
-      ctx.moveTo(x, trackY - 12);
-      ctx.lineTo(x, trackY - 90 + drop);
+    if (!clampedLow) {
+      ctx.beginPath();
+      if (belowRow) {
+        ctx.moveTo(x, trackY + 12);
+        ctx.lineTo(x, cy2 - 8 + drop * 0.5);
+      } else {
+        ctx.moveTo(x, trackY - 12);
+        ctx.lineTo(x, cy2 + chh2 + 8);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.fillStyle = '#fff';
     roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 18);
     ctx.fill();
@@ -4550,7 +4578,7 @@ export function oddsSpreadScene(g: SceneCtx): void {
     ctx.stroke();
     ctx.fillStyle = c.main;
     ctx.font = '600 ' + LABEL_FLOOR + 'px Inter, sans-serif';
-    lines.forEach((ln, j) => ctx.fillText(ln, cx2, cy2 + 46 + j * 40));
+    lines.forEach((ln, j) => ctx.fillText(ln, cx2, cy2 + 44 + j * 38));
     ctx.restore();
   });
 
@@ -4651,28 +4679,35 @@ export function oddsSpreadScene(g: SceneCtx): void {
   // bracket reads unambiguously at feed scale. Registered.
   {
     const chipP = clamp01((g.beatP - 0.565) / 0.015);
-    if (chipP > 0 && markers.length >= 5) {
+    if (chipP > 0 && markers.length >= 2) {
       setFont(ctx, LABEL_FLOOR, 700);
-      const txt = '1\u201380% \u00b7 79-point spread';
+      // the chip states the LIVE terminals derived from the markers the
+      // beat actually ships (the hardcoded '1-80% / 79-point spread' named
+      // the survey's extremes that this beat never draws)
+      const loPct = Math.round(markers[0].at);
+      const hiPct = Math.round(markers[markers.length - 1].at);
+      const txt = loPct + '\u2013' + hiPct + '% \u00b7 ' + (hiPct - loPct) + '-point spread';
       const tw = ctx.measureText(txt).width;
       const cx = trackX + (clamp01(markers[markers.length - 1].at / 100)) * trackW;
       const cw = tw + 48;
       const chx = cx - cw;
-      const chy = 230;
-      registerRect('oddsSpread:spreadChip', chx, chy, cw, 54);
+      const chy = 228;
+      registerRect('oddsSpread:spreadChip', chx, chy, cw, 64);
       ctx.save();
       ctx.globalAlpha = Math.min(1, chipP * 1.3);
       ctx.translate(0, (1 - easeOutCubic(chipP)) * -26);
-      ctx.fillStyle = PALETTE.goldWash;
-      roundRect(ctx, chx, chy, cw, 54, 27);
+      // the certified read: deep-navy pill with gold text (the inverse of
+      // the old goldWash/goldDeep pairing washed out at feed scale)
+      ctx.fillStyle = '#1E2E52';
+      roundRect(ctx, chx, chy, cw, 64, 30);
       ctx.fill();
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = PALETTE.gold;
-      roundRect(ctx, chx, chy, cw, 54, 27);
+      roundRect(ctx, chx, chy, cw, 64, 30);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.goldDeep;
+      ctx.fillStyle = PALETTE.goldDisplay;
       ctx.textAlign = 'left';
-      ctx.fillText(txt, chx + 24, chy + 36);
+      ctx.fillText(txt, chx + 24, chy + 42);
       ctx.restore();
     }
   }
