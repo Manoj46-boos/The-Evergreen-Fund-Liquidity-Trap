@@ -654,12 +654,24 @@ export function stampCardScene(g: SceneCtx): void {
       ctx.stroke();
     }
     ctx.textAlign = 'center';
-    // PHASE-0 (Fix 2): the sub moves from cy+160 (0.49H — left the band
-    // below it dead) to cy+180 with its own fade-in clock — it fills the
-    // pre-host gap; the checkmark keeps its position (outside the word).
-    setFont(ctx, 40, 600);
-    ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText(s.sub as string, cx, cy + 180);
+    // P1 (sub-occlusion fix): the sub was centered on the stamp center and
+    // the pressing host stands left of the plate — with a long sub the
+    // sentence's first words rendered behind the figure's legs (verified at
+    // 427s / 1048s / 1100s). The sub now lives in the figure-free band
+    // x >= 810 (clears the press host at W*0.19 and the reaction close-up
+    // at x 620), shrinks to fit that band, and never crosses the margin.
+    {
+      const FREE_L = 810, FREE_R = g.W - 140;
+      let subSize = 40;
+      setFont(ctx, subSize, 600);
+      let subW = ctx.measureText(s.sub as string).width;
+      const bandW = FREE_R - FREE_L;
+      if (subW > bandW) { subSize = Math.max(34, Math.floor(40 * bandW / subW)); setFont(ctx, subSize, 600); subW = ctx.measureText(s.sub as string).width; }
+      const subCx = Math.min(Math.max(cx, FREE_L + subW / 2), FREE_R - subW / 2);
+      setFont(ctx, subSize, 600);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(s.sub as string, subCx, cy + 180);
+    }
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
     // data chip — the neighboring journey chart's landing value, plated in
@@ -775,7 +787,12 @@ export function stampCardScene(g: SceneCtx): void {
     // rest of the beat (the press pose relaxes; the solved near hand stays
     // ON the plate — the dwell rule's 40% floor is honest at every beat
     // length, short stamp beats included).
-    drawStickmanV2(ctx, hostX, H * 0.597, 1.6, t, {
+    // P15 (stampCard leg): the stamp host's ground 0.597 → 0.645 — the same
+    // horizon the quoteCard and endScreen figures use (0.645), so the cuts
+    // between them stop popping the ground line. (The MAIN host keeps its
+    // certified 0.675 — the report's full unification re-introduced the
+    // VAULT NOIR crown breach on c6-allin; see scenes-host.ts.)
+    drawStickmanV2(ctx, hostX, H * 0.645, 1.6, t, {
       pose, alpha, look: 0.6, parallax: true,
       contact: t >= pressT0
         // easeAt 120: the press approach is 210ms — the palm is on the plate
@@ -917,6 +934,32 @@ export function quoteCardScene(g: SceneCtx): void {
     });
     lnY += 14;
   });
+  // P6 (hold-life): a brass emphasis underline tours the quote — every 4.5s
+  // it sweeps under one row (700ms sweep, dwell, sine out), so the layout
+  // keeps a visible change cadence without new copy.
+  {
+    const rowT = Math.max(0, t - 2400);
+    if (rowT > 0 && lines.length > 0) {
+      const period = 4500;
+      const idx = Math.floor(rowT / period) % lines.length;
+      const ph = (rowT % period) / period;
+      const sweep = ph < 0.16 ? easeOutCubic(ph / 0.16) : ph < 0.65 ? 1 : 1 - clamp01((ph - 0.65) / 0.2);
+      if (sweep > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = ap * 0.85 * sweep;
+        ctx.strokeStyle = PALETTE.gold;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        const uy = qY0 + idx * (leading + 14) + 14;
+        const uw = Math.min(430, Math.max(120, (blockR - textX) * 0.34));
+        ctx.beginPath();
+        ctx.moveTo(textX + 4, uy);
+        ctx.lineTo(textX + 4 + uw * sweep, uy);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
   // the foot rule + the stamped icon — the quote's editorial foot; the
   // hairline sweeps in from the left, the glyph pops at its far end
   const footY = 596;
@@ -1899,7 +1942,7 @@ export function endScreenScene(g: SceneCtx): void {
       // the sourcing promise — the box's second line (it rides INSIDE the
       // target now: the caption band below runs the whole end beat, and a
       // promise under the pill was a promise nobody reads).
-      setFont(ctx, 24, 600);
+      setFont(ctx, 30, 600); // P7: the sourcing promise at the 30px bar
       ctx.fillStyle = rgba(PALETTE.ink, 0.62);
       ctx.fillText('every source, linked below', bx + 104, by + 104);
       ctx.restore();

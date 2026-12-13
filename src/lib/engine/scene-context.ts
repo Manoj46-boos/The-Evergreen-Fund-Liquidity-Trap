@@ -1,6 +1,6 @@
 /** Shared scene drawing context. */
 import { BeatSpec } from './script-data';
-import { window4 } from './easing';
+import { window4, hashStr } from './easing';
 import { AMP } from './perception';
 
 export interface SceneCtx {
@@ -161,6 +161,26 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   'c7-correct': { atFrac: 0.3, durMs: AMP.reactionWindowMs, amp: 0.30, px: 620, py: 560 },  // ch7 pivot — "An efficient implementation tool"
   'c9-window': { atFrac: 0.32, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 620, py: 560 },     // the final takeaway — "5% ≠ YOUR EXIT"
 };
+
+// P12 (reaction close-up variety): 7 of 8 keys shipped the same calibration
+// (amp 0.30, px 620) — every pivot read as the same shot. The pivot now
+// rotates by hashStr(sceneKey) inside the report's bands: px ∈ {560, 620,
+// 680} (the certified left-pivot class that keeps the wide reading columns
+// on screen), amp ∈ {0.28, 0.30, 0.34}; the pivot's vertical side mirrors
+// per chapter parity (py 560 ↔ 520 about the 540 centerline). c9-window
+// keeps its own three-amp calibration. Deterministic — pure f(sceneKey).
+{
+  const PX_SET = [560, 620, 680];
+  const AMP_SET = [0.28, 0.3, 0.34];
+  for (const [key, spec] of Object.entries(REACTIONS)) {
+    if (key === 'c9-window') continue;
+    const h = hashStr(key);
+    spec.px = PX_SET[Math.floor(h * PX_SET.length) % PX_SET.length];
+    spec.amp = AMP_SET[Math.floor(h * 977) % AMP_SET.length];
+    const chNum = parseInt(key.slice(1), 10) || 0;
+    if (chNum % 2 === 1) spec.py = 1080 - spec.py;
+  }
+}
 
 /**
  * The reaction envelope 0..1 for this frame — a pure function of

@@ -93,6 +93,7 @@ let frameZeroViolations = 0;
 // before the P4 phase below.
 let silhouetteViolations = 0, faceSemanticViolations = 0, handInkViolations = 0,
     motionViolations = 0, anchorViolations = 0;
+let contrastViolations = 0; // P16: the contrast gate (upgrade-kit report)
 const VALUE_EVIDENCE = [];
 const FEED_EVIDENCE = [];
 
@@ -1332,10 +1333,94 @@ if (guard) {
   console.log(`  [e1 frame-zero] ${checked} boundary frames swept · ${underTwenty} under the 20% staging worklist (report-only) · worst ${worst.key} ${(worst.cov * 100).toFixed(1)}% · blank floor 8% is HARD`);
 }
 
+// ── P16 — THE CONTRAST GATE (upgrade-kit report: prevents regression) ─────
+// Static source sweep of the scene files: every text-ink drawn over an
+// explicit plate/wash color in the same draw block is checked with the WCAG
+// contrast ratio. FAILS the build when a pair falls under 3:1 at >=34px,
+// under 4.5:1 below 34px. (The report's two calibration pairs — goldDeep
+// #9A7420 on goldWash #2A3A63 ≈ 2.2:1, white on #2FB3CC ≈ 2.1:1 — must
+// stay caught.) rgba plates with alpha < 0.9 are skipped (unknown backing).
+{
+  const ENG = path.join(REPO, 'src', 'lib', 'engine');
+  const lum = (hex) => {
+    const h = hex.replace('#', '');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [Math.max(lum(a), lum(b)), Math.min(lum(a), lum(b))];
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  // resolve the PALETTE literal table so PALETTE.x references read real hex
+  const hexOf = {};
+  const themeSrc = fs.readFileSync(path.join(ENG, 'theme.ts'), 'utf8');
+  for (const m of themeSrc.matchAll(/(\w+):\s*'(#[0-9A-Fa-f]{6})'/g)) hexOf[m[1]] = m[2].toUpperCase();
+  const resolveColor = (expr) => {
+    const s = expr.trim();
+    let m = s.match(/^PALETTE\.(\w+)$/);
+    if (m && hexOf[m[1]]) return hexOf[m[1]];
+    m = s.match(/^(#[0-9A-Fa-f]{6})$/);
+    if (m) return m[1].toUpperCase();
+    m = s.match(/^rgba\((PALETTE\.\w+|#(?:[0-9A-Fa-f]{6})),\s*([\d.]+)\)/);
+    if (m && parseFloat(m[2]) >= 0.9) {
+      const base = m[1].startsWith('PALETTE') ? (hexOf[m[1].split('.')[1]] ?? null) : m[1].toUpperCase();
+      if (base) return base;
+    }
+    return null;
+  };
+  const sceneFiles = ['scenes-text.ts', 'scenes-data.ts', 'scenes-finance.ts', 'scenes-host.ts', 'theme.ts'];
+  console.log('\n── P16 CONTRAST GATE (text ink over explicit plates, WCAG ratio) ──');
+  for (const f of sceneFiles) {
+    const lines = fs.readFileSync(path.join(ENG, f), 'utf8').split('\n');
+    let plate = null; // { color, line }
+    let inkSize = null;
+    for (let i = 0; i < lines.length; i++) {
+      const L = lines[i];
+      const fs2 = L.match(/ctx\.fillStyle\s*=\s*([^;]+);/);
+      if (fs2) {
+        const c = resolveColor(fs2[1]);
+        if (c) {
+          // a fillStyle followed by a plate paint (roundRect/rect+fill) opens
+          // a plate; a fillStyle right before fillText is the ink
+          const next = lines.slice(i + 1, i + 5).join(' ');
+          if (/roundRect\(|\.rect\(|fillText\(/.test(next)) {
+            if (!/fillText\(/.test(next)) plate = { color: c, line: i + 1 };
+          }
+        }
+      }
+      const sf = L.match(/setFont\(ctx,\s*(\d+)/);
+      if (sf) inkSize = parseInt(sf[1], 10);
+      const ft = L.match(/ctx\.fillText\(/);
+      if (ft && plate) {
+        // walk back to the ink fillStyle
+        for (let j = i - 1; j >= Math.max(0, i - 8); j--) {
+          const m2 = lines[j].match(/ctx\.fillStyle\s*=\s*([^;]+);/);
+          if (m2) {
+            const ink = resolveColor(m2[1]);
+            if (ink && ink !== plate.color) {
+              const size = inkSize ?? 34;
+              const floor = size >= 34 ? 3.0 : 4.5;
+              const r = ratio(ink, plate.color);
+              if (r < floor) {
+                contrastViolations++;
+                console.error(`  !! CONTRAST ${f}:${i + 1} — ink ${ink} on plate ${plate.color} @${size}px = ${r.toFixed(2)}:1 (< ${floor}:1) [plate @L${plate.line}]`);
+              }
+            }
+            break;
+          }
+        }
+        plate = null;
+      }
+    }
+  }
+  if (!contrastViolations) console.log('  [contrast] no sub-floor text/plate pairs in the scene sources');
+}
+
 if (guardViolations || metricViolations || scaleViolations || propViolations || occupancyViolations || valueViolations || feedViolations
   || silhouetteViolations || faceSemanticViolations || handInkViolations || motionViolations || anchorViolations || dwellViolations
-  || emptyViolations || frameZeroViolations) {
-  console.error(`\n✗ RENDER CHECK FAILED: ${guardViolations} collision(s), ${metricViolations} metric violation(s), ${scaleViolations} scale-law violation(s), ${propViolations} prop-ledger violation(s), ${occupancyViolations} occupancy violation(s), ${valueViolations} value-mass violation(s), ${feedViolations} feed-density violation(s), ${silhouetteViolations} silhouette(s), ${faceSemanticViolations} face-semantic(s), ${handInkViolations} hand-ink(s), ${motionViolations} motion(s), ${anchorViolations} anchor(s), ${dwellViolations} hand-dwell(s), ${emptyViolations} empty-frame(s), ${frameZeroViolations} frame-zero violation(s) — fix the scene layout before rendering.`);
+  || emptyViolations || frameZeroViolations || contrastViolations) {
+  console.error(`\n✗ RENDER CHECK FAILED: ${guardViolations} collision(s), ${metricViolations} metric violation(s), ${scaleViolations} scale-law violation(s), ${propViolations} prop-ledger violation(s), ${occupancyViolations} occupancy violation(s), ${valueViolations} value-mass violation(s), ${feedViolations} feed-density violation(s), ${silhouetteViolations} silhouette(s), ${faceSemanticViolations} face-semantic(s), ${handInkViolations} hand-ink(s), ${motionViolations} motion(s), ${anchorViolations} anchor(s), ${dwellViolations} hand-dwell(s), ${emptyViolations} empty-frame(s), ${frameZeroViolations} frame-zero violation(s), ${contrastViolations} contrast-pair(s) — fix the scene layout before rendering.`);
   process.exit(1);
 }
 

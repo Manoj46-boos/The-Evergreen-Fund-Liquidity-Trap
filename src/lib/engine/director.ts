@@ -11,6 +11,7 @@ import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamSta
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, TimelineBeat, beatAt } from './timeline';
+import { CANONICAL_CHAPTER_TOTAL } from './script-data';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations } from './collision';
 import { AMP, HERO } from './perception';
@@ -1271,7 +1272,10 @@ export function drawFrame(
       // the first 420ms of every chapter card: an owned piece of motion
       // grammar that no template video has. Cheap, deterministic.
       irisWipe(ctx, W, H, cct);
-      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+      // P9: the card number/tone read the chapter's CANONICAL identity
+      // (cc.index/chapter are canonical now) and the map spans the film's
+      // real chapter count, not the cut's.
+      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, CANONICAL_CHAPTER_TOTAL, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
     }
   }
 

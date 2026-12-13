@@ -3,7 +3,7 @@
  * edit decision list: beats, chapter cards, caption lines, VO intervals.
  */
 
-import { BeatSpec, ChapterSpec, SCRIPT } from './script-data';
+import { BeatSpec, ChapterSpec, SCRIPT, CANONICAL_CHAPTER_INDEX } from './script-data';
 import { CaptionLine } from './textfx';
 import { BeatRetention, beatRetention } from './analytics';
 
@@ -40,7 +40,7 @@ export interface Timeline {
   totalFrames: number;
   beats: TimelineBeat[];
   chapterCards: { startMs: number; endMs: number; index: number; title: string; chapter: number }[];
-  chapters: { index: number; title: string; startMs: number; endMs: number }[];
+  chapters: { index: number; id: string; title: string; startMs: number; endMs: number }[];
   captionLines: CaptionLine[];
   voIntervals: { start: number; end: number }[];
   /** v2 (PATCH 7/8): ms of every hard cut = start of each scene group.
@@ -112,12 +112,13 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
   SCRIPT.forEach((chapter: ChapterSpec, ci: number) => {
     const startOfChapter = now;
     if (ci > 0) {
+      const canonCi = CANONICAL_CHAPTER_INDEX[chapter.id] ?? ci;
       chapterCards.push({
         startMs: now,
         endMs: now + CHAPTER_CARD_DUR,
-        index: ci,
+        index: canonCi,
         title: chapter.title,
-        chapter: ci,
+        chapter: canonCi,
       });
       now += CHAPTER_CARD_DUR;
     }
@@ -160,7 +161,10 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       const isEndScreen = beat.scene.type === 'endScreen';
       const beatDur = BEAT_LEAD_IN + speakDur + pause + (isEndScreen ? END_SCREEN_HOLD : 0);
       beats.push({
-        chapter: ci,
+        // P9: the beat carries its CANONICAL chapter index (id-keyed) — the
+        // first-upload cut renders ch8/ch9 as chapters 8/9, not 3/4. The TTS
+        // cache prefix below stays positional (it matches the manifest).
+        chapter: CANONICAL_CHAPTER_INDEX[chapter.id] ?? ci,
         chapterTitle: chapter.title,
         beatIndex: bi,
         beat,
@@ -189,10 +193,11 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
 
   // chapter ranges
   const chapters = SCRIPT.map((c, ci) => {
-    const first = beats.find((b) => b.chapter === ci)!;
-    const lastBeats = beats.filter((b) => b.chapter === ci);
+    const canonCi = CANONICAL_CHAPTER_INDEX[c.id] ?? ci;
+    const first = beats.find((b) => b.chapter === canonCi)!;
+    const lastBeats = beats.filter((b) => b.chapter === canonCi);
     const last = lastBeats[lastBeats.length - 1];
-    return { index: ci, title: c.title, startMs: first.startMs, endMs: last.endMs };
+    return { index: canonCi, id: c.id, title: c.title, startMs: first.startMs, endMs: last.endMs };
   });
 
   const durationMs = Math.ceil(now + 400); // breathing room

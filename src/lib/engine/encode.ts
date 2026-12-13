@@ -66,7 +66,7 @@ export function chapterChunks(tl: {
   /** TimelineBeat: the chapter index lives on the beat root (the director
    *  reads `beat.chapter`), the spec under `beat.beat`. */
   beats: Array<{ startMs: number; endMs: number; chapter: number; beat: { scene: { type: string } } }>;
-  chapters?: Array<{ id: string; title: string }>;
+  chapters?: Array<{ id?: string; index?: number; title: string }>;
 }): RenderChunk[] {
   // collect the chapter starts from the beat map (chapter indices are 0-based)
   const starts = new Map<number, number>();
@@ -74,18 +74,23 @@ export function chapterChunks(tl: {
     const ch = b.chapter;
     if (!starts.has(ch) || b.startMs < starts.get(ch)!) starts.set(ch, b.startMs);
   }
-  const count = Math.max(...starts.keys()) + 1;
+  // P9: beat.chapter now carries the CANONICAL chapter index (id-keyed),
+  // so the chunk walk iterates the sorted keys that actually exist — the
+  // first-upload cut (chapters 0,1,7,8) yields four contiguous chunks, not
+  // nine (six of them degenerate).
+  const keys = [...starts.keys()].sort((a, b) => a - b);
   const chunks: RenderChunk[] = [];
-  for (let c = 0; c < count; c++) {
-    const startMs = c === 0 ? 0 : starts.get(c) ?? 0;
-    const endMs = c + 1 < count ? (starts.get(c + 1) ?? tl.durationMs) : tl.durationMs;
+  keys.forEach((ch, i) => {
+    const startMs = i === 0 ? 0 : starts.get(ch)!;
+    const endMs = i + 1 < keys.length ? starts.get(keys[i + 1])! : tl.durationMs;
+    const meta = tl.chapters?.find((c2) => c2.index === ch);
     chunks.push({
-      index: c + 1,
+      index: i + 1,
       startMs,
       endMs,
-      chapterId: tl.chapters?.[c]?.id ?? `ch${c + 1}`,
+      chapterId: meta?.id ?? `ch${ch + 1}`,
     });
-  }
+  });
   return chunks;
 }
 

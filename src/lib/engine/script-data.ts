@@ -1365,6 +1365,15 @@ export const VIDEO_TITLE = 'The Evergreen Fund Liquidity Trap: What "Semi-Liquid
 /** The first-upload cut (tools/frame-dump.mjs --cut first): the cold open +
  *  the structural shift + the audit + the conclusion — the strongest
  *  self-contained half-hour-free slice for testing the edit. */
+// P9 (cut identity): the tone/family/number lookups key by chapter ID, not
+// array position — the first-upload cut (ch1+ch2+ch8+ch9) re-indexed its
+// chapters 0..3, so the audit rendered as "CHAPTER 03" and the conclusion
+// inherited the coral 'down' room. The canonical map is captured at module
+// load from the FULL script, before any cut swap mutates SCRIPT.
+export const CANONICAL_CHAPTER_INDEX: Record<string, number> = {};
+SCRIPT.forEach((c, ci) => { CANONICAL_CHAPTER_INDEX[c.id] = ci; });
+export const CANONICAL_CHAPTER_TOTAL = SCRIPT.length;
+
 export const FIRST_UPLOAD_CUT: ChapterSpec[] = [
   { ...SCRIPT[0] },
   { ...SCRIPT[1] },

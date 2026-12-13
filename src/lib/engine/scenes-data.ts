@@ -684,7 +684,7 @@ export function chartJourneyScene(g: SceneCtx): void {
   // is motion, not staging), but where he PLANTS the data reads whole.
   let walkerXNow = 815;
   {
-    const STN_E = [200, 1700];
+    const STN_E = [430, 1560]; // P2: 430 clears the 174px axis gutter
     const hIdxE = (id?: string): number => (id ? Math.floor(hashStr(id) * STN_E.length) % STN_E.length : 1);
     const curE = hIdxE(g.sentenceId);
     const prevE = g.prevSentenceId ? hIdxE(g.prevSentenceId) : 0;
@@ -845,9 +845,9 @@ export function chartJourneyScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = ap;
     chip(ctx, c, chipCursor, chipsY, { // PLAYBOOK D3: ride the chart column
-      size: 24, iconDot: PALETTE.gold, alpha: 0.95,
+      size: 28, iconDot: PALETTE.gold, alpha: 0.95, // P7: 24 -> 28 chip floor
     });
-    chipCursor += chipWidth(ctx, c, { size: 24, iconDot: true }) + 26;
+    chipCursor += chipWidth(ctx, c, { size: 28, iconDot: true }) + 26;
     ctx.restore();
   });
 
@@ -1209,7 +1209,7 @@ export function dotGridScene(g: SceneCtx): void {
       const gap = 26;
       const total = cw + gap + tw;
       const x0 = W / 2 - total / 2;
-      const y = (1008 / 1080) * H;
+      const y = Math.min((1008 / 1080) * H, CAPTION_ZONE_TOP - 58); // P8: the count row leaves the pill band (was 1008)
       registerText('dotGrid:caption', x0, y - 40, total, 48);
       setFont(ctx, 38, 700);
       ctx.textAlign = 'left';
@@ -1221,7 +1221,7 @@ export function dotGridScene(g: SceneCtx): void {
       setFont(ctx, 34, 600);
       ctx.fillStyle = PALETTE.inkFaint;
       ctx.textAlign = 'center';
-      ctx.fillText('each dot = one company', W / 2, (1040 / 1080) * H);
+      ctx.fillText('each dot = one company', W / 2, Math.min((1040 / 1080) * H, CAPTION_ZONE_TOP - 26)); // P8: was 1040, inside the pill band
       ctx.restore();
     }
   }
@@ -1652,7 +1652,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = cp;
     const cx = W / 2;
-    const cy = H * 0.78;
+    const cy = H * 0.68; // P5: the checkmark + converge point leave the caption band
     // three lines converge to a point
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
@@ -2941,7 +2941,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
   {
     const hx = 1240;
     const hw = 270;
-    const hBase = 768;
+    const hBase = Math.min(768, CAPTION_ZONE_TOP - 16); // P8: the rack base obeys the caption-band law
     const hh = 360;
     registerRect('dc-heroRack', hx - hw / 2, hBase - hh, hw, hh, 'content', { edge: false });
     // R2: the host's gesture terminates ON the hero rack — the DESIGNED
@@ -3331,7 +3331,9 @@ export function statCardsScene(g: SceneCtx): void {
   // carries it by default — the biggest number the beat owns)
   const heroIdx = cards.findIndex((c) => /\$[\d.]+T/.test(String(c.big)));
   const hero = cards[heroIdx >= 0 ? heroIdx : cards.length - 1] ?? { big: '', label: '', tag: '', tone: 'gold' };
-  const chips = cards.filter((_, i) => i !== heroIdx);
+  // P10: a demoted chip whose value EQUALS the hero's is duplication, not
+  // a second stat — skip it.
+  const chips = cards.filter((c, i) => i !== heroIdx && String(c.big) !== String(hero.big));
   const tone = TONE(hero.tone || 'gold');
   // 100-JUDGE PANEL / Phase 3 item 5 — PER-OBJECT DEPTH FACTORS (report
   // §6 Phase 3: "Extend the parallax differential to the K, hero racks,
@@ -4275,7 +4277,13 @@ export function fundSplitScene(g: SceneCtx): void {
     // clear of the worst-case 2-row pill envelope (776) by 12px (the chips
     // are registered — the guard asserts it), and the band's left half
     // carries content down to 764.
-    const y = H * 0.5 + i * 120;
+    // P8 (the 3-chip cascade is ONE bottom-anchored element): the cascade's
+    // bottom-most chip must clear CAPTION_ZONE_TOP - 16 — the WHOLE cascade
+    // shifts up by the overflow, pitch preserved (a per-chip clamp collapsed
+    // chips 2/3 onto each other and plated the middle chip — caught by the
+    // independent jury pass, fixed by shifting the cascade as one block).
+    const cascadeOverflow = Math.max(0, H * 0.5 + 2 * 120 + 104 - (CAPTION_ZONE_TOP - 16));
+    const y = H * 0.5 + i * 120 - cascadeOverflow;
     const c = TONE(st.tone || 'default');
     registerRect(`fundSplit:stat${i}`, W * 0.09, y, 420, 104);
     card(ctx, W * 0.09, y, 420, 104, { r: 24 });
@@ -4328,6 +4336,12 @@ export function fundSplitScene(g: SceneCtx): void {
       // PHASE-0 note: stays at the 996 below-pill gap anchor (D-09) — the
       // re-anchored stat chips (0.56H, 150px pitch) end at ~0.78H, clear
       // of this chip's band by >150px; the guard sweep is the referee.
+      // P8 referee note: the report's CAPTION_ZONE_TOP - 16 clamp target
+      // (chy 730) collides with the compacted chip cascade above (chip 3's
+      // band 680-784 shares the centered chip's column). The callback chip
+      // keeps its certified below-pill gap anchor (D-09: pill bottom ≈956,
+      // progress bar ≈1072 — ~40px clear of the pill, ~26px above the bar,
+      // guard-swept) — it never sits INSIDE the caption pill band.
       const chy = 996;
       registerRect('fundSplit:callbackChip', W / 2 - tw / 2 - 28, chy, tw + 56, 54);
       ctx.fillStyle = PALETTE.goldWash;

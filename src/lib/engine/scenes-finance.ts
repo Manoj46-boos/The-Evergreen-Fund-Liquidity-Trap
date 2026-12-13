@@ -1028,7 +1028,7 @@ export function wrapperMatrixScene(g: SceneCtx): void {
     rows.forEach((r, i) => {
       // D-03: the three precision rows land across the hold (the build
       // spread — a 13s gates beat no longer finishes its build at 1.7s)
-      const y = H * 0.315 + i * 158;
+      const y = Math.min(H * 0.315 + i * 158, CAPTION_ZONE_TOP - 148); // P8: gates-mode row bottoms <= CAPTION_ZONE_TOP - 16
       const rawE = clamp01((t - holdBeat(g, i, 3)) / 700);
       const e = easeOutCubic(rawE);
       if (e <= 0) return;
@@ -1508,7 +1508,7 @@ export function flowLiquidityScene(g: SceneCtx): void {
     setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
     let olSize = Math.max(LABEL_FLOOR, 34);
     let olW = ctx.measureText(outLabel).width;
-    while (olW > maxLabelW && olSize > 26) {
+    while (olW > maxLabelW && olSize > 34) { // P7: honor the LABEL_FLOOR
       olSize -= 2;
       setFont(ctx, olSize, 700);
       olW = ctx.measureText(outLabel).width;
@@ -1655,7 +1655,7 @@ export function prorationDemoScene(g: SceneCtx): void {
       ctx.globalAlpha = e;
       const cx1 = bx;
       const cw1 = 1000;
-      const cy1 = H * 0.622;
+      const cy1 = Math.min(H * 0.622, CAPTION_ZONE_TOP - 150); // P4: the card clears the caption pill
       card(ctx, cx1, cy1, cw1, 128, { r: 26 });
       setFont(ctx, 42, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.ink;
@@ -1864,7 +1864,7 @@ export function caseFilesScene(g: SceneCtx): void {
         ctx.globalAlpha = se * 0.8;
         // F-08/U6 feed floor: 30px sat under the 34px readable band — the
         // certification renders the citation at the floor
-        setFont(ctx, 32, 400); // F-23: the certified citation register (32px, unsqueezed)
+        setFont(ctx, 34, 400); // F-23 + P7: the citation register at the 34px floor (unsqueezed)
         ctx.fillStyle = PALETTE.inkSoft;
         ctx.textAlign = 'center';
         // F-23: no silent squeeze — the maxWidth cap compressed the citation's
@@ -2200,23 +2200,10 @@ export function navGapScene(g: SceneCtx): void {
     ctx.fillText('NAV 100', nx - 16, baseY - h100 * e1 - 26);
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
-    // R2-FLAW-F33 (the report's R8): the two plain rectangles carry their
-    // meaning — small labels under the bases name what each tower IS.
-    if (e1 >= 1) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(e1, e2) * 0.9;
-      setFont(ctx, LABEL_FLOOR, 400);
-      ctx.fillStyle = PALETTE.inkFaint;
-      ctx.textAlign = 'center';
-      // R2: the captions sit INSIDE the tower bases (the band below the
-      // base is the caption-pill envelope)
-      ctx.fillStyle = '#101B33';
-      ctx.fillText('what you paid', nx + tw / 2, baseY - 24);
-      ctx.fillStyle = '#101B33';
-      ctx.fillText('what it\u2019s worth', ex + tw / 2, baseY - 24);
-      ctx.textAlign = 'left';
-      ctx.restore();
-    }
+    // P3 (caption-over-tower fix): the caption block MOVED to after both
+    // tower draws — the steel tower rect painted OVER the caption entirely
+    // (zero caption pixels in the band), and its #101B33 ink was unreadable
+    // on the #3A558A steel.
     // the economic tower (steel) — the one the host PULLS
     ctx.save();
     ctx.globalAlpha = e2;
@@ -2230,6 +2217,19 @@ export function navGapScene(g: SceneCtx): void {
     roundRect(ctx, -tw / 2, -h90 * e2, tw, h90 * e2, 10);
     ctx.fill();
     ctx.restore();
+    // P3: captions AFTER both towers, in ink each tower can carry.
+    if (e1 >= 1) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(e1, e2) * 0.95;
+      setFont(ctx, LABEL_FLOOR, 600);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#101B33';
+      ctx.fillText('what you paid', nx + tw / 2, baseY - 24);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText('what it\u2019s worth', ex + tw / 2, baseY - 24);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
     setFont(ctx, 72, 700, FONT_DISPLAY);
     ctx.fillStyle = '#8FB4E4';
     ctx.textAlign = 'right';
@@ -2522,7 +2522,7 @@ export function feeStackScene(g: SceneCtx): void {
   feeRows.forEach((_, i) => { if (t >= plateLand0[i]) activePlate = i; });
   FEES.forEach((f, i) => {
     if (stage < f.at) return;
-    const y = H * 0.305 + i * 92;
+    const y = Math.min(H * 0.305 + i * 92, CAPTION_ZONE_TOP - 100); // P8: plate bottoms <= CAPTION_ZONE_TOP - 16
     const feRaw = clamp01((t - holdBeat(g, feeRows.indexOf(f), feeRows.length, 0.5)) / 650);
     const fe = easeOutCubic(feRaw);
     if (fe <= 0) return;
@@ -2585,7 +2585,7 @@ export function feeStackScene(g: SceneCtx): void {
     const vSize = Math.max(LABEL_FLOOR, 36);
     setFont(ctx, vSize, 400);
     let vs2 = vSize;
-    while (vs2 > 30 && ctx.measureText(f.v).width > lw - 260) {
+    while (vs2 > 34 && ctx.measureText(f.v).width > lw - 260) { // P7: honor the LABEL_FLOOR
       vs2 -= 2;
       setFont(ctx, vs2, 400);
     }
@@ -2758,7 +2758,7 @@ export function bullCaseScene(g: SceneCtx): void {
     ctx.stroke();
     setFont(ctx, Math.max(TYPE_FLOOR, 40), 400);
     let rs2 = Math.max(TYPE_FLOOR, 40);
-    while (rs2 > 30 && ctx.measureText(r).width > rowMaxW) {
+    while (rs2 > 34 && ctx.measureText(r).width > rowMaxW) { // P7: honor the LABEL_FLOOR
       rs2 -= 2;
       setFont(ctx, rs2, 400);
     }
@@ -3127,11 +3127,29 @@ export function systemMapScene(g: SceneCtx): void {
   ctx.globalAlpha = ringE;
   ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
   ctx.lineWidth = 3;
+  // P13 (walk-the-ring — the report's orbit-token option): the dash offset
+  // advances one dash period per 300ms and two gold tokens orbit the ring,
+  // so holds on this frame are never static (the node discs overpaint the
+  // tokens; the hub, labels and verdict chip never move).
+  ctx.lineDashOffset = -((t % 30000) / 300) * 16;
   ctx.setLineDash([6, 10]);
   ctx.beginPath();
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+  for (const phase of [0, Math.PI]) {
+    const oa = (t / 5200) * Math.PI * 2 + phase;
+    const ox = cx + Math.cos(oa) * R;
+    const oy = cy + Math.sin(oa) * R;
+    ctx.globalAlpha = ringE * 0.9;
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.7);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   ctx.restore();
 
   // the manager — the brass disc. R2-FLAW-F39 (the report's R8 — FIT
@@ -3282,6 +3300,10 @@ export function systemMapScene(g: SceneCtx): void {
     const stR = stNow === 1 ? 0 : R;
     const tx = cx + Math.cos(st.ang) * stR;
     const ty = cy + Math.sin(st.ang) * stR;
+    // P13: the promised arc-walk stays retired — the ring now carries its
+    // own motion (the advancing dash offset + the two orbiting tokens
+    // above), so the host plants at his station instead of re-opening the
+    // certified occlusion class a walk would risk.
     const talkingRing = false;
     // the present band — a 68px clear zone around the station's rim, the
     // hand parks beside it (never ON the label)

@@ -1279,23 +1279,27 @@ export function drawRoomRail(
     } else if (family === 'odds') {
       // THE ODDS BOARD RAIL — the odds room: percent chips with direction
       // arrows, the bookmaker's board as architecture.
+      // P7 type-floor + label law: the two decor chips read as debug/speed
+      // badges ('x1.8' / '-3x') — they now carry the odds family's real
+      // reading (quartile rank), at the 30px floor, plates measured to fit.
       const chips: [number, string, string][] = [
         [0.17, '1 IN 4', PALETTE.down], [0.34, '72 ODDS', PALETTE.ink],
-        [0.52, 'x1.8', PALETTE.up], [0.68, '-3x', PALETTE.down],
+        [0.52, 'TOP QUARTILE', PALETTE.up], [0.68, 'BOTTOM QUARTILE', PALETTE.down],
       ];
       chips.forEach(([fx, label, col]) => {
-        const tx = W * fx;
+        ctx.font = '700 30px Inter, sans-serif';
+        const cw = Math.max(140, ctx.measureText(label).width + 44);
+        const tx = Math.min(W * fx, W - 60 - cw);
         ctx.fillStyle = rgba(col, 0.40);
-        roundRect(ctx, tx, fy - 12, 140, 42, 10);
+        roundRect(ctx, tx, fy - 12, cw, 42, 10);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.ink, 0.36);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, tx, fy - 12, 140, 42, 10);
+        roundRect(ctx, tx, fy - 12, cw, 42, 10);
         ctx.stroke();
         ctx.fillStyle = rgba(PALETTE.ink, 0.62);
-        ctx.font = '700 26px Inter, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(label, tx + 70, fy + 16);
+        ctx.fillText(label, tx + cw / 2, fy + 16);
       });
     }
 

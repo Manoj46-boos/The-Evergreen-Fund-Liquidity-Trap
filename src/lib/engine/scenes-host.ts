@@ -108,6 +108,15 @@ export function walkPush(phase: number): number {
 // INSIDE the frame, and the feet band (ground + 25·rig ≈ 795-810)
 // still clears the 1-row host caption pill (top 864) under the same
 // worst-case camera.
+// P15 (ground-line consistency) — ATTEMPTED, FAILED THE REFEREE, REVERTED:
+// the report's unified H*0.645 ground re-introduced the VAULT NOIR crown
+// breach exactly where it was first measured — the dense sweep flagged
+// hostBodyApex crossing the TOP frame edge by 19-29px on 14 frames of the
+// c6-allin editorial beat (@1156-1166s, the same class the fix below
+// certifies at 0.675). The main host keeps the certified H*0.675 ground;
+// the stampCard leg of P15 (0.597 → 0.645, scenes-text) SHIPPED and passed
+// the same sweep — the horizon pop between stampCard and the quote/end
+// scenes (all 0.645) is closed.
 const HOST_GROUND = (H: number): number => H * 0.675;
 // PREMIUM UPGRADE FIX 1 (100-judge critique §5.1): host scale 2.05 → 2.6.
 // At 2.05 the figure occupied 1.58% of frame area; at 2.6 it occupies ~2.8%,
@@ -1558,6 +1567,22 @@ export function hostSceneV2(g: SceneCtx): void {
       setFont(ctx, 44, 700, FONT_DISPLAY);
       ctx.fillStyle = TONE(r.tone).main;
       ctx.fillText(r.v, barX + barW + 36, by + 20);
+      // P11 (strike semantics): the coral $50,000 read as a CANCELLED
+      // amount — the desk now states the delta beside the value in its own
+      // coral chip, so the amount survives and the shortfall is named.
+      if (r.tone === 'down') {
+        const vw = ctx.measureText(r.v).width;
+        const chipTxt = 'HELD BACK';
+        setFont(ctx, 20, 700);
+        const chw = ctx.measureText(chipTxt).width + 26;
+        const chx = barX + barW + 36 + vw + 14;
+        ctx.fillStyle = PALETTE.down;
+        roundRect(ctx, chx, by + 20 - 22, chw, 30, 15);
+        ctx.fill();
+        ctx.fillStyle = '#101B33';
+        ctx.textAlign = 'left';
+        ctx.fillText(chipTxt, chx + 13, by + 20);
+      }
     });
     } else {
     // variant 3 — THE HOUSEHOLD FIELD: the film's 500-household motif,
@@ -1985,16 +2010,19 @@ export function splitNumbersScene(g: SceneCtx): void {
       // U-16 (RETIRE THE WHITE PILL KICKER): the corner note joins the
       // navy-glass law — the vault glass with gold text, right-aligned
       // opposite the source tag in the deliberate below-pill gap.
+      // P8: the corner note clamps to the caption-band law (its shipped
+      // bottom at H-68 = 1012 sat inside the 1-row pill band, top 990).
+      const cnY = Math.min(H - 112, CAPTION_ZONE_TOP - 60);
       ctx.fillStyle = 'rgba(7,14,30,0.82)';
-      roundRect(ctx, W - tw - 160, H - 112, tw + 44, 44, 22);
+      roundRect(ctx, W - tw - 160, cnY, tw + 44, 44, 22);
       ctx.fill();
       ctx.lineWidth = STROKE.hairline;
       ctx.strokeStyle = rgba(PALETTE.gold, 0.65);
-      roundRect(ctx, W - tw - 160, H - 112, tw + 44, 44, 22);
+      roundRect(ctx, W - tw - 160, cnY, tw + 44, 44, 22);
       ctx.stroke();
       ctx.fillStyle = PALETTE.goldInk;
       ctx.textAlign = 'left';
-      ctx.fillText(cornerNote, W - tw - 138, H - 83);
+      ctx.fillText(cornerNote, W - tw - 138, cnY + 29);
       ctx.restore();
     }
   }
@@ -2096,7 +2124,7 @@ function drawNumberPanel(
       // U-16: the shrink measures against the SAME wrap width the stack
       // used (wrapW) — a host-adjacent panel's single-line label must
       // shrink, not stretch back under the figure's head zone
-      while (ctx.measureText(st.label).width > (wrapW ?? w - 88) && lblSize > 26) {
+      while (ctx.measureText(st.label).width > (wrapW ?? w - 88) && lblSize > 30) { // P7: label shrink floor 26 -> 30
         lblSize -= 1;
         setFont(ctx, lblSize, 600);
       }
@@ -2945,7 +2973,7 @@ export function recapSplitScene(g: SceneCtx): void {
       ctx.textAlign = 'center';
       setFont(ctx, 40, 700);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(motto, W / 2, py + ph + 150);
+      ctx.fillText(motto, W / 2, Math.min(py + ph + 150, CAPTION_ZONE_TOP - 26)); // P8: the motto's band clears the pill (was 812)
       ctx.restore();
     }
   } else {
@@ -3035,7 +3063,7 @@ function miniPanel(
     const bp2 = clamp01((t - delay - 200) / 450);
     if (bp2 > 0) {
       ctx.globalAlpha = ap * bp2;
-      setFont(ctx, 26, 700);
+      setFont(ctx, 30, 700); // P7: badge 26 -> 30
       const bw = ctx.measureText(chart.badge).width;
       const bx = x + w - 38 - bw - 36;
       ctx.fillStyle = tone;
@@ -3131,7 +3159,7 @@ function miniPanel(
         ctx.beginPath();
         ctx.arc(lowPoint[0], lowPoint[1], 13, 0, Math.PI * 2);
         ctx.stroke();
-        setFont(ctx, 24, 600);
+        setFont(ctx, 28, 600); // P7: lowLabel 24 -> 28
         ctx.fillStyle = PALETTE.down;
         ctx.textAlign = 'center';
         ctx.fillText(chart.lowLabel!, lowPoint[0], lowPoint[1] + 38);
@@ -3143,7 +3171,7 @@ function miniPanel(
     const sp2 = clamp01((t - delay - 700) / 400);
     if (sp2 > 0) {
       ctx.globalAlpha = ap * sp2 * 0.8;
-      setFont(ctx, 24, 600);
+      setFont(ctx, 30, 600); // P7: source tag 24 -> 30
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.textAlign = 'left';
       ctx.fillText(chart.src, x + 38, y + h - 34);
