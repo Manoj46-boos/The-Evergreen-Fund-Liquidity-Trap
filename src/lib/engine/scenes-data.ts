@@ -7,7 +7,7 @@
 
 import { clamp, clamp01, easeInOutCubic, easeOutBack, easeOutCubic, hash01, hashStr, lerp, seamArrival, springTo } from './easing';
 import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, chapterArch, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, STROKE, kickerChip, NUM, feedFaceScale, chipLabelFit } from './theme';
-import { bokehField, kMotifs, lightRays, drawK, drawK3D, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
+import { bokehField, kMotifs, lightRays, drawK, drawK3D, drawPct3D, drawPctMini, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
 import { SceneCtx, beatExpressionOf, declareOnScreenHeadline } from './scene-context';
 import { REACTIONS, reactionAt, reactionStart } from './scene-context';
 import { pivotTakeStart } from './pivots';
@@ -691,8 +691,10 @@ export function chartJourneyScene(g: SceneCtx): void {
     const stTE = g.sentenceT ?? 1e9;
     if (g.sceneT < 1700) {
       walkerXNow = walkIn(Math.min(g.sceneT, 1700), 120, STN_E[curE], 1700, undefined, 1.2, 11).x;
-    } else if (stTE < 900 && Math.abs(STN_E[curE] - STN_E[prevE]) >= 120) {
-      walkerXNow = walkIn(stTE, STN_E[prevE], STN_E[curE], 900, undefined, 1.2, 11).x;
+    } else if (stTE < 500 && Math.abs(STN_E[curE] - STN_E[prevE]) >= 120) {
+      // U-6 iter-3: the station walk shortens 900 -> 500ms — the walker is
+      // PLANTED (grip fired) for ~97% of every sentence, not pacing.
+      walkerXNow = walkIn(stTE, STN_E[prevE], STN_E[curE], 500, undefined, 1.2, 11).x;
     } else {
       walkerXNow = STN_E[curE];
     }
@@ -1796,7 +1798,7 @@ export function kDefScene(g: SceneCtx): void {
     // lands the name) — the extrusion rotates 30° → 95° eased, the walls
     // swinging toward the lens exactly as the face takes the frame.
     const turnP = clamp01((t - 2800) / 900);
-    drawK3D(ctx, kx, ky, S, 1, t, true, turnP);
+    drawPct3D(ctx, kx, ky, S, 1, t, true, turnP); // U-5 (F-05): the signature object is the brass %
     ctx.restore();
   }
   // travelers
@@ -3416,13 +3418,16 @@ export function statCardsScene(g: SceneCtx): void {
     ctx.fillStyle = valuePlane === 'room' ? PALETTE.ink : PALETTE.inkSoft;
     const labelLines = wrapText(ctx, String(hero.label ?? ''), hw - 140, 40, 600).slice(0, 2);
     labelLines.forEach((ln, j) => ctx.fillText(ln, hx0 + 72, hy0 + 306 + j * 48));
-    // the tag — a tone chip at the card's top right, RIGHT-ALIGNED so it
-    // can never reach the side host's envelope (the guard caught the
-    // left-anchored version plating the host at 452s)
+    // the tag — U-16/F-06 (VISUAL QUALITY JUDGMENT): the retired WHITE-pill
+    // kicker class ships NO MORE — the tag routes through the navy-glass
+    // kickerChip (the U-16 law's one plate: brass hairline, goldInk text,
+    // AA on navy). The white pill was the brightest mass on these frames
+    // and washed out at feed scale exactly on the payoff beats.
     if (hero.tag) {
-      const tagY = hy0 + 62;
-      const tagW = chipWidth(ctx, String(hero.tag), { size: 36, padX: 22, iconDot: true });
-      chip(ctx, String(hero.tag), hx0 + hw - 40 - tagW, tagY, { size: 36, weight: 700, fg: tone.main, bg: PALETTE.white, border: rgba(tone.main, 0.45), iconDot: tone.main });
+      const tagY = hy0 + 40;
+      setFont(ctx, 36, 700);
+      const tagW = kickerChip(ctx, String(hero.tag), hx0 + hw - 40 - chipWidth(ctx, String(hero.tag), { size: 36, padX: 30 }), tagY, { size: 34 });
+      void tagW;
     }
     ctx.restore();
   }
@@ -3451,7 +3456,11 @@ export function statCardsScene(g: SceneCtx): void {
     // ('card'), tone slab ('room'), or a bare ledger entry ('desk'). Same
     // rect in all three.
     if (valuePlane === 'card') {
-      ctx.fillStyle = PALETTE.white;
+      // F-15 (VISUAL QUALITY JUDGMENT — NO WHITE OUTLIERS): the demoted
+      // chips rode a WHITE pill — the brightest mass on a noir frame (the
+      // pixel audit's white-mass outlier). Navy glass + the tone border
+      // keeps the register (the same material the cards use).
+      ctx.fillStyle = PALETTE.card;
       roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 42);
       ctx.fill();
       ctx.lineWidth = 2;
@@ -3730,7 +3739,12 @@ export function ownerWorkerScene(g: SceneCtx): void {
     // lunchbox — the divergence in two held objects.
     const pose = side === 'left'
       ? { ...POSES.climb, headYaw: 6 } // PHASE-1: the climb re-key owns the low pull arm — override retired
-      : { ...POSES.facepalm, headYaw: -9 };
+      // F-12 (VISUAL QUALITY JUDGMENT — THE FACELESS SECOND FIGURE): the
+      // worker's facepalm pose covered his whole face (the blank-oval read
+      // on the rendered two-shot). A standing worried idle keeps the story
+      // (stuck on the sagged run) and the FACE (brow angles in, eyes on
+      // the rise he is excluded from — the gaze line the panel asked for).
+      : { ...POSES.idle, headYaw: -9, browAngle: 12, browRaise: 0.25, smile: -0.05 };
     if (side === 'left') {
       const mp = clamp01((g.sceneT - 1600) / 800);
       if (mp > 0) {
@@ -3915,7 +3929,21 @@ export function ownerWorkerScene(g: SceneCtx): void {
     // third row at y≈810 INSIDE the caption band and a clipped gold line at
     // the frame bottom (the convicted BEFORE frame).
     const rows2 = wrapText(ctx, pnl.line, 560, 34, 600).slice(0, 2);
+    // F-12 (VISUAL QUALITY JUDGMENT — THE LABEL-ON-TERRAIN READ): the white
+    // panel rows sat directly on the gold wash with the coin arcs above —
+    // at feed scale the words, the wash edge and the coin trail plate
+    // together. One navy-glass plate behind each label block separates the
+    // copy from the terrain (the kickerChip material, one light).
+    const plateH = rows2.length * 42 + 30;
+    ctx.fillStyle = 'rgba(7,14,30,0.72)';
+    roundRect(ctx, hx - 292, hy + 26, 584, plateH, 16);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.55);
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, hx - 292, hy + 26, 584, plateH, 16);
+    ctx.stroke();
     rows2.forEach((ln, j) => {
+      ctx.fillStyle = PALETTE.ink; // F-12 fix: the plate's dark fill must not leak into the label ink
       ctx.fillText(ln, hx, hy + 56 + j * 42);
     });
     ctx.restore();
@@ -4583,11 +4611,15 @@ export function oddsSpreadScene(g: SceneCtx): void {
       }
       ctx.stroke();
     }
-    ctx.fillStyle = '#fff';
+    // F-15 (VISUAL QUALITY JUDGMENT — NO WHITE OUTLIERS): the marker cards
+    // filled WHITE — the brightest mass on the noir frame (the pixel audit's
+    // 6.4% white outlier on the odds beat). Navy glass + the tone border
+    // keeps every card in the film's one material family.
+    ctx.fillStyle = 'rgba(7,14,30,0.85)';
     roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 18);
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = rgba(c.main, 0.5);
+    ctx.strokeStyle = rgba(c.main, 0.55);
     roundRect(ctx, cx2 - cw2 / 2, cy2, cw2, chh2, 18);
     ctx.stroke();
     ctx.fillStyle = c.main;

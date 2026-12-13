@@ -986,8 +986,8 @@ const CH6: ChapterSpec = {
       pauseAfter: 650,
       scene: P('statCards', 'c6-shareclass', {
         cards: [
-          { big: '0.85%', label: 'annual distribution and servicing fee (Class S)', tag: 'every year', tone: 'down' },
-          { big: '3.5%', label: 'upfront placement fee, at most (Class S)', tag: 'on entry', tone: 'down' },
+          { big: '0.85%', label: 'annual distribution fee', tag: 'every year', tone: 'down' },
+          { big: '3.5%', label: 'upfront placement fee', tag: 'on entry', tone: 'down' },
         ],
       }),
     },

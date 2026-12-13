@@ -111,4 +111,21 @@ api.upload_file(path_or_fileobj="${OUT}", path_in_repo="evergreen-vault-noir-${C
                 repo_id="${HF_USER}/${HF_REPO}", repo_type="dataset")
 print("published: https://huggingface.co/datasets/${HF_USER}/${HF_REPO}")
 EOF
+
+# ── U-11 (VISUAL QUALITY JUDGMENT): CHUNKED MODE for 8GB Kaggle sessions ──
+# CHUNKS=1 bash scripts/kaggle-render.sh renders the film as NINE chapter
+# chunks (scripts/render-chapter.mjs) and concat-copies them — the same
+# output, one chapter in memory at a time. Usage:
+#   CHUNKS=1 HF_USER=yourname HF_REPO=evergreen bash scripts/kaggle-render.sh
+if [ "${CHUNKS:-0}" = "1" ]; then
+  mkdir -p download/master
+  for c in 1 2 3 4 5 6 7 8 9; do
+    OUT="download/master/chunk-0$c.mp4" REPO="$REPO" W="$W" H="$H" FPS="$FPS" \
+      node --max-old-space-size=4096 scripts/render-chapter.mjs --chapter "$c" --fps "$FPS" --cut "${CUT:-full}" || exit 1
+  done
+  printf "file '%s'\n" download/master/chunk-*.mp4 > /tmp/concat.txt
+  ffmpeg -v error -f concat -safe 0 -i /tmp/concat.txt -c copy "${OUT:-download/evergreen-full.mp4}"
+  echo "chunked master written: ${OUT:-download/evergreen-full.mp4}"
+fi
+
 echo "DONE — $OUT"

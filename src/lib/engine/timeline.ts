@@ -32,6 +32,14 @@ export interface TimelineBeat {
    *  back from YouTube Studio by scripts/ingest-analytics.mjs. Present
    *  only after a retention CSV has been ingested. */
   retention?: BeatRetention;
+  /** U-4 (VISUAL QUALITY JUDGMENT F-03 — THE DWELL LAW). Duration-PRESERVING:
+   *  no beat is lengthened or shortened — long holds get CAMERA sub-cuts and
+   *  same-type streaks get a staging-variation flag, so the screen carries a
+   *  visible state change every ≤18s without touching the edit timing.
+   *  subCount 1 = one continuous camera state (no change).
+   *  stage 'alt' = a 3rd+ consecutive beat of the same scene type — the
+   *  director flips its framing so the streak reads as a new setup. */
+  dwell?: { subCount: number; stage?: 'std' | 'alt' };
 }
 
 export interface Timeline {
@@ -77,6 +85,36 @@ const BEAT_LEAD_IN = 70;
 // long enough for the numeral poster to register as a chapter event.
 const CHAPTER_CARD_DUR = 1400;
 const END_SCREEN_HOLD = 6500;
+
+// ── U-4 (VISUAL QUALITY JUDGMENT F-03 — THE DWELL LAW) ───────────────────────
+// Benchmarks (report Part 3.1): a visual change every 10-20s early in a video,
+// a pattern interrupt every 25-40s, re-hooks ~every 2 minutes (Voclify 2026);
+// nothing on screen may hold one layout past ~18s without a state change.
+// The law is enforced as CAMERA GRAMMAR, not re-editing:
+//   • sub-cuts: a beat longer than DWELL_MAX_LAYOUT_MS renders its hold in
+//     ceil(dur / DWELL_MAX_LAYOUT_MS) camera states (wide → punch-focal →
+//     wide …) — the viewer sees a cut without the runtime changing.
+//   • streak variation: the 3rd+ consecutive beat of one scene type draws
+//     with the director's alt framing (mirrored partial reframe) so a
+//     same-layout streak never plays as one flat block.
+export const DWELL_MAX_LAYOUT_MS = 18000;
+export const DWELL_MAX_STREAK = 2;
+
+export function dwellLaw(beats: TimelineBeat[]): void {
+  let streakType = '';
+  let streak = 0;
+  for (const b of beats) {
+    const type = b.beat.scene.type;
+    const dur = b.endMs - b.startMs;
+    const subCount = Math.max(1, Math.ceil(dur / DWELL_MAX_LAYOUT_MS));
+    if (type === streakType) streak++;
+    else { streakType = type; streak = 1; }
+    b.dwell = {
+      subCount,
+      stage: streak > DWELL_MAX_STREAK ? 'alt' : 'std',
+    };
+  }
+}
 
 /**
  * v3 (panel P0-6) — punctuation-aware pause after a sentence (ms).
@@ -232,6 +270,10 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       silenceWindows.push({ start: Math.max(0, payoffStart - silenceDur), end: payoffStart });
     }
   }
+
+  // U-4 (F-03): the Dwell Law pass — camera sub-cuts + streak staging flags.
+  // Duration-preserving by construction (startMs/endMs are never touched).
+  dwellLaw(beats);
 
   return {
     durationMs,

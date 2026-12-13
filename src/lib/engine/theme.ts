@@ -10,7 +10,7 @@
 // v9 (report P0-1): card()/chip()/fitText feed the collision guard when the
 // harness enables it — every plated-through defect (D-01, D-02, the R7
 // family) was content a guard like this would have caught at render time.
-import { registerRect, registerFixed, declareHostContact, registerText } from './collision';
+import { registerRect, registerFixed, declareHostContact, registerText, guardFigureBands } from './collision';
 // PHASE 4 (Visual Audit — FEED THUMB-STOP): the per-family stage world
 // (floor plane, architecture band, desk edge) paints inside paintBg so
 // EVERY scene inherits the fundSplit-grade depth system.
@@ -570,9 +570,16 @@ export function chipLabelFit(
   setFont(ctx, size, weight);
   const rows = wrapWordsIn(ctx, label, maxW, size, weight, FONT_UI);
   if (rows.length <= 2) return rows;
+  // U-3 (F-04): word-boundary tail — never slice inside a word
   let s = rows[1];
-  while (s.length > 8 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1).replace(/\s+\S*$/, '');
-  return [rows[0], s + '…'];
+  const words2 = s.split(' ');
+  s = '';
+  for (const w of words2) {
+    const test = s ? s + ' ' + w : w;
+    if (ctx.measureText(test + '…').width > maxW) break;
+    s = test;
+  }
+  return [rows[0], s ? s + '…' : '…'];
 }
 
 /**
@@ -619,15 +626,53 @@ export function plateFit(
     const test = row === 0 ? (r0 ? r0 + ' ' + w : w) : (r1 ? r1 + ' ' + w : w);
     if (ctx.measureText(test).width > maxW && (row === 0 ? r0 : r1)) {
       if (row === 1) { // still too long: ellipsize on the second row
-        let t2 = r1;
+        // U-3 (VISUAL QUALITY JUDGMENT F-04 — WORD-BOUNDARY TRUNCATION): the
+        // ellipsis may land on a WORD boundary only. The shipped char-slice
+        // cut INSIDE words ("A regulato…" on the matrix's collapsed columns) —
+        // the classic template tell. If not even one word fits the plate,
+        // the first row truncates at ITS last word boundary instead.
         setFont(ctx, s, weight);
-        while (t2.length > 8 && ctx.measureText(t2 + '…').width > maxW) t2 = t2.slice(0, -1).replace(/\s+\S*$/, '');
+        const words2 = r1.split(' ');
+        let t2 = '';
+        for (const w of words2) {
+          const test = t2 ? t2 + ' ' + w : w;
+          if (ctx.measureText(test + '…').width > maxW) break;
+          t2 = test;
+        }
+        if (!t2) {
+          const words0 = r0.split(' ');
+          let t0 = '';
+          for (const w of words0) {
+            const test = t0 ? t0 + ' ' + w : w;
+            if (ctx.measureText(test + '…').width > maxW) break;
+            t0 = test;
+          }
+          return { rows: [t0 ? t0 + '…' : '…'], size: s, truncated: true };
+        }
         return { rows: [r0, t2 + '…'], size: s, truncated: true };
       }
       row = 1; r1 = w;
     } else { if (row === 0) r0 = test; else r1 = test; }
   }
   return { rows: [r0, r1].filter(Boolean), size: s, truncated: false };
+}
+
+// ── U-2 (VISUAL QUALITY JUDGMENT F-02 — THE TEXT-OVER-FIGURE LAW) ────────────
+// A scene that must stage display type in a band a figure occupies calls
+// this AFTER the host draw: the headline block is RESTAMPED over the
+// figure, so words can never sit under a hand, rod or head. Deterministic
+// (same z-order every frame), zero reflow. Pass the text block's rect and
+// a redraw closure; when the rect intersects any registered figure
+// envelope (head/torso band or the U-2 hand envelopes), redraw() fires.
+export function textOverFigure(
+  redraw: () => void,
+  textRect: { x: number; y: number; w: number; h: number }
+): void {
+  const figs = guardFigureBands();
+  const hits = figs.some((f) =>
+    !(textRect.x + textRect.w < f.x || f.x + f.w < textRect.x ||
+      textRect.y + textRect.h < f.y || f.y + f.h < textRect.y));
+  if (hits) redraw();
 }
 
 // ── R1 (report Part 3) — THE INNER-TARGET LAW ────────────────────────────────
@@ -1029,7 +1074,14 @@ export function scenePlate(
     } else if (tone === 'gold') {
       // THE DATA SHELF — top-left: brass lines with five glowing ledger
       // spines (the vault's record wall).
-      const sy1 = H * 0.075, sy2 = H * 0.145, sx0 = W * 0.055, sx1 = W * 0.17;
+      // F-13 (VISUAL QUALITY JUDGMENT): the shelf sat UNDER the fixed
+      // watermark band (x 40-282, y 30-76) — the ledger spines rose INTO
+      // the channel mark (the coin-stacks-over-watermark collision on the
+      // statCards frames). The shelf shifts right of the mark's drawn ink
+      // (x ≥ 412) and registers as fixed furniture so the guard can
+      // arbitrate the band forever.
+      const sy1 = H * 0.075, sy2 = H * 0.145, sx0 = W * 0.215, sx1 = W * 0.335;
+      registerFixed('room:dataShelf', sx0 - 10, sy1 - 40, sx1 - sx0 + 20, sy2 - sy1 + 56);
       ctx.save();
       ctx.strokeStyle = rgba(PALETTE.gold, 0.42);
       ctx.lineWidth = 3.5;

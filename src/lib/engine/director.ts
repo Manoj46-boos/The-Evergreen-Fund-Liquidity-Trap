@@ -13,7 +13,7 @@ import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawW
 import { Timeline, TimelineBeat, beatAt } from './timeline';
 import { CANONICAL_CHAPTER_TOTAL } from './script-data';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
-import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations } from './collision';
+import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, resetFigureBands } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
 // scale law + the prop ledger (the harness asserts them per evidence frame).
@@ -278,6 +278,37 @@ function groupAt(tl: Timeline, tMs: number): Group | null {
  * amt px of either band; every hero move is now truck or push/pullback,
  * and guard v2 (edge + fixed-furniture checks) sweeps all of them.
  */
+// ── U-4 (F-03 — THE DWELL LAW): per-type focus anchors for the sub-cut
+// punch. Design-grid px (1920×1080) + a modest 0.06-0.10 scale step — the
+// punch reads as a cut to the focal mass, never as a zoom effect, and
+// stays inside the certified camera envelope (the exit release prevents
+// compounding with the exit grammar).
+const DWELL_FOCUS: Record<string, { px: number; py: number; s: number }> = {
+  statReveal: { px: 1150, py: 400, s: 0.08 },
+  bigText: { px: 720, py: 470, s: 0.07 },
+  host: { px: 780, py: 470, s: 0.07 },
+  trioConverge: { px: 960, py: 470, s: 0.08 },
+  barsCompare: { px: 700, py: 450, s: 0.08 },
+  stampCard: { px: 1080, py: 460, s: 0.07 },
+  quoteCard: { px: 760, py: 450, s: 0.07 },
+  statCards: { px: 640, py: 430, s: 0.09 },
+  splitNumbers: { px: 960, py: 480, s: 0.07 },
+  oddsSpread: { px: 860, py: 480, s: 0.08 },
+  wrapperMatrix: { px: 960, py: 500, s: 0.07 },
+  ownerWorker: { px: 960, py: 450, s: 0.07 },
+  flowLiquidity: { px: 1160, py: 480, s: 0.08 },
+  prorationDemo: { px: 780, py: 470, s: 0.08 },
+  caseFiles: { px: 880, py: 470, s: 0.08 },
+  navGap: { px: 960, py: 500, s: 0.08 },
+  aiDatacenter: { px: 900, py: 480, s: 0.07 },
+  chartJourney: { px: 820, py: 480, s: 0.08 },
+  feeStack: { px: 880, py: 500, s: 0.08 },
+  bullCase: { px: 960, py: 490, s: 0.07 },
+  auditChecklist: { px: 1000, py: 460, s: 0.08 },
+  systemMap: { px: 900, py: 520, s: 0.08 },
+  commentPrompt: { px: 760, py: 460, s: 0.07 },
+  endScreen: { px: 620, py: 470, s: 0.06 },
+};
 const HERO_MOVES: Record<number, { scene: string; key?: string; move: 'pullback' | 'push' | 'truck' | 'rise'; amt: number }> = {
   // P1-9 (report §12.9): every hero amplitude ×1.4 — the v3 camera nearly
   // doubled v2 and still read sub-threshold on a phone; the panel's bar for
@@ -365,7 +396,12 @@ function cameraV2(
    *  toward the focused column, eased on the group clock, exactly zero
    *  at both ends. Same amplitudes the guard certified for fundSplit's
    *  truck (60px). */
-  wrapperFocus = -1
+  wrapperFocus = -1,
+  /** U-4 (F-03 — THE DWELL LAW): the beat's dwell plan (sub-cuts + streak
+   *  staging flag) and its absolute clock — the camera switches state at
+   *  each 18s seam INSIDE the hold. Duration-preserving by design. */
+  dwell?: { subCount: number; stage?: 'std' | 'alt' },
+  dwellBeat?: { startMs: number; endMs: number; beatIndex: number; tMs: number }
 ): void {
   const p = clamp01(gt / Math.max(1, groupDur));
   // scenes that present a single subject push in; comparison scenes pull out
@@ -569,6 +605,44 @@ function cameraV2(
   // what a premium operator does. _groupDur kept for the sweep scripts.
   {
     void groupDur; void groupIdx;
+  }
+  // ── U-4 (VISUAL QUALITY JUDGMENT F-03 — THE DWELL LAW, camera pass) ───────
+  // Duration-preserving: the beat's startMs/endMs are NEVER touched (the
+  // runtime stays exactly as scripted). What changes is the camera INSIDE
+  // a hold: a beat longer than 18s renders ceil(dur/18s) camera states —
+  // odd sub-cuts punch toward the scene's focus anchor (partial reframe,
+  // the 300ms settle keyed to the seam, released through the final 12% so
+  // the exit grammar never compounds). A 3rd+ consecutive beat of one
+  // scene type carries the 'alt' staging flag — a mirrored ±34px truck
+  // that reads as a new setup on the same layout. Benchmarks: visual
+  // change every 10-20s, pattern interrupt every 25-40s (report Part 3.1).
+  // Pure f(t, beat) — scrub-safe.
+  {
+    const dwellPlan = dwell && dwellBeat ? dwell : null;
+    if (dwellPlan && dwellBeat) {
+      const tAbs = dwellBeat!.tMs;
+      const bStart = dwellBeat!.startMs;
+      const beatDur = Math.max(1, dwellBeat!.endMs - dwellBeat!.startMs);
+      const subLen = beatDur / dwellPlan.subCount;
+      const sub = Math.min(dwellPlan.subCount - 1, Math.max(0, Math.floor((tAbs - bStart) / subLen)));
+      const seam = Math.max(0, (tAbs - bStart) - sub * subLen);
+      if (sub % 2 === 1) {
+        const settle = easeInOutSine(clamp01(seam / 300));
+        const release = sub === dwellPlan.subCount - 1
+          ? 1 - easeInOutSine(clamp01((seam - subLen * 0.88) / Math.max(1, subLen * 0.12)))
+          : 1;
+        const k = settle * release;
+        const f = DWELL_FOCUS[sceneType] ?? { px: 960, py: 540, s: 0.09 };
+        camScale += f.s * k;
+        camX += (W / 2 - f.px * (W / 1920)) * 0.10 * k;
+        camY += (H / 2 - f.py * (H / 1080)) * 0.10 * k;
+      }
+      if (dwellPlan.stage === 'alt') {
+        const inE = easeInOutSine(clamp01(gt / 400));
+        const outR = 1 - easeInOutSine(clamp01((p - 0.88) / 0.12));
+        camX += (dwellBeat!.beatIndex % 2 === 0 ? -34 : 34) * inE * outR;
+      }
+    }
   }
   // PANEL-12 / P2-6 (report §14.6): THE REACTION SHOT — a held-expression
   // beat on the twist (c8-fund), the paradox resolve (c7-paradox) and the
@@ -834,6 +908,7 @@ export function drawFrame(
   // v9 (report P0-1): per-frame collision-guard reset (no-op unless the
   // harness enabled it — zero cost in the studio render path)
   if (collisionGuard.enabled) resetGuard(`t=${Math.round(t)}ms`);
+  resetFigureBands(); // U-2 (F-02): the always-on figure-band registry clears every frame, guard on or off
   // PHASE 1 (100-Judge audit Table 6): the scale-law figure registry and
   // the prop-ledger usage registry reset per frame alongside the guard —
   // the harness asserts THIS frame's stagings and props, never stale ones.
@@ -998,7 +1073,11 @@ export function drawFrame(
     // PROGRAM E-5: the focused wrapper index drives wrapperMatrix's hero truck
     beat.beat.scene.type === 'wrapperMatrix'
       ? Number(beat.beat.scene.focus ?? -1)
-      : -1);
+      : -1,
+    // U-4 (F-03): the dwell plan + the beat's absolute clock drive the
+    // duration-preserving camera sub-cuts inside long holds
+    beat.dwell,
+    { startMs: beat.startMs, endMs: beat.endMs, beatIndex: beat.beatIndex, tMs: tMs });
   // 1-2% scale punch that decays over 160ms right after each hard cut
   // PANEL-12 / P2-3 (report §14.3): bigText and stampCard land the film's
   // loudest words — their punch amplifies 0.035 → 0.05 so the cut itself
@@ -1230,11 +1309,16 @@ export function drawFrame(
       // reactionNow > 0.04. The twist close-up never again dissolves under
       // a transition sweep.
       const reactive = reactionNow > 0.04;
+      // F-08 (VISUAL QUALITY JUDGMENT — THE IRIS NEVER SLICES HELD TEXT):
+      // the mid-film brand sweep fired while a quote card still held the
+      // frame (the giant ring through the headline on the rendered quote
+      // beats). The sweep now fires ONLY at chapter boundaries — the
+      // transition is a transition again, never a decoration over a held
+      // card. Non-chapter scene exits close with the punch + whip grammar.
       const cap = reactive ? 0
-        : isChapterBoundary ? (exitStyle === 0 ? 0.5 : 0.22) : exitStyle === 2 ? 0.22 : 0;
+        : isChapterBoundary ? (exitStyle === 0 ? 0.5 : 0.22) : 0;
       white = Math.max(white, cap * Math.pow(exitP, 1.6));
-      if (exitStyle === 2 && exitP > 0 && !reactive) {
-        // the brand sweep closes a scene instead of only opening chapters
+      if (exitStyle === 2 && exitP > 0 && !reactive && isChapterBoundary) {
         irisWipe(ctx, W, H, exitP * 420 * 1.6, 672);
       }
     }

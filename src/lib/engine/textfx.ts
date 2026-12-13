@@ -361,19 +361,19 @@ export function drawCaptions(
   // brand-quiet double chevron on the leading edge of a window that
   // continues a sentence, and on the trailing edge of a window the
   // narration runs past. Drawn geometry, never a font ellipsis.
+  // U-8 (VISUAL QUALITY JUDGMENT F-09 — THE CONTINUATION MARK): the blue
+  // chevron pair rode every mid-sentence window's edge and read as stray
+  // media-player chrome (the fragment "…and apply a »" on the rendered
+  // host beats). Three quiet ink-soft DOTS carry continuation instead —
+  // the same width reservation, a mark that reads as ellipsis, not chrome.
   const drawContMark = (x: number, y: number, dir: 1 | -1, a: number) => {
     ctx.save();
-    ctx.globalAlpha = a * 0.8;
-    ctx.strokeStyle = rgba('#A9BCE0', 0.9);
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const o of [0, 9]) {
+    ctx.globalAlpha = a * 0.75;
+    ctx.fillStyle = rgba('#A9BCE0', 0.9);
+    for (const o of [0, 8, 16]) {
       ctx.beginPath();
-      ctx.moveTo(x + o * dir, y - 7);
-      ctx.lineTo(x + o * dir + 7 * dir, y);
-      ctx.lineTo(x + o * dir, y + 7);
-      ctx.stroke();
+      ctx.arc(x + o * dir, y, 2.4, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   };

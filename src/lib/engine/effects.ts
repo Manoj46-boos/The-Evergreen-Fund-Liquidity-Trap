@@ -509,7 +509,8 @@ export function sparkles(
     ctx.globalAlpha = a;
     ctx.translate(x, y);
     ctx.rotate(hash01(i * 3.1) * Math.PI);
-    drawK(ctx, 0, 0, s, 2.2, gold ? PALETTE.goldDeep : PALETTE.up, 1);
+    // U-5 (F-05): the brand particle is the mini-% — the K monogram retired.
+    drawPctMini(ctx, 0, 0, s, gold ? PALETTE.goldDeep : PALETTE.up);
     ctx.restore();
   }
 }
@@ -1098,6 +1099,34 @@ export function drawPct(
     ctx.arc(x + s * 0.52, y + s * 0.55, r * Math.min(1, ringR), 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+/** U-5 (VISUAL QUALITY JUDGMENT F-05 — ONE MARK): the mini brass % — the
+ *  channel's own mark at icon scale (12-26px), replacing the legacy K
+ *  monogram everywhere a small brand glyph is drawn (particles, avatars,
+ *  rings). Two-stroke % in one path group; deterministic, scrub-safe. */
+export function drawPctMini(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  s: number,
+  color: string
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1.6, s * 0.24);
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.34, y + s * 0.36);
+  ctx.lineTo(x + s * 0.34, y - s * 0.36);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x - s * 0.24, y - s * 0.22, s * 0.17, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x + s * 0.24, y + s * 0.22, s * 0.17, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 

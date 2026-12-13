@@ -24,7 +24,7 @@
  *  §8/C4 stroke weights + face features sized to survive the 320px feed.
  */
 
-import { PALETTE, rgba, roundRect, hexLerp, STROKE } from './theme';
+import { PALETTE, rgba, roundRect, hexLerp, STROKE, feedFaceScale } from './theme';
 import { clamp, clamp01, hash01, easeOutCubic } from './easing';
 import { registerRect, registerFigure } from './collision';
 import { camState } from './effects';
@@ -2093,6 +2093,17 @@ export function drawStickmanV2(
         INK.armFar[0] + 5, INK.armFar[0] - 1, '#6E5210');
     }
       handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
+      // U-2 (VISUAL QUALITY JUDGMENT F-02 — THE TEXT-CLEARANCE LAW): every
+      // hand registers its screen-space envelope (glyph + point-finger
+      // extension) into the guard's figure registry, so the extended hand
+      // is arbitrable against display type even when no contact verb is
+      // declared. Screen conversion honors the flip.
+      {
+        const handR = 26 * scale; // glyph 15 + point-finger extension + ink margin
+        const fhx = r.flip ? cx - farHand.ex * scale : cx + farHand.ex * scale;
+        const fhy = groundY + farHand.ey * scale;
+        registerFigure(`handFar@${Math.round(fhx)},${Math.round(fhy)}`, fhx - handR, fhy - handR, handR * 2, handR * 2);
+      }
     // AUDIT-2 / 0.1: the far shoe steps with its limb (farInk) — depth,
     // not a second colour system. U6: the host's far shoe joins the
     // dress-shoe leather register.
@@ -2953,6 +2964,16 @@ export function drawStickmanV2(
   // draws one size step up so the pad reads at feed scale — a pressing palm,
   // not a tapered limb tip.
   handGlyph(ctx, hand.ex, hand.ey, pose.rAL, r.contact ? 19 : 16, ink, scale, pose.rHand, grip); // P1-2 r3: rig scale picks the glyph tier; Phase 1: hands stay ink
+  // U-2 (F-02 — THE TEXT-CLEARANCE LAW): the near hand joins the figure
+  // registry (glyph + point-finger extension). The guard's display-type
+  // pass now sees the film's most-repeated occluder; designed touches
+  // stay exempt through declareHostContact as before.
+  {
+    const handR = 26 * scale;
+    const nhx = r.flip ? cx - hand.ex * scale : cx + hand.ex * scale;
+    const nhy = groundY + hand.ey * scale;
+    registerFigure(`handNear@${Math.round(nhx)},${Math.round(nhy)}`, nhx - handR, nhy - handR, handR * 2, handR * 2);
+  }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
   // Phase 1): "the count host gets rolled sleeves." When the near hand
   // runs a count glyph, the sleeve's cuff ROLLS — a bright ivory band at
@@ -3164,7 +3185,11 @@ export function drawStickmanV2(
   // D-8 / P1 (100-judge dossier): faceScale caps at 1.1 outside reaction
   // windows — the 1.25 default inflated the face past caricature into
   // googly (explicit close-up overrides still win).
-  const faceS = r.faceScale ?? 1.1;
+  // U-1 (VISUAL QUALITY JUDGMENT F-01 — THE FACE FLOOR AT EVERY RIG): the
+  // face-scale lift applies UNCONDITIONALLY — a call site that forgets
+  // faceScale no longer starves the features at the side-host rigs that
+  // carry most of the film (max of the explicit value and the feed law).
+  const faceS = Math.max(r.faceScale ?? 1.1, feedFaceScale(scale));
   // P1-1 (100-judge audit, Table 3 — HEAD REDESIGN): the shipped head
   // (cream fill + 14px ink outline) read as "a dark ring around a tan
   // disc — big-head/ninja-hood stick figure": the outline is heavy
@@ -3629,7 +3654,9 @@ export function drawStickmanV2(
   // PROPORTIONAL TO THE EYE (sclera × 1.28) instead of a fixed 13.5 units —
   // the wire stops dominating the face and frames it.
   const lensR = Math.max(9.0, featureFloor(6.5), scleraR * 1.28);
-  const ivoryPupR = Math.max(3.9, featureFloor(4.9), scleraR * 0.76);
+  // U-1 (F-01): the pupil floor lifts — ink-first eyes at every rig; the
+  // sclera cap below still guarantees the ivory crescent.
+  const ivoryPupR = Math.max(4.6, featureFloor(6.2), scleraR * 0.76);
   if (becker) {
     ctx.fillStyle = faceInk;
     ctx.beginPath();
@@ -3830,15 +3857,26 @@ export function drawStickmanV2(
   // silhouette reads at 20px (20px of brass rim inside the head window),
   // and the scarf stays the collar brand.
   if (!prof && !worker && ivory) {
-    const lensHost = Math.max(12.5, featureFloor(9.5));
-    // the lens wash — a whisper of fill so the rims read as GLASSES
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.beginPath();
-    ctx.arc(-14 + eyeDX, -5.5, lensHost, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(14 + eyeDX, -5.5, lensHost, 0, Math.PI * 2);
-    ctx.fill();
+    // U-1 (F-01 — GLASSES FRAME THE EYES, NEVER DOMINATE THEM): below hero
+    // rigs the lens radius is proportional to the eye (sclera x1.75), the
+    // empty-lens wash is retired (the "broken owl / empty pale lenses"
+    // read on the rendered side hosts), and the rim keeps the 6px feed
+    // floor capped proportionally — ONE ink band: rims + bridge + temples.
+    // Hero rigs (>= 2.0) keep the certified poster construction.
+    const heroRig = scale >= 2;
+    const lensHost = heroRig
+      ? Math.max(12.5, featureFloor(9.5))
+      : Math.min(Math.max(11.5, featureFloor(9.5)), scleraR * 1.55);
+    if (heroRig) {
+      // the lens wash — hero only (thumbnail-face parity)
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.beginPath();
+      ctx.arc(-14 + eyeDX, -5.5, lensHost, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(14 + eyeDX, -5.5, lensHost, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.strokeStyle = PALETTE.goldDeep;
     // PROGRAM B-2 (100-JUDGE VISUAL AUDIT — A SIGNATURE KIT THAT SURVIVES
     // 320px): the rim lifts from the 2.6px hairline to the ACCENT-WEIGHT
@@ -3852,7 +3890,9 @@ export function drawStickmanV2(
     // frames that earn the click. The rim keeps its 6px floor below rig 2
     // and above it scales with the lens (capped at 22% of the lens radius),
     // so the wire reads as a wire at every scale.
-    ctx.lineWidth = Math.min(featureFloor(6), lensHost * 0.22);
+    // U-1 (F-01): the rim is a WIRE at every scale — 6px feed floor,
+    // proportion-capped at 18% of the (now eye-derived) lens radius.
+    ctx.lineWidth = Math.min(featureFloor(6), lensHost * 0.18);
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(-14 + eyeDX, -5.5, lensHost, 0, Math.PI * 2);
@@ -3867,6 +3907,10 @@ export function drawStickmanV2(
     // PANEL FIX (D-17 parity): the glint weight follows the same law —
     // 3.5px feed floor, proportion-capped (13% of the lens radius) at hero
     // rigs, so the poster's one lit point is a glint, not a cyan blot.
+    // PROGRAM B-2 — THE SINGLE CYAN LENS GLINT: hero rigs only — U-1 (F-01):
+    // at side rigs the cyan arc was one more clutter band on a face whose
+    // rings already dominated; the glint stays a poster/hero accent.
+    if (heroRig) {
     ctx.strokeStyle = PALETTE.upVivid;
     ctx.lineWidth = Math.min(featureFloor(3.5), lensHost * 0.13);
     // PANEL FIX (D-17 parity, part 2): the glint's RADIUS rides the lens
@@ -3877,8 +3921,11 @@ export function drawStickmanV2(
     ctx.beginPath();
     ctx.arc(-14 + eyeDX, -5.5, lensHost * Math.min(0.62, 0.5 / Math.max(0.8, scale)), Math.PI * 1.12, Math.PI * 1.38);
     ctx.stroke();
+    }
     ctx.strokeStyle = PALETTE.goldDeep;
-    ctx.lineWidth = featureFloor(6);
+    // U-1 (F-01): the bridge + temples share the rim's proportion cap —
+    // one ink band, never a slab.
+    ctx.lineWidth = Math.min(featureFloor(6), lensHost * 0.18);
     // the bridge + the temple hints (the arms that reach the ears)
     ctx.beginPath();
     ctx.moveTo(-14 + eyeDX + lensHost, -7.5);

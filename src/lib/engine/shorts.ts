@@ -27,7 +27,7 @@ import { paintBg, scenePlate, PALETTE, TONE, card, rgba, roundRect, setFont, FON
 import { renderVideo } from './encode';
 import { getSharedAudioContext } from './audio';
 import { clamp01, easeOutCubic, lerp, springTo } from './easing';
-import { bokehField, drawK3D, lightRays, sparkles } from './effects';
+import { bokehField, drawK3D, drawPct3D, lightRays, sparkles } from './effects';
 import { Stickman, blendPose, POSES } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { gauge, barRow, lineChart } from './charts';
@@ -355,7 +355,7 @@ function drawNativeVerticalK(
     const kA = clamp01((growP - 0.55) / 0.45);
     ctx.save();
     ctx.globalAlpha = kA;
-    drawK3D(ctx, kx, ky, S, 1, tMs);
+    drawPct3D(ctx, kx, ky, S, 1, tMs); // U-5 (F-05)
     ctx.restore();
     const dotA = clamp01((t - 2600) / 600);
     if (dotA > 0) {
@@ -586,7 +586,7 @@ function drawNativeVerticalParadox(
   if (kp > 0) {
     ctx.save();
     ctx.globalAlpha = kp;
-    drawK3D(ctx, cx, 800, 130, 1, tMs);
+    drawPct3D(ctx, cx, 800, 130, 1, tMs); // U-5 (F-05)
     ctx.restore();
   }
   const lines = [

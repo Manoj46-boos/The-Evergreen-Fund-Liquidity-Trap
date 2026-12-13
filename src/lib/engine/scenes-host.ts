@@ -4,8 +4,8 @@
  */
 
 import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, hash01, hashStr, lerp, seamArrival, landPulse } from './easing';
-import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, chapterArch, FONT_DISPLAY, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, STROKE, kickerChip } from './theme';
-import { bokehField, drawK3D, drawK, softBloom, kMotifs, lightRays, slideUp, subjectHalo, microShake, impactRing, depthShift } from './effects';
+import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, chapterArch, FONT_DISPLAY, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, STROKE, kickerChip, innerTarget, textOverFigure } from './theme';
+import { bokehField, drawK3D, drawK, drawPct3D, softBloom, kMotifs, lightRays, slideUp, subjectHalo, microShake, impactRing, depthShift } from './effects';
 import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake } from './stickman';
 import { camState } from './effects';
 import { drawStickmanV2, drawHost as drawHostFig, talkAt } from './stickman-v2';
@@ -311,7 +311,7 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
     const kg = clamp01(g.t / 1400);
     ctx.save();
     ctx.globalAlpha = 0.1;
-    drawK3D(ctx, W * 0.66, H * 0.46, 260, kg, g.t, false);
+    drawPct3D(ctx, W * 0.66, H * 0.46, 260, kg, g.t, false); // U-5 (F-05): the signature object is the brass %
     ctx.restore();
     if (stage === 'kclimb') {
       // AUDIT-3 / §1.5 round 2 (panel: "the ramp must terminate at the
@@ -1275,7 +1275,13 @@ export function hostSceneV2(g: SceneCtx): void {
       // cone from ALL THREE blocks (85-110 rig ≤ 112).
       pointAt: fp > 0.5
         ? { x: exR - 24, y: 466, w: 64, h: 158, hand: 'fist' as const, strength: 1 }
-        : { x: colL, y: 240, w: colEnd - colL - 24, h: 320, enforce: true },
+        // U-2 (VISUAL QUALITY JUDGMENT F-02 — THE INNER-TARGET LAW): the
+        // presenting target clamps to the column's INNER band on the host's
+        // own side (right of the type block) — the fingertip terminates in
+        // the clear channel BESIDE the words, never inside the headline's
+        // registered text rect. The shipped whole-column target put the
+        // mitten ON the serif line (the beat-007 evidence).
+        : { ...innerTarget({ x: colL, y: 240, w: colEnd - colL - 24, h: 320 }, 'right', 56), enforce: true },
     },
     11
   );
@@ -2202,7 +2208,7 @@ export function divergeKScene(g: SceneCtx): void {
   if (ghostA > 0.01) {
     ctx.save();
     ctx.globalAlpha = ghostA;
-    drawK3D(ctx, kx, ky, S, 0.4, t, false);
+    drawPct3D(ctx, kx, ky, S, 0.4, t, false); // U-5 (F-05)
     ctx.restore();
   }
   // v10.1 (panel 11 re-review): the overlay arms used their OWN growth
@@ -2589,7 +2595,7 @@ export function divergeKScene(g: SceneCtx): void {
     // plane (0.85 — front-side): a camera push scales the letter at its
     // own rate, the mid-plane content sliding behind it. Pure camState.
     const kd = depthShift(0.85);
-    drawK3D(ctx, kx + kd.dx, ky + kd.dy, S * kd.scale, 1, t, true, turnP);
+    drawPct3D(ctx, kx + kd.dx, ky + kd.dy, S * kd.scale, 1, t, true, turnP); // U-5 (F-05)
     ctx.restore();
     // PHASE-0 (panel report §7-D3 — KILL the unexplained markers): the two
     // 10px teal/coral dots that used to ride the arms are GONE. They were
@@ -3254,7 +3260,7 @@ export function paradoxResolveScene(g: SceneCtx): void {
     const turnP = clamp01((t - 2800) / 900);
     // P0 defect sweep: the K holds the LEFT column (the headline owns the
     // centre band, the figure the right) — three columns, no shared ink.
-    drawK3D(ctx, W * 0.30, H * 0.47, 150, 1, t, true, turnP); // 100-JUDGE REPORT (fix D24): 115 → 150
+    drawPct3D(ctx, W * 0.30, H * 0.47, 150, 1, t, true, turnP); // U-5 (F-05): the signature object is the brass %
     ctx.restore();
   }
   // AUDIT-ROUND-2 (fix 3 — KILL BODY PARAGRAPHS ON FRAMES): three stacked

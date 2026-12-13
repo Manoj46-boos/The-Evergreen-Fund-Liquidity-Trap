@@ -362,10 +362,17 @@ export function drawThumbnail(
     brassDisc(ctx, W * 0.74, H * 0.30, H * 0.14);
     iceSlice(ctx, W * 0.80, H * 0.30, H * 0.055, -0.5);
     // THE FACE: the host's head fills the left half — head radius ≈ 24% H
+    // U-9 (VISUAL QUALITY JUDGMENT — THE SAFE-ZONE LAW): the badge moves to
+    // the bottom-RIGHT slot (below the punch block) — the shipped bottom-left
+    // badge intersected the face oval's bbox (chip-on-face). The face itself
+    // stays fully inside the frame (no crop).
     {
-      const SC = (H * 0.24) / 24;
+      // U-9 ITER-2: the anchor solves from the RIG GEOMETRY (head crown at
+      // ground - 241 units, head radius 24 units): fy = cyTarget + 217·SC
+      // puts the full oval inside the frame at every variant scale.
+      const SC = (H * 0.22) / 24;
       const fx = W * 0.30;
-      const fy = H * 0.42 + 225 * SC; // pelvis far below the frame — head centered
+      const fy = H * 0.40 + 217 * SC;
       ctx.save();
       ctx.translate(fx, fy);
       ctx.scale(SC, SC);
@@ -379,7 +386,7 @@ export function drawThumbnail(
       ctx.restore();
     }
     punchBlock(ctx, W, H, v.punch, Math.round(W * 0.545), H * 0.56, W - 45 - Math.round(W * 0.545));
-    badgeBlock(ctx, W, H, v.badge, 36, H - 205 - 42);
+    badgeBlock(ctx, W, H, v.badge, 36, H - 205 - 42, 'right');
   }
   // ── v2 — THE BEFORE/AFTER (D-31) ────────────────────────────────────────
   else if (variant === 2) {
@@ -434,33 +441,16 @@ export function drawThumbnail(
     badgeBlock(ctx, W, H, v.badge, 36, H - 205 - 42);
     void pw; void ph;
   }
-  // ── v3 — THE CURIOSITY-GAP: the question mark whose dot is the slice ────
+  // ── v3 — THE CURIOSITY-GAP: the full brass % with the slice ────
   else if (variant === 3) {
     vaultCanvas(ctx, W, H, 0.34, 0.4);
-    // the giant hand-drawn '?' — hook arc + tail, brass, then the ice
-    // slice placed AS the dot (the curiosity gap: the number IS the answer)
+    // U-9 (THE SAFE-ZONE LAW): the curiosity glyph is the FULL struck-brass
+    // % (drawPct3D) — the shipped hand-drawn '?' arc read as a blob/hook at
+    // feed scale (the report's v3 finding). The ice slice rides the
+    // glyph's lower right (the pulled 5% — the number IS the answer).
     const qx = W * 0.315, qTop = H * 0.16, qR = W * 0.115;
-    ctx.save();
-    const gq = ctx.createLinearGradient(qx - qR, qTop, qx + qR, qTop + qR * 2.4);
-    gq.addColorStop(0, '#FFEDB8');
-    gq.addColorStop(0.55, BRASS);
-    gq.addColorStop(1, '#7A5A18');
-    ctx.strokeStyle = gq;
-    ctx.lineWidth = W * 0.052;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    // the hook: a ~170° arc — open at the lower left (a ring never reads)
-    ctx.arc(qx, qTop + qR * 0.9, qR, Math.PI * -0.28, Math.PI * 0.92);
-    ctx.stroke();
-    // the tail: from the arc's lower-left end, curving down to the dot
-    ctx.beginPath();
-    ctx.moveTo(qx + qR * 0.72, qTop + qR * 1.42);
-    ctx.quadraticCurveTo(qx + qR * 0.28, qTop + qR * 1.7, qx - qR * 0.02, qTop + qR * 1.9);
-    ctx.lineTo(qx - qR * 0.02, qTop + qR * 2.18);
-    ctx.stroke();
-    ctx.restore();
-    // the dot — the 5% slice, glowing, exactly where the dot belongs
-    const dotX = qx - qR * 0.02, dotY = qTop + qR * 2.52;
+    drawPct3D(ctx, qx, qTop + qR * 1.15, qR * 2.35, 1, 3600, true, 0, 0, -1);
+    const dotX = qx + qR * 1.35, dotY = qTop + qR * 2.52;
     const dg = ctx.createRadialGradient(dotX, dotY, 4, dotX, dotY, qR * 0.9);
     dg.addColorStop(0, 'rgba(65, 216, 239, 0.45)');
     dg.addColorStop(1, 'rgba(65, 216, 239, 0)');
@@ -506,14 +496,17 @@ export function drawThumbnail(
     ctx.textAlign = 'left';
     ctx.restore();
     // THE QUEUE — five film-cast figures, small faces, varied poses
+    // U-9 (THE SAFE-ZONE LAW): the queue fills 40%+ of frame height (the
+    // shipped 0.97 rigs left 60% of the frame empty) and the row packs the
+    // lower-left zone with one figure AT the window.
     {
-      const SC = H * 0.00135; // rig ≈ 0.97 at 720 — the small-face register
+      const SC = H * 0.0024; // rig ≈ 1.73 — the figures read as people
       const poses = [POSES.pointR, POSES.shrug, POSES.idle, POSES.count1, POSES.aha];
-      const gx = W * 0.615, gy = H * 0.88;
-      const step = W * 0.063;
+      const gx = W * 0.335, gy = H * 0.965;
+      const step = W * 0.072;
       poses.forEach((p, i) => {
         const fx = gx + i * step;
-        const fy = gy - (i === 0 ? H * 0.04 : 0); // the first figure AT the window
+        const fy = gy - (i === 0 ? H * 0.02 : 0); // the first figure AT the window
         ctx.save();
         ctx.translate(fx, fy);
         ctx.scale(SC, SC);
@@ -556,10 +549,13 @@ export function drawThumbnail(
     // THE FACE — bigger than v1's, eyes TO CAMERA (look 0: the viewer is
     // addressed; the promise is made to YOU), shock brows (the POSES.shock
     // register the film ships), arms tucked under the punch block
+    // U-9 (THE SAFE-ZONE LAW): the anchor drops so the full oval sits inside
+    // the frame (the shipped fy cropped the chin at the frame bottom).
     {
-      const SC = (H * 0.30) / 24;
+      // U-9 ITER-2: same rig-solved anchor — full oval inside, bigger face.
+      const SC = (H * 0.27) / 24;
       const fx = W * 0.27;
-      const fy = H * 0.40 + 225 * SC; // pelvis far below the frame — head centered
+      const fy = H * 0.40 + 217 * SC;
       ctx.save();
       ctx.translate(fx, fy);
       ctx.scale(SC, SC);
@@ -570,7 +566,10 @@ export function drawThumbnail(
       }, 7);
       ctx.restore();
     }
-    punchBlock(ctx, W, H, v.punch, Math.round(W * 0.05), H * 0.63, W * 0.62);
+    // U-9 ITER-3: the punch block moves to the RIGHT column — the shipped
+    // left placement (W*0.05..0.67 at 0.63H) covered the face's lower half
+    // (the panel's "cropped at the bottom" read).
+    punchBlock(ctx, W, H, v.punch, Math.round(W * 0.545), H * 0.50, W - 45 - Math.round(W * 0.545));
     badgeBlock(ctx, W, H, v.badge, 36, H - 205 - 42, 'right');
   }
 

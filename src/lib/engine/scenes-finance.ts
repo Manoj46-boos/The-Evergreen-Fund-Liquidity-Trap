@@ -946,6 +946,9 @@ const WRAPPERS = [
   {
     num: '1', name: 'INTERVAL FUND', short: 'INTERVAL', tone: 'up' as const,
     promise: 'Repurchase offers on a pre-committed calendar — commonly quarterly, 5–25% of shares.',
+    // U-3 (F-04): designed short labels for the collapsed columns — copy
+    // never truncates mid-word ("A regulato…" retired).
+    shortPromise: 'Quarterly offers.',
     who: 'A fundamental policy. Postponement is narrow and regulated.',
     cap: 'Requests above the offer are prorated.',
     guard: 'Liquid assets must cover the offer from notice to pricing date.',
@@ -953,6 +956,7 @@ const WRAPPERS = [
   {
     num: '2', name: 'TENDER-OFFER FUND', short: 'TENDER', tone: 'gold' as const,
     promise: 'The board decides whether to offer, when, and how large — quarterly is an expectation.',
+    shortPromise: 'The board decides.',
     who: 'THE BOARD. Same ad, materially different rights.',
     cap: 'Set offer by offer.',
     guard: 'Whatever the board adopts.',
@@ -960,6 +964,7 @@ const WRAPPERS = [
   {
     num: '3', name: 'NON-TRADED BDC', short: 'BDC', tone: 'down' as const,
     promise: 'Private credit vehicles with quarterly repurchases, often capped around 5%.',
+    shortPromise: 'Quarterly, near 5%.',
     who: 'The board may amend, suspend or modify the program.',
     cap: '≈5% of shares, program by program.',
     guard: 'Governed by the fund\u2019s own documents and applicable law.',
@@ -967,6 +972,7 @@ const WRAPPERS = [
   {
     num: '4', name: 'ELTIF (EUROPE)', short: 'ELTIF', tone: 'up' as const,
     promise: 'A regulatory label, not one liquidity design — closed-ended forms still exist.',
+    shortPromise: 'An EU shelf.',
     who: 'Managers set notice periods, holding periods, tools.',
     cap: 'Fund by fund.',
     guard: 'Early-redemption policy must fit the portfolio\u2019s liquidity.',
@@ -1167,10 +1173,20 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       // routes through theme.plateFit: measured 2-row wrap inside the
       // card's own width, and a DESIGNED ellipsis on row 2 when the copy
       // genuinely cannot fit.
-      const fit = plateFit(ctx, (isFocus && mode === 'summary' ? wr.promise.split('.')[0] + '.' : wr.promise.split('.')[0] + '.'), cw - 68, 44, 40, 400);
-      setFont(ctx, fit.size, 400);
+      // U-3 (F-04): the collapsed columns carry the DESIGNED short label —
+      // written to fit TWO word-boundary rows at the floor; no ellipsis
+      // branch can fire on designed copy.
+      const copy = isFocus && mode === 'summary' ? wr.promise.split('.')[0] + '.' : ((wr as any).shortPromise ?? wr.promise.split('.')[0] + '.');
+      setFont(ctx, 44, 400);
+      let rowsFit = wrapText(ctx, copy, cw - 68, 44, 400);
+      let fitSize = 44;
+      while (rowsFit.length > 2 && fitSize > 40) {
+        fitSize -= 2;
+        setFont(ctx, fitSize, 400);
+        rowsFit = wrapText(ctx, copy, cw - 68, fitSize, 400);
+      }
       ctx.fillStyle = PALETTE.ink;
-      fit.rows.slice(0, 2).forEach((ln, li) => {
+      rowsFit.slice(0, 2).forEach((ln, li) => {
         ctx.globalAlpha = easeOutCubic(clamp01(p * 1.4)) * (isFocus && mode === 'summary' ? 1 : 0.85);
         ctx.fillText(ln, x + 34, top + 146 + li * 54, cw - 68);
       });
@@ -1541,7 +1557,11 @@ export function flowLiquidityScene(g: SceneCtx): void {
         ctx.save();
         ctx.globalAlpha = pe;
         const qx = W * 0.795, qy = H * 0.30;
-        const qw = 250, qh = 148;
+        // F-10 (VISUAL QUALITY JUDGMENT — THE maxWidth SQUEEZE): the body
+        // line was LABEL_FLOOR text squeezed into 230px by fillText's
+        // maxWidth — visually a ~20px face (the micro-text on the rendered
+        // stress frame). The plate widens and the body WRAPS at the floor.
+        const qw = 300, qh = 184;
         ctx.fillStyle = 'rgba(7,14,30,0.85)';
         roundRect(ctx, qx - qw / 2, qy, qw, qh, 18);
         ctx.fill();
@@ -1557,10 +1577,11 @@ export function flowLiquidityScene(g: SceneCtx): void {
         ctx.fillStyle = PALETTE.ink;
         ctx.fillText('REQUESTS ÷ 5%', qx, qy + 88);
         // R2-FLAW-F11: the proration-plate body rides the LABEL_FLOOR —
-        // the 26/30px faces were the audit's sub-floor class.
+        // wrapped, never squeezed.
         setFont(ctx, LABEL_FLOOR, 400);
         ctx.fillStyle = PALETTE.inkFaint;
-        ctx.fillText('every request above the offer waits, pro rata', qx, qy + 128, qw - 20);
+        const subFit = plateFit(ctx, 'every request above the offer waits, pro rata', qw - 28, LABEL_FLOOR, LABEL_FLOOR, 400);
+        subFit.rows.forEach((ln, j) => ctx.fillText(ln, qx, qy + 126 + j * 40));
         ctx.textAlign = 'left';
         ctx.restore();
       }
@@ -2650,7 +2671,11 @@ export function feeStackScene(g: SceneCtx): void {
     seed: 10.3,
     gesture: 'present',
     glanceBias: 0.9,
-    pointAt: { x: plateRect.x, y: plateRect.y, w: 96, h: plateRect.h, hand: 'fist', strength: 1 },
+    // U-6 ITER-2: the fist pointAt read as pointing-from-a-distance at the
+    // sampled holds — the verb upgrades to a PALM CONTACT (palm ON the
+    // active plate's left edge + the contact press shadow), the hand
+    // visibly holding the plate it just dealt.
+    contact: { x: plateRect.x + 10, y: plateRect.y + plateRect.h * 0.42, hand: 'palm' },
     declareId: 'feeStack:plateEdge',
     label: 'fees-host',
   });
@@ -3038,22 +3063,31 @@ export function auditChecklistScene(g: SceneCtx): void {
     // rows+12 — guarantees the 44px sub's TWO rows inside the card at every
     // framing (the fitLines branch never fires on the eight questions).
     const subY = cardTop + 106 + qLines.length * qLineH + 12;
-    // FIX D-05 (THE READABLE BAND): the sub renders at 44px — the feed's
-    // 40px body band was the grey-noise floor the audit measured
-    setFont(ctx, Math.max(TYPE_FLOOR, 44), 400);
-    const lines = wrapText(ctx, qa.sub, qw - 96, 44, 400);
+    // FIX D-05 (THE READABLE BAND) + U-3 (F-04 ITER-2 — SHRINK TO FIT,
+    // NEVER TRUNCATE): the sub starts at 44px; when its wrap exceeds the
+    // card's row budget it re-wraps at descending sizes (44 -> 34 floor)
+    // until it fits — the copy always ships COMPLETE (shrink, don't cut).
+    let subSize = Math.max(TYPE_FLOOR, 44);
+    let lines = wrapText(ctx, qa.sub, qw - 96, subSize, 400);
     ctx.fillStyle = PALETTE.inkSoft;
-    // D-03: the sub's lines land ACROSS the hold (the build spread) —
-    // an 18-22s audit beat keeps adding reading lines instead of sitting.
-    // D-05: lines that do not fit the card close with an ellipsis — copy
-    // is cut by the LAYOUT, never clipped by the card's edge.
     const fitLines = Math.max(0, Math.floor((cardBot - 14 - subY) / 52));
-    lines.slice(0, fitLines).forEach((ln, li) => {
+    while (lines.length > fitLines && subSize > 34) {
+      subSize -= 2;
+      setFont(ctx, subSize, 400);
+      lines = wrapText(ctx, qa.sub, qw - 96, subSize, 400);
+    }
+    if (lines.length > fitLines && fitLines > 0) {
+      // floor reached and still over: drop trailing words at WORD boundaries
+      const joined = lines.slice(0, fitLines).join(' ').split(' ');
+      while (joined.length && (() => { setFont(ctx, subSize, 400); return wrapText(ctx, joined.join(' '), qw - 96, subSize, 400).length; })() > fitLines) joined.pop();
+      lines = wrapText(ctx, joined.join(' '), qw - 96, subSize, 400).slice(0, fitLines);
+    }
+    const shownRows = lines;
+    shownRows.forEach((ln, li) => {
       const e2 = easeOutCubic(clamp01((t - holdBeat(g, li, Math.min(fitLines, lines.length), 0.5)) / 500));
       if (e2 <= 0) return;
       ctx.globalAlpha = e0 * e2;
-      const isLast = li === fitLines - 1 && lines.length > fitLines;
-      ctx.fillText(isLast ? ln.replace(/[^\S]+$/, '') + '…' : ln, qx + 48, subY + li * 52);
+      ctx.fillText(ln, qx + 48, subY + li * 52);
     });
     ctx.globalAlpha = 1;
     // U7/U1: the audit has an EXAMINER — the host leans on the question

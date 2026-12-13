@@ -132,8 +132,15 @@ export const collisionGuard: State = {
   figures: [],
 };
 
+/** U-2 (F-02): always-on figure bands (see registerFigure). */
+const figureBands: Array<{ id: string; x: number; y: number; w: number; h: number }> = [];
+
 /** Reset per-frame state. Call at the top of drawFrame when enabled. */
 export function resetGuard(frame: string): void {
+  // U-2 (F-02): the figure-band registry clears EVERY frame, guard on or
+  // off — the text-over-figure law (theme.textOverFigure) reads it in
+  // production renders where the harness guard is disabled.
+  figureBands.length = 0;
   if (!collisionGuard.enabled) return;
   collisionGuard.frame = frame;
   collisionGuard.content = [];
@@ -238,6 +245,10 @@ export function registerText(id: string, x: number, y: number, w: number, h: num
  *  still exempt (a palm ON the % glyph overlaps the torso by design); the
  *  display-type pass in collectViolations arbitrates. */
 export function registerFigure(id: string, x: number, y: number, w: number, h: number): void {
+  // U-2 (F-02): the ALWAYS-ON figure-band registry — head/torso/hand
+  // envelopes record even without the harness, so the text-over-figure
+  // law arbitrates in every real render, not only in QA sweeps.
+  if (w > 0 && h > 0) figureBands.push({ id, x, y, w, h });
   const g = collisionGuard;
   if (!g.enabled || w <= 0 || h <= 0) return;
   if (x > 1920 || y > 1080 || x + w < 0 || y + h < 0) return;
@@ -296,6 +307,18 @@ export function guardTexts(): Array<GuardRect & { id: string }> {
 /** U19: the figure head/chest envelopes registered this frame. */
 export function guardFigures(): Array<GuardRect & { id: string }> {
   return collisionGuard.figures.slice();
+}
+
+/** U-2 (F-02): the always-on figure bands (head/torso/hand envelopes).
+ *  Valid in every render — cleared by resetGuard each frame. */
+export function guardFigureBands(): Array<GuardRect & { id: string }> {
+  return figureBands.slice();
+}
+
+/** U-2 (F-02): explicit clear (director.drawFrame calls it every frame so
+ *  the registry stays per-frame even in production renders). */
+export function resetFigureBands(): void {
+  figureBands.length = 0;
 }
 
 /** Compute (and stash) all violations for the current frame:
