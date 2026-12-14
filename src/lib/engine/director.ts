@@ -338,19 +338,19 @@ const HERO_MOVES: Record<number, { scene: string; key?: string; move: 'pullback'
   // camera), then held. The `key` field scopes the move to the sceneKey —
   // the finale's statReveal reprise (c9-return) keeps its own grammar.
   0: { scene: 'statReveal', key: 'c1-open', move: 'push', amt: 0.06 },
-  1: { scene: 'chartJourney', move: 'truck', amt: 240 },      // ch2 — travel with the S&P timeline · PLAYBOOK D3: 380→240 (guard-certified)
-  2: { scene: 'chartJourney', move: 'truck', amt: -220 },    // ch3 — sentiment falls, the camera pans the other way · PLAYBOOK D3: -300→-220 (guard-certified)
-  3: { scene: 'gasPump', move: 'truck', amt: 360 },           // ch4 — pan between the two households (1.7x)
-  4: { scene: 'aiDatacenter', move: 'push', amt: 0.12 },      // ch5 — into the scale of the build-out (2x)
-  5: { scene: 'paradoxResolve', move: 'pullback', amt: 0.15 }, // ch6 — the reveal breathes out (1.8x)
+  1: { scene: 'barsCompare', move: 'truck', amt: 120 },       // P1 HERO RETARGET: this film's ch2 hero is the launches/assets bars — chartJourney never occurs in chapter 2
+  2: { scene: 'wrapperMatrix', move: 'truck', amt: 100 },     // P1 HERO RETARGET: the four wrappers own chapter 3
+  3: { scene: 'flowLiquidity', move: 'truck', amt: 110 },     // P1 HERO RETARGET: the cash plumbing owns chapter 4
+  4: { scene: 'caseFiles', move: 'truck', amt: 90 },          // P1 HERO RETARGET: the dossier owns chapter 5
+  5: { scene: 'navGap', move: 'push', amt: 0.08 },            // P1 HERO RETARGET: the NAV gap owns chapter 6
   // QA-SWEEP: fundSplit's truck 110 → 60 — the ±55px swing (plus drift ±22
   // and the 0.40× foreground parallax on the side host) squeezed the host
   // corridor between the right stat-card column (right edge 1446) and the
   // frame edge past what any static position satisfies: at 110 the guard's
   // edge rule flagged 11-28px clips at the group exit. At 60 the corridor
   // clears both sides with margin; the twist still travels.
-  6: { scene: 'fundSplit', move: 'truck', amt: 60 },          // ch7 — the twist travels (held: corridor certified)
-  7: { scene: 'takeaways', move: 'push', amt: 0.09 },         // ch8 — lean into the lesson (2x)
+  6: { scene: 'bullCase', move: 'truck', amt: 90 },           // P1 HERO RETARGET: the bull case owns chapter 7 (fundSplit never occurs)
+  7: { scene: 'auditChecklist', move: 'push', amt: 0.07 },    // P1 HERO RETARGET: the eight-question audit owns chapter 8
   8: { scene: 'endScreen', move: 'pullback', amt: 0.18 },     // ch9 — the wide farewell (1.8x)
 };
 
@@ -441,7 +441,7 @@ function cameraV2(
     const rel = easeInOutSine(clamp01((gt - 500) / Math.max(1, groupDur - 500)));
     camScale = 0.94 + (AMP.bigTextDolly + 0.04) * rel;
   } else {
-    const target = sceneType === 'bigText' ? AMP.bigTextDolly : isComparison ? -0.036 : AMP.scenePush;
+    const target = sceneType === 'bigText' ? AMP.bigTextDolly : isComparison ? -0.036 : sceneType === 'statReveal' ? 0.10 : sceneType === 'navGap' ? 0.08 : sceneType === 'prorationDemo' ? 0.08 : AMP.scenePush; // P2/P3 + F-14 BOTTOM-HEAVY LAW: statReveal 0.10, navGap 0.08, prorationDemo 0.08 (content runs to the caption zone)
     // PHASE-3 (report §11 Phase 3): the camera base was probed as a presenting-
     // scale lever (0.93 → 1.0 for the host stage) and MEASURED against the
     // figure's real envelope: at 1.0 the 2.8 figure's egg dome slices at y=0
@@ -1489,7 +1489,10 @@ export function drawFrame(
   const fadeOut = clamp01((t - (tl.durationMs - 1100)) / 1100);
   const white = fadeOut;
   if (white > 0.001) {
-    ctx.fillStyle = rgba('#FFFFFF', white);
+    // P8 ENDING: a Vault Noir film does not end on a white flash — the
+    // house lights go DOWN (near-black navy); the uploaded final frame and
+    // every player end-card stay inside the film's own register.
+    ctx.fillStyle = rgba('#050B18', white);
     ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();

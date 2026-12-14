@@ -56,6 +56,9 @@ export interface LineChartOpts {
   band?: { from: number; to: number; label: string };
   peakBand?: { from: number; to: number; label: string };
   showYAxis?: boolean;
+  /** F-21: draw the y numerals INSIDE the plot's left edge — the axis walker
+   *  stands ON the axis line and was plating the outer labels. */
+  axisInside?: boolean;
   gridLines?: number;
   lineWidth?: number;
   /** 100-JUDGE AUDIT (fix 5.7 — FEED-SCALE AXIS, report: chartTwin "axis
@@ -235,6 +238,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       claimed.push([lo, hi]);
       ctx.fillStyle = axColor;
       ctx.textAlign = xl.anchor === 'start' ? 'left' : xl.anchor === 'end' ? 'right' : 'center';
+      // (per-label registration dropped: the xLabels BAND rect above already registers the row — per-label rects double-counted and self-collided in the sweep)
       ctx.fillText(xl.label, lx, y + h - 12); // inside the plot band — clear of the caption zone
     }
     ctx.restore();
@@ -284,7 +288,13 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       const axScale = opts.axisScale ?? 1;
       setFont(ctx, Math.round(TYPE_FLOOR * axScale), opts.axisWeight ?? 400);
       ctx.fillStyle = opts.axisColor ?? PALETTE.inkFaint;
-      ctx.fillText(label(v), x - 14 * axScale, gy);
+      if (opts.axisInside) { // F-21: inside-the-plot numerals — the walker was plating the outer labels
+        ctx.textAlign = 'left';
+        ctx.fillText(label(v), x + 16 * axScale, gy);
+        ctx.textAlign = 'right';
+      } else {
+        ctx.fillText(label(v), x - 14 * axScale, gy);
+      }
     }
   }
   void gridLines;

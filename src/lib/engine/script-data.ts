@@ -199,6 +199,7 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('quoteCard', 'c2-direction', {
           kicker: 'THE DISCIPLINE',
+        receipt: [{ big: '84%', label: 'plan to add' }, { big: '500', label: 'surveyed' }], // U-9: the film's own survey figures (the c2-bbh cards)
           lines: ['Different dataset. Different universe. Same direction.'],
           icon: 'asterisk',
         }),
@@ -705,6 +706,7 @@ const CH5: ChapterSpec = {
       pauseAfter: 650,
       scene: P('quoteCard', 'c5-q2', {
         kicker: 'THE ANSWER CHANGED WITH THE QUARTER',
+        receipt: [{ big: 'Q1', label: 'all met' }, { big: 'Q2', label: '5% of 10%' }], // U-9: the beat's own two quarters
         lines: [
           'Q1: every request met. Q2: five percent fulfilled against ten percent requested.',
         ],
@@ -791,6 +793,7 @@ const CH5: ChapterSpec = {
       pauseAfter: 700,
       scene: P('quoteCard', 'c5-nuance', {
         kicker: 'THE NUANCE THE HEADLINE MISSES',
+        receipt: [{ big: '$600M', label: 'asset sales' }, { big: '\u224830%', label: 'planned ROC' }], // U-9: the OBDC case numbers (the c5-case cards)
         lines: [
           'The old exit mechanism changed — and investors received a substantial capital return. A larger distribution is not the same as restoring the old redemption right.',
         ],
@@ -1003,6 +1006,7 @@ const CH6: ChapterSpec = {
       pauseAfter: 750,
       scene: P('quoteCard', 'c6-allin', {
         kicker: 'THE PROFESSIONAL QUESTION',
+        receipt: [{ big: '1.25%', label: 'management' }, { big: '12.5%', label: 'incentive' }, { big: '3.5%', label: 'placement' }], // U-9: the fee stack's own rows (the c6-fee cards)
         lines: [
           'What is the all-in cost of the exposure I actually receive — and what comparable exposure am I giving up?',
         ],

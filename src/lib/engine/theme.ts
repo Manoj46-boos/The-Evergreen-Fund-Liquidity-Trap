@@ -380,6 +380,34 @@ export function card(
   ctx.restore();
 }
 
+/**
+ * U-8 TEXT-REGISTRY DOOR: every readable label routes through ONE wrapper —
+ * registers a GLYPH-TIGHT rect (cap-height ascent/descent, not padded boxes)
+ * so the collision guard sweeps real ink, then draws. Ghost/annotation text
+ * stays unregistered BY DECLARATION (the engine's GHOST_TEXT policy).
+ */
+export function labelText(
+  ctx: CanvasRenderingContext2D,
+  id: string,
+  text: string,
+  x: number,
+  y: number,
+  opts: { size?: number; weight?: 300 | 400 | 600 | 700; family?: string; maxW?: number; color?: string; align?: CanvasTextAlign } = {}
+): number {
+  const size = opts.size ?? TYPE_FLOOR;
+  const weight = opts.weight ?? 400;
+  const family = opts.family ?? FONT_UI;
+  const maxW = opts.maxW ?? 900;
+  setFont(ctx, size, weight as 400, family);
+  const w = Math.min(ctx.measureText(text).width, maxW);
+  registerText(id, x, y - Math.round(size * 0.78), w, Math.round(size * 0.82));
+  if (opts.align) ctx.textAlign = opts.align;
+  ctx.fillStyle = opts.color ?? PALETTE.inkSoft;
+  ctx.fillText(text, x, y, maxW);
+  if (opts.align) ctx.textAlign = 'left';
+  return w;
+}
+
 export function setFont(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -1392,7 +1420,7 @@ export function chapterFamily(chapterIdx: number): string | null {
     'machines', // c5 — pump / gauge / the machine room
     'data',     // c6 — the datacenter / margins
     'debt',     // c7 — the debt / paradox chapter
-    'odds',     // c8 — fund / odds
+    null,       // P6 ROOM RETIRE: the odds rail printed the previous film's stat chips (1 IN 4 / 72 ODDS / TOP-BOTTOM QUARTILE) — stale copy from another documentary; this chapter runs the clean stage
     null,       // c9 — takeaways / the close: clean stage
     null,       // c10 — the end screen: clean stage
   ] as (string | null)[])[chapterIdx] ?? null;

@@ -996,7 +996,11 @@ export function hostSceneV2(g: SceneCtx): void {
   }
   // P1-6 (audit Table 3): the word-accent SMEAR — in the word's strike
   // window only (fix 13) — paused during the walk settle.
-  const smr = g.speaking ? accentPulse(g.beatT, g.wordTimes, g.wordTexts) * (walkPhase !== undefined ? 0 : 1) : 0;
+  const smr = g.speaking ? accentPulse(g.beatT, g.wordTimes, g.wordTexts) * (walkPhase !== undefined ? 0 : 0.55) : 0; // F-04/S-5 REST: the editorial accent swing halves — strikes emphasize, they do not flail
+  // F-4 companion: the widest recoil ('shock') is excluded from the
+  // editorial pool when a headline band is registered — the engine's own
+  // exclusion contract (the far-hand/headline crossing the sweep convicted
+  // at 94px was the shock recoil mid-flight).
   // AUDIT-ROUND-2 (fix 10 — ONE SCALE REGISTRY): the editorial host joins
   // the canonical presenting scale — 2.10 → 2.05, faceScale REMOVED (the
   // audit: "faceScale reserved for reaction windows only"; A4 convicted
@@ -1281,7 +1285,7 @@ export function hostSceneV2(g: SceneCtx): void {
         // the clear channel BESIDE the words, never inside the headline's
         // registered text rect. The shipped whole-column target put the
         // mitten ON the serif line (the beat-007 evidence).
-        : { ...innerTarget({ x: colL, y: 240, w: colEnd - colL - 24, h: 320 }, 'right', 56), enforce: true },
+        : { ...innerTarget({ x: colL, y: 240, w: colEnd - colL - 24, h: 320 }, 'right', 56), enforce: true }, // F-04: the certified band kept — the 570 experiment disturbed the far hand's envelope; the flailing fix is the accent-amplitude cut
     },
     11
   );

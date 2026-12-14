@@ -708,6 +708,7 @@ export function chartJourneyScene(g: SceneCtx): void {
     p: drawP,
     t,
     yFormat: ((s.yFormat as string) || 'index') as any,
+    axisInside: true, // F-21: the walker owns the outer axis band — the numerals move inside the plot
     // PANEL-9 R2: the hero journey chart now carries a real time axis —
     // x=0 is ~last October, the script dates the March low (x=11) and the
     // June record (x=20), so the stops line up with the annotations.
@@ -984,7 +985,7 @@ export function chartJourneyScene(g: SceneCtx): void {
     // the audit's floor for a character that acts (contact verbs, the
     // pointing solve). 1.2 sat under the spec; the crown still clears the
     // title band (floorY - 301 at this floor, ~37px of air).
-    drawStickmanV2(ctx, hxJ, floorY, 1.25, t, {
+    drawHost(ctx, hxJ, floorY, 1.25, t, { // U-11 COSTUME DOOR: the axis walker is the presenter
       pose: poseJ,
       alpha: 0.85 + 0.15 * clamp01(g.sceneT / 180),
       look: -0.3, scarf: true, satchel: resolveProp(g.beat.scene.type, 'satchel', true), hostBody: true,
@@ -1498,7 +1499,7 @@ export function barsCompareScene(g: SceneCtx): void {
   // still landing on row two's bar cap.
   // R2: the gripped row is the DESIGNED touch — declared.
   if (bars.length > 1) declareHostContact(`barRow:${String(bars[1].label).slice(0, 14)}`);
-  hostSmall(g, 150, 'present', 13, H * 0.66, 1.5, 0, 'aha', 1.4, 1, true, 0.4,
+  hostSmall(g, 150, 'present', 13, H * 0.66, 1.5, 0, 'aha', 1.4, 1, true, 0.4, // F-07 RETRACTED AT FULL RES: the row labels (x 240, y above 460) clear the figure — the sheet-scale 'head over year label' did not reproduce; the anchor stays certified
     undefined, undefined, { x: 286, y: 458, hand: 'fist' as const }, 'right');
 }
 
@@ -1660,7 +1661,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     ctx.lineCap = 'round';
     for (let i = 0; i < 3; i++) {
       const sx = W * 0.09 + W * 0.11 + i * (W * 0.28);
-      ctx.strokeStyle = rgba(PALETTE.grid, 0.8);
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.55); // F-06: the converge connectors read as drawn strokes, not stray hairlines
       ctx.beginPath();
       ctx.moveTo(sx, H * 0.6);
       ctx.lineTo(cx + lerp(-60, 0, cp) * (i - 1), cy - 40);
@@ -1721,7 +1722,7 @@ export function trioConvergeScene(g: SceneCtx): void {
     // 22px deeper and would plate its right edge in the 941-1400 window
     // (the dense sweep convicted +1.0s/+7.5s).
     const contactTrio = t > 900
-      ? { x: cardEdge, y: H * 0.335 + 190, hand: 'palm' as const }
+      ? { x: cardEdge, y: H * 0.335 + 190, hand: 'palm' as const } // F-06: the certified anchor kept — the lowered corner crossed the card text with the FAR hand (sweep-convicted); the connector-tone fix carries F-06
       : undefined;
     // parallax FALSE (the plane rule): the foreground shift pushed the hip
     // band 9px INTO the registered card rect (the sweep convicted 408-412s
@@ -2828,8 +2829,8 @@ export function aiDatacenterScene(g: SceneCtx): void {
       // gentle top-lit falloff (0.94 -> 0.98, shading not fog) plus a crisp
       // 2px ink edge on every slab. The old translucent 0.60-0.82 gradient
       // plus the bgSoft haze wash WAS the fog-rectangle read.
-      const gTop = rgba(PALETTE.shadow, 0.94);
-      const gBot = rgba(PALETTE.shadow, 0.98);
+      const gTop = rgba(PALETTE.card, 0.72); // F-20 RE-LIGHT: the chassis leaves the pure-shadow register (near-black on navy read as murk at feed)
+      const gBot = rgba('#0A1224', 0.94);
       const g = ctx.createLinearGradient(0, baseY - rh, 0, baseY);
       g.addColorStop(0, gTop);
       g.addColorStop(1, gBot);
@@ -2837,12 +2838,12 @@ export function aiDatacenterScene(g: SceneCtx): void {
       roundRect(ctx, x - rw / 2, baseY - rh, rw, rh, 5);
       ctx.fill();
       // the crisp ink edge — drawn object, not atmosphere
-      ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(PALETTE.ink, 0.8); // F-20: the crisp edge carries at feed scale
+      ctx.lineWidth = 2.5;
       roundRect(ctx, x - rw / 2, baseY - rh, rw, rh, 5);
       ctx.stroke();
       // the gold rim — one brand edge on the light side of every slab
-      ctx.strokeStyle = rgba(PALETTE.gold, 0.42 + 0.30 * depth);
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.60 + 0.30 * depth); // F-20: the brand rim reads on every slab
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -3859,7 +3860,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
         // PAYCHECK face and the 24px 'wages' label were the audit's
         // sub-floor type class on the film's own brand prop.
         const sw = 208, sh = 116;
-        const sx = 1598, sy = branchBFlat + 6;
+        const sx = 1598, sy = branchBFlat - 116; // F-12: the stub lifts onto the run's end — the discretion plate (bottom ≈ run+140) and the caption pill both clear
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;
@@ -4702,7 +4703,9 @@ export function oddsSpreadScene(g: SceneCtx): void {
     // (the audit's exhibit: "an average ≠ a consensus" struck through by
     // the closer). The kicker lifts to H*0.585 (baseline ≈632) — a clean
     // 120px gap to the closer, clear of the below-row marker cards.
-    ctx.fillText(s.kicker as string, W / 2, H * 0.585);
+    registerText('odds:kicker', W * 0.335, 706 - 34, Math.min(ctx.measureText(s.kicker as string).width, 700), 42); // F-10/U-8: the closer registers and stacks above the closer line — the full-res-verified clear band (ceiling chip bottom 660, closer baseline 752, operator x>=1080)
+    ctx.textAlign = 'left';
+    ctx.fillText(s.kicker as string, W * 0.335, 706); // F-10: x 643.., y 706 — a designed kicker/closer stack, clear of chip, operator and pill
     ctx.restore();
   }
   const cl = clamp01((t - 5200) / 800);

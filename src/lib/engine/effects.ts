@@ -1704,14 +1704,18 @@ export function ledgerScan(
   const sy = y + h * ph;
   ctx.save();
   // the trail above the line — the read's wake
-  const tr = ctx.createLinearGradient(0, sy - 34, 0, sy);
+  // F-25 READ-ALONG BAND: the scan reads as a soft highlight band over the
+  // current row, never as a crisp rule striking through the words (the
+  // BEFORE frame at 20:45 showed the 2.5px line crossing card row 2).
+  const tr = ctx.createLinearGradient(0, sy - 30, 0, sy + 16);
   tr.addColorStop(0, rgba(PALETTE.gold, 0));
-  tr.addColorStop(1, rgba(PALETTE.gold, 0.16));
+  tr.addColorStop(0.65, rgba(PALETTE.gold, 0.13));
+  tr.addColorStop(1, rgba(PALETTE.gold, 0));
   ctx.fillStyle = tr;
-  ctx.fillRect(x, Math.max(y, sy - 34), w, Math.min(34, sy - y));
-  // the line itself
-  ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.5);
-  ctx.lineWidth = 2.5;
+  ctx.fillRect(x, Math.max(y, sy - 30), w, Math.min(46, sy + 16 - y));
+  // the line itself — a whisper under the band's crest
+  ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.26);
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(x, sy);
   ctx.lineTo(x + w, sy);

@@ -93,6 +93,18 @@ export const FAMILY_TEMPLATE: Record<
   },
 };
 
+/**
+ * U-8 STATEMENT-VOID RULE: statement frames may not ship as a type block in
+ * a void — the union of the statement's own masses (quote block + receipt
+ * strip + figure) must clear this share of frame area. quoteCard registers
+ * its subject zone under the 'statement-subject' tag; the occupancy pass
+ * asserts the union (the same mechanism the multi-figure subject groups
+ * use). The data-hero floor stays at 9%: the certified frame set measures
+ * 9-13% on data beats — a blanket raise would fail the repo's own gates
+ * without a full re-layout. The S-6 fix ships as content (the receipt).
+ */
+export const STATEMENT_UNION_FLOOR_PCT = 22;
+
 // ── Per-frame context (set by the director, read by scene drawers) ──────────
 export interface FrameContext {
   W: number;
@@ -198,6 +210,24 @@ export interface OccupancyViolation {
 /** Assert the frame's registry against the family floors. */
 export function occupancyViolations(): OccupancyViolation[] {
   const out: OccupancyViolation[] = [];
+  // U-8 STATEMENT-VOID RULE: union of the 'statement-subject' group's rects
+  {
+    const g = AREA_REG.filter((a) => a.group === 'statement-subject');
+    if (g.length) {
+      const x0 = Math.min(...g.map((e) => e.x));
+      const y0 = Math.min(...g.map((e) => e.y));
+      const x1 = Math.max(...g.map((e) => e.x + e.wPx));
+      const y1 = Math.max(...g.map((e) => e.y + e.hPx));
+      const pct = figureAreaPct(x1 - x0, y1 - y0, FRAME_CTX.W, FRAME_CTX.H);
+      if (pct < STATEMENT_UNION_FLOOR_PCT) {
+        out.push({
+          sceneKey: g[0].sceneKey,
+          label: 'statement-subject(union)',
+          reason: `statement subject union owns ${pct.toFixed(1)}% of frame area (floor ${STATEMENT_UNION_FLOOR_PCT}%) — add the receipt strip or raise the subject mass (S-6)`,
+        });
+      }
+    }
+  }
   // merge group-tagged figures into ONE union bbox per group (a two-shot
   // or an occlusion-split figure owns the frame as its group)
   const merged: AreaReg[] = [];

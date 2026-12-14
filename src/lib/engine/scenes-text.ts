@@ -13,9 +13,10 @@ import { expressionPose } from './scenes-host';
 import { Stickman, POSES, blendPose, take, heroTake } from './stickman';
 import { pivotTakeStart } from './pivots';
 import { HERO } from './perception';
-import { drawStickmanV2 } from './stickman-v2';
+import { drawStickmanV2, drawHost } from './stickman-v2';
 import { wrapText } from './charts';
 import { registerRect, registerText, declareHostContact } from './collision';
+import { registerFigureArea } from './composition';
 // D-32: the thumbnail's fit guard guards the end screen's one-line title too
 import { fitCheck, drawNextVideoHook } from './thumbnail';
 
@@ -191,9 +192,15 @@ export function bigTextScene(g: SceneCtx): void {
   // % tile complete the column, and the count host keeps his certified
   // staging, palm ON the underline's dock. Statement and character each
   // own their plane; the plate never lands on the face.
-  const COL_X = 130;
+  // F-17 CAMERA-SAFE COLUMN: the statement dolly runs to scale ~1.22 about
+  // frame centre — at full travel the fixed COL_X=130 rendered at x≈-53 (the
+  // headline started off-frame, measured at 15:00). The column's x
+  // compensates by the camera's own scale so the rendered left edge holds
+  // the 110px margin law at every camera state.
+  const COL_X0 = 130;
+  const COL_X = COL_X0 + Math.max(0, camState.scale - 1) * (960 - COL_X0) * 0.92;
   const COL_R = 1160;
-  const COL_W = COL_R - COL_X;
+  const COL_W = COL_R - COL_X0;
   const HOST_DOCK = 1240; // the underline's end — the host's palm target
   // the statement's fit — measured, proportional, wrap-below-floor
   const stmt = lines[0] ?? '';
@@ -340,13 +347,13 @@ export function bigTextScene(g: SceneCtx): void {
       ctx.translate(tileX, railY + 40 + dockJolt);
       ctx.rotate(-0.04);
       ctx.fillStyle = 'rgba(7,14,30,0.88)';
-      roundRect(ctx, -68, -68, 136, 136, 20);
+      roundRect(ctx, -84, -84, 168, 168, 24);
       ctx.fill();
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.5;
       ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
-      roundRect(ctx, -68, -68, 136, 136, 20);
+      roundRect(ctx, -84, -84, 168, 168, 24);
       ctx.stroke();
-      setFont(ctx, 88, 700, FONT_DISPLAY);
+      setFont(ctx, 108, 700, FONT_DISPLAY); // F-03: the docked tile grows with the host — one mass, not a decal
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.textAlign = 'center';
       ctx.fillText('%', 0, 32 * clamp01(tileE * 1.4));
@@ -394,7 +401,7 @@ export function bigTextScene(g: SceneCtx): void {
     // (the figure is 800px tall; the pill top is 796). The certified
     // close-up is rig 2.2 + faceScale 1.8 — the FACE does the emotional
     // work at thumbnail scale, the figure fits, the guard stays honest.
-    drawStickmanV2(ctx, 1390, H * 0.62, 2.2, t, {
+    drawHost(ctx, 1390, H * 0.62, 2.2, t, { // U-11 COSTUME DOOR
       pose: { ...posed, ...expr }, alpha: 0.85 + 0.15 * rP, look: -0.5,
       faceScale: 1.8, parallax: true, parallaxAmt: 0.55, jaw2x: 1 + 0.4 * rP,
     }, 31);
@@ -432,7 +439,7 @@ export function bigTextScene(g: SceneCtx): void {
     // 1080). The head grows INTO the empty band above; the feet, ground
     // and contact chain stay put, so the certified pill clearance holds.
     // The contact resolves to the pushed % tile (U-02) — palm ON content.
-    drawStickmanV2(ctx, 1310, H * 0.681, 1.6, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1240, y: 632, hand: 'palm' } }, 31);
+    drawHost(ctx, 1310, H * 0.681, 1.9, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1240, y: 632, hand: 'palm' } }, 31); // F-03 STATEMENT MASS + U-11 DOOR: the count host rises to the subject band — the right side stops reading as void
   }
 }
 
@@ -484,6 +491,10 @@ export function stampSizeClearOfHost(
 
 export function stampCardScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
+  // F-23 SIGNATURE VARIETY KEY: every stamp beat carries its own sceneKey,
+  // so the run index is always 0 — the variety keys on a stable hash of the
+  // key itself instead (deterministic, scrub-safe, one parity per stamp).
+  const stampVar = (g.beat.scene.sceneKey as string).split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 2;
   // P1-2 + panel re-review: the stamp SLAMS — it gets the deep room (0.88)
   // P2-3: and NO bokeh — the stamp is a statement beat, typography owns
   // the frame alone.
@@ -506,7 +517,12 @@ export function stampCardScene(g: SceneCtx): void {
   // U-2/F-14 ITER-2: the stamp center clamps LEFT of the reaction shift —
   // the fitted plate (W-480) + the cut punch must stay inside the frame at
   // every camera state (the panel re-caught the right-edge crop).
-  const cx = Math.min(layout.cx, W * 0.52);
+  // P4 REACT-AWARE CLAMP: U-1's +300px reaction shift must survive the
+  // F-14 right-edge clamp — the shipped 0.52W cap pulled the plate back OVER
+  // the reacting close-up's head band (c9-window evidence: the head dome
+  // plates the kicker chip and the word's first token). Reacting layouts
+  // clamp at 0.655W; the reacting draw below yields when the plate is wide.
+  const cx = Math.min(layout.cx, W * (layout.reacting ? 0.655 : 0.52));
   const cy = layout.cy;
   {
     const kp = clamp01((t - 150) / 450);
@@ -548,7 +564,7 @@ export function stampCardScene(g: SceneCtx): void {
     if (alphaMul <= 0) return 0;
     ctx.save();
     ctx.translate(cx + dx, cy + 3 * pressP); // A-2: the plate yields under the press
-    ctx.rotate(-0.06);
+    ctx.rotate(stampVar ? 0.055 : -0.06); // F-23 SIGNATURE VARIETY: the plaque alternates its press tilt per run — twelve stamps no longer share one angle
     ctx.globalAlpha = ap * alphaMul;
     // P3 hero register: the stamp drops from 1.55 (was 1.4) — a bigger
     // arrival travel, the slam read.
@@ -603,8 +619,9 @@ export function stampCardScene(g: SceneCtx): void {
       ctx.fill();
       ctx.restore();
     }
-    // stamp frame — VAULT NOIR: brass
-    ctx.strokeStyle = PALETTE.goldDisplay;
+    // stamp frame — VAULT NOIR: brass, alternating to the ice accent on
+    // odd runs (F-23: the film's two brand accents take turns on the plaque)
+    ctx.strokeStyle = stampVar ? PALETTE.up : PALETTE.goldDisplay;
     ctx.lineWidth = 10;
     roundRect(ctx, -tw / 2 - 60, -110, tw + 120, 170, 18);
     ctx.stroke();
@@ -641,7 +658,7 @@ export function stampCardScene(g: SceneCtx): void {
   if (cp > 0) {
     ctx.save();
     ctx.globalAlpha = cp;
-    ctx.strokeStyle = PALETTE.goldDisplay;
+    ctx.strokeStyle = stampVar ? PALETTE.up : PALETTE.goldDisplay; // F-23: the check takes the plaque's accent
     ctx.lineWidth = 14;
     ctx.lineCap = 'round';
     // v8.1 recheck: the check sat at cx+250 — inside the word's extent,
@@ -738,13 +755,16 @@ export function stampCardScene(g: SceneCtx): void {
   // c9-window close-up keeps his zone while the ribbon has ALREADY moved
   // clear of the head band (stampLayoutFor). rP re-reads the same clock.
   const rP = rP0;
-  if (layout.reacting) {
+  // P4 WIDTH GATE: a fitted plate wider than 48% of the frame leaves no
+  // clear head band at ANY anchor — the reacting close-up yields to the
+  // proven press-host staging (which solves its own clearances by measure).
+  if (layout.reacting && tw <= W * 0.48) {
     const r0 = reactionStart(g.s.sceneKey, t, g.d);
     const pose = Stickman.poseAt(t, { gesture: 'serious', speaking: false, glanceBias: 0.9 });
     const posed = r0 >= 0 ? heroTake(pose, t, r0) : pose;
     const expr = { browAngle: 10, smile: 0.02, eyeL: 1.12, eyeR: 1.12 };
     // (same geometry arbiter as the bigText close-up: rig 2.2 + face 1.8)
-    drawStickmanV2(ctx, 620, H * 0.62, 2.2, t, {
+    drawHost(ctx, 620, H * 0.62, 2.2, t, { // U-11 COSTUME DOOR
       pose: { ...posed, ...expr }, alpha: Math.max(hp, 0.85 + 0.15 * rP), look: 0.5,
       faceScale: 1.8, parallax: true, parallaxAmt: 0.55,
     }, 32);
@@ -798,7 +818,7 @@ export function stampCardScene(g: SceneCtx): void {
     // between them stop popping the ground line. (The MAIN host keeps its
     // certified 0.675 — the report's full unification re-introduced the
     // VAULT NOIR crown breach on c6-allin; see scenes-host.ts.)
-    drawStickmanV2(ctx, hostX, H * 0.645, 1.6, t, {
+    drawHost(ctx, hostX, H * 0.645, 1.6, t, { // U-11 COSTUME DOOR
       pose, alpha, look: 0.6, parallax: true,
       contact: t >= pressT0
         // easeAt 120: the press approach is 210ms — the palm is on the plate
@@ -835,7 +855,7 @@ export function quoteCardScene(g: SceneCtx): void {
   declareOnScreenHeadline(lines.join(' '));
   // U-7 (F-07 — PRE-LANDED FOCAL MASS): the quote sheet + type are 33%
   // landed on the beat's first frame — the cut never fronts an empty stage.
-  const ap = clamp01((t + 350) / 1050);
+  const ap = clamp01((t + 350) / 700); // F-15 HANDOFF: the pull-quote lands ~75% drawn on the group's first frame — the boundary never fronts a half-faded stage
   const ruleX = 340; // the vertical pull-quote bar
   const textX = 396; // the quote text's left edge
   const blockR = 1420; // the text zone's right edge (host keeps 80px clear)
@@ -1145,7 +1165,44 @@ export function quoteCardScene(g: SceneCtx): void {
     // feed, not a marker (the review's sub-1.2 "quoteCard walker").
     // 100-JUDGE VISUAL AUDIT (U-05 — THE IDLE PRESENCE FLOOR): 1.5 → 1.6 —
     // every text-scene host owns ≥ 36% of frame height (413px).
-    drawStickmanV2(ctx, 1560, H * 0.645, 1.6, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1540, y: footY - 6, hand: 'palm' } }, 33);
+    drawStickmanV2(ctx, 1560, H * 0.645, 1.6, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1540, y: footY - 6, hand: 'palm' }, subject: true, subjectGroup: 'statement-subject' }, 33); // U-9: the quote host joins the statement-subject union
+  // U-9 RECEIPT STRIP (the S-6 statement-void fix): the beat's own numbers
+  // ride under the quote as chip plates (up to three), registered into the
+  // statement-subject group so the occupancy union floor can assert them.
+  {
+    const receipt = (s.receipt as { big: string; label: string }[] | undefined) || [];
+    if (receipt.length) {
+      const rcY = Math.min(qY0 + rows * leading + 64, CAPTION_ZONE_TOP - 130);
+      const rcW = 300, rcH = 116, gap = 24;
+      receipt.slice(0, 3).forEach((rc, i) => {
+        const rcX = textX + i * (rcW + gap);
+        const rcE = easeOutCubic(clamp01((t - 700 - i * 260) / 600));
+        if (rcE <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = rcE * 0.96;
+        registerRect(`quote:receipt${i}`, rcX, rcY, rcW, rcH, 'content');
+        registerFigureArea(g.beat.scene.sceneKey, `receipt-${i}`, rcX, rcY, rcW, rcH, W, H, 'statement-subject');
+        ctx.fillStyle = 'rgba(7,14,30,0.85)';
+        roundRect(ctx, rcX, rcY, rcW, rcH, 20);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.up, 0.5);
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, rcX, rcY, rcW, rcH, 20);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.gold;
+        roundRect(ctx, rcX + 26, rcY + 14, 46, 5, 2.5);
+        ctx.fill();
+        setFont(ctx, 56, 700, FONT_DISPLAY);
+        ctx.fillStyle = PALETTE.up;
+        ctx.textAlign = 'left';
+        ctx.fillText(rc.big, rcX + 28, rcY + 74, rcW - 56);
+        setFont(ctx, 30, 600);
+        ctx.fillStyle = PALETTE.inkSoft;
+        ctx.fillText(rc.label, rcX + 28, rcY + 102, rcW - 56);
+        ctx.restore();
+      });
+    }
+  }
   }
 }
 
@@ -1223,7 +1280,7 @@ export function takeawaysScene(g: SceneCtx): void {
     // 100-JUDGE VISUAL AUDIT (U-05): 1.5 → 1.6 — the idle presence floor;
     // steps right one step (1634) so the bigger envelope clears card 3's
     // registered right edge 1574 under the guard's plating threshold.
-    drawStickmanV2(ctx, 1634, H * 0.667, 1.6, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1566, y: 480, hand: 'palm' } }, 34);
+    drawHost(ctx, 1634, H * 0.667, 1.6, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1566, y: 480, hand: 'palm' } }, 34); // U-11 COSTUME DOOR
   } else {
     // focused card zooms; other two minimized to the left rail
     for (let i = 1; i <= 3; i++) {
@@ -1395,7 +1452,7 @@ export function takeawaysScene(g: SceneCtx): void {
       // space around him; the palm contact on the card's left edge still
       // lands (shoulder (420, ~365) -> (546, 460) = 158px, inside the
       // 228px arm envelope at this rig).
-      drawStickmanV2(ctx, 420, H * 0.615, 2.0, t,
+      drawHost(ctx, 420, H * 0.615, 2.0, t, // U-11 COSTUME DOOR
         {
           pose, alpha: hp, look: 0.6,
           prop: focus === 3 && rP <= 0.5 ? 'thumb' : undefined,
@@ -1601,7 +1658,7 @@ export function commentPromptScene(g: SceneCtx): void {
   // U3/U4: the commentPrompt host rises 1.25 → 1.5 and inherits the
   // beat's face (quote register).
   const expressionPoseC = expressionPose(beatExpressionOf(g.beat));
-  drawStickmanV2(ctx, W * 0.83, H * 0.635, 1.5, t, { pose: { ...pose, ...expressionPoseC }, alpha: clamp01(t / 700), look: -0.5, parallax: true }, 36);
+  drawHost(ctx, W * 0.83, H * 0.635, 1.5, t, { pose: { ...pose, ...expressionPoseC }, alpha: clamp01(t / 700), look: -0.5, parallax: true }, 36); // U-11 COSTUME DOOR
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
@@ -1806,7 +1863,7 @@ export function endScreenScene(g: SceneCtx): void {
   // with it (W*0.475, body 862-962, inside the left-55% safe zone) and
   // the palm tracks the card's own right edge (nx + cardW − 6): the hand
   // lands ON the object it presents at every card width.
-  drawStickmanV2(ctx, Math.min(W * 0.55, nx + cardW + 190 + 30), H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: nx + cardW - 6, y: 585, hand: 'palm' } }, 37); // U-2 ITER-3: palm parks in the card's empty right band (clear of every text row)
+  drawHost(ctx, Math.min(W * 0.55, nx + cardW + 190 + 30), H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: nx + cardW - 6, y: 585, hand: 'palm' } }, 37); // U-2 ITER-3: palm parks in the card's empty right band (clear of every text row)
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially

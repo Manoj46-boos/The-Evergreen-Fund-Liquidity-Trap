@@ -449,7 +449,7 @@ export class Stickman {
         // by the gesture grammar itself. Deterministic: the second pose keys
         // on the sentence id + '#2'; scrub-safe.
         const durMs = opts.sentenceDurMs ?? 4200;
-        const swapAt = Math.max(2200, durMs * 0.55);
+        const swapAt = Math.max(3000, durMs * 0.7); // P7 REST: one gesture holds >=3s — the 2.2s pose-swap read as continuous flailing
         const stNow = opts.sentenceT ?? 1e9;
         let cycTarget = cyc;
         if (stNow > swapAt) {
@@ -1601,10 +1601,15 @@ export function accentPulse(t: number, wordTimes: number[], words?: string[]): n
 
 export function nodPulse(t: number, wordTimes: number[]): number {
   // small head nod that decays after each word accent
+  // F-05 REST 2nd STAGE: the nod gates to content words (the same hash gate
+  // accentPulse uses when words are absent) — function words carry zero body
+  // motion; roughly one nod per phrase instead of one per word.
   let p = 0;
-  for (const wt of wordTimes) {
+  for (let i = 0; i < wordTimes.length; i++) {
+    const wt = wordTimes[i];
+    if (hash01(i * 3.1 + 0.7) > 0.4) continue;
     if (t >= wt && t < wt + 300) {
-      p = Math.max(p, Math.sin(((t - wt) / 300) * Math.PI));
+      p = Math.max(p, Math.sin(((t - wt) / 300) * Math.PI) * 0.6); // P7 REST: head nods halved+ — every-word bobbing read as agitation at editorial rigs
     }
     if (wt > t + 300) break;
   }
@@ -1621,10 +1626,14 @@ export function nodPulse(t: number, wordTimes: number[]): number {
  * classical pair, on the same word clock. Scrub-safe: pure f(t, words).
  */
 export function launchPulse(t: number, wordTimes: number[]): number {
+  // F-05 REST 2nd STAGE: the launch stretch fires on the same content-word
+  // gate — the body stretches on stressed syllables, not on every word.
   let p = 0;
-  for (const wt of wordTimes) {
+  for (let i = 0; i < wordTimes.length; i++) {
+    const wt = wordTimes[i];
+    if (hash01(i * 7.31 + 0.5) > 0.28) continue;
     if (t >= wt && t < wt + 120) {
-      p = Math.max(p, Math.sin(((t - wt) / 120) * Math.PI));
+      p = Math.max(p, Math.sin(((t - wt) / 120) * Math.PI) * 0.5); // P7 REST: launch stretch halved — the body stopped pulsing on every word onset
     }
     if (wt > t + 200) break;
   }

@@ -26,7 +26,7 @@
 
 import { PALETTE, rgba, roundRect, hexLerp, STROKE, feedFaceScale } from './theme';
 import { clamp, clamp01, hash01, easeOutCubic } from './easing';
-import { registerRect, registerFigure } from './collision';
+import { registerRect, registerFigure, guardTexts, guardContactIds } from './collision';
 import { camState } from './effects';
 import { AMP, INK } from './perception';
 // PHASE 3 COMPOSITION (Visual Audit — Composition & value): subject
@@ -1729,6 +1729,35 @@ export function drawStickmanV2(
       // straightened arm (the clamp below), never a longer body.
       const maxShift = REACH * 0.22;
       cx += Math.max(-maxShift, Math.min(maxShift, shift));
+    }
+    // U-9 CONTACT SWEEP-CLEARANCE: the arm's swept band may not cross
+    // registered reading text. The shoulder-to-target band is checked
+    // against the guard's text registry (declared contacts exempt); on a
+    // hit the target pulls back along its own approach ray until the band
+    // clears — the palm parks short, the same honest degradation pointAt
+    // uses, instead of plating words (the caseFiles/flow/feeStack class).
+    if (r.walkPhase === undefined) {
+      // the clearance pull SKIPS walk frames — walk-ins are certified edge
+      // transients, and pulling the target mid-walk deepened the entry
+      // overshoot (21px → 104px, sweep-convicted)
+      const texts = guardTexts();
+      const declared = guardContactIds();
+      const bandHits = (tx: number, ty: number): boolean => {
+        const bx = Math.min(shSceneX0, tx) - 26;
+        const by = Math.min(shSceneY0, ty) - 26;
+        const bw = Math.abs(tx - shSceneX0) + 52;
+        const bh = Math.abs(ty - shSceneY0) + 52;
+        return texts.some((tr) => !declared.includes(tr.id) &&
+          bx < tr.x + tr.w && bx + bw > tr.x && by < tr.y + tr.h && by + bh > tr.y);
+      };
+      if (bandHits(r.contact.x, r.contact.y)) {
+        for (let k = 1; k <= 10; k++) {
+          const f = 1 - k / 10;
+          const tx = shSceneX0 + (r.contact.x - shSceneX0) * f;
+          const ty = shSceneY0 + (r.contact.y - shSceneY0) * f;
+          if (!bandHits(tx, ty)) { r.contact = { ...r.contact, x: tx, y: ty }; break; }
+        }
+      }
     }
     void pdy;
   }

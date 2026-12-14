@@ -28,7 +28,7 @@ import {
 import { SceneCtx, declareOnScreenHeadline } from './scene-context';
 import { wrapText, sourceTag } from './charts';
 import { Stickman, POSES, blendPose, walkIn, accentFire } from './stickman';
-import { drawStickmanV2, talkAt } from './stickman-v2';
+import { drawStickmanV2, drawHost, talkAt } from './stickman-v2';
 import { walkStrike, expressionPose, expressionBodyOf } from './scenes-host';
 import { registerRect, registerText, declareHostContact, declareHostVerb } from './collision';
 import { registerFigure } from './scale-law';
@@ -166,7 +166,7 @@ function financeHost(
   // WHICH character-data verb this beat uses — contact, pointAt or edgeTap.
   // The QA gate asserts the budget per finance beat (render-check.mjs).
   declareHostVerb(opts.contact ? 'contact' : opts.edgeTap ? 'edgeTap' : opts.pointAt ? 'pointAt' : 'present');
-  drawStickmanV2(ctx, x, groundY, scale, t, {
+  drawHost(ctx, x, groundY, scale, t, { // U-11 COSTUME DOOR: financeHost routes through drawHost — the costume law re-asserts at every finance staging
     pose, alpha: 1, look: opts.look ?? 0, shadow: 1, nod: 0.6,
     talk: talkAt(t, g.gWordTimes),
     squash: walkPhase !== undefined ? walkStrike(walkPhase) : 0,
@@ -382,7 +382,7 @@ export function statRevealScene(g: SceneCtx): void {
 
   // right-side stat stack per mode
   const rx = W * 0.46;
-  let ry = H * 0.30;
+  let ry = H * 0.24; // P2 CAP-SAFE: the stat stack lifts under the kicker rule so the full stack clears the caption band
   const stat = (big: string, label: string, tone: 'up' | 'down' | 'gold' | 'neutral', p: number, bigSize = 120) => {
     // ── 100-JUDGE VISUAL AUDIT (defect D-22 — THE WIND-UP) ────────────────
     // "stat numerals … enter with no wind-up anywhere else — reveals feel
@@ -409,11 +409,31 @@ export function statRevealScene(g: SceneCtx): void {
     registerText(`stat:${big}`, rx + 22 * wu, ry - bigSize, Math.min(ctx.measureText(big).width, 900), bigSize * 1.1);
     ctx.fillText(big, rx, ry, 900);
     ry += bigSize * 0.52;
-    setFont(ctx, Math.max(TYPE_FLOOR, 40), 400);
-    const lines = wrapText(ctx, label, W - rx - 180, 40, 400);
+    // P2 CAP-SAFE: the label stack clamps ABOVE the caption band under the
+    // scene's capped camera (push 0.10 + drift). Every line registers with a
+    // GLYPH-TIGHT rect (cap-height ascent/descent, not padded boxes) so the
+    // guard sweeps real ink, not air.
+    const capSafeY = CAPTION_ZONE_TOP - 75;
+    let lblSize = 40;
+    let lines = wrapText(ctx, label, W - rx - 180, lblSize, 400);
+    while (ry + lblSize + 20 + lines.length * (lblSize + 8) > capSafeY && lblSize > 34) {
+      lblSize -= 2;
+      lines = wrapText(ctx, label, W - rx - 180, lblSize, 400);
+    }
+    let lblTop = lblSize + 20;
+    let lblLead = lblSize + 8;
+    if (ry + lblTop + lines.length * lblLead > capSafeY) {
+      const over = ry + lblTop + lines.length * lblLead - capSafeY;
+      lblLead = Math.max(lblSize + 2, lblLead - over / Math.max(1, lines.length));
+    }
+    setFont(ctx, lblSize, 400);
     ctx.fillStyle = PALETTE.inkSoft;
-    lines.forEach((ln, i) => ctx.fillText(ln, rx, ry + 52 + i * 50));
-    ry += 52 + lines.length * 50 + 34;
+    lines.forEach((ln, i) => {
+      const ly = ry + lblTop + i * lblLead;
+      registerText(`statlbl:${big}:${i}`, rx, ly - Math.round(lblSize * 0.78), Math.min(ctx.measureText(ln).width, 900), Math.round(lblSize * 0.82));
+      ctx.fillText(ln, rx, ly);
+    });
+    ry += lblTop + lines.length * lblLead + 20;
     ctx.restore();
   };
 
@@ -534,8 +554,8 @@ export function statRevealScene(g: SceneCtx): void {
       ctx.restore();
     }
   } else if (mode === 'offer') {
-    stat('5% / QUARTER', 'the fund offers quarterly liquidity', 'up', (bt - 400) / 800, 104);
-    stat('THE ASSUMPTION', 'in an orderly market, you can work your way out over time', 'neutral', (bt - 1300) / 800, 64);
+    stat('5% / QUARTER', 'the fund offers quarterly liquidity', 'up', (bt - 120) / 800, 104); // F-02 WALK-IN OVERLAP: the reveal starts as the walk lands — the beat's first second is never event-dead
+    stat('THE ASSUMPTION', 'in an orderly market, you can work your way out over time', 'neutral', (bt - 1000) / 800, 64); // F-02 companion: the support line closes the walk-in window
   } else if (mode === 'limit') {
     stat('5% OF THE FUND', 'a limit on the fund — not a personal allowance', 'down', (bt - 300) / 800, 96);
     // the strike — the misread dies on screen (U-18: keyed to the BEAT clock,
@@ -1250,7 +1270,7 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       const nearEdge = framing === 0
         ? { x: rowLeft + 2, y: top + 160, w: 24, h: 280 }
         : { x: rowRight - 26, y: top + 160, w: 24, h: 280 };
-      financeHost(g, framing === 0 ? rowLeft - 100 : rowRight + 100, H * 0.65, 1.6, {
+      financeHost(g, framing === 0 ? rowRight - 10 : rowLeft + 10, H * 0.65, 1.6, { // F-11 FIX (full-res verified): the head band crossed the neighbour column's label at ±100 (crop at 5:36) — the host anchors ON the expanded card's near edge (the designed lean, contact declared): head 1380-1480 clears the ELTIF label (1500+)
         seed: 6.1 + framing * 0.9,
         gesture: 'present',
         glanceBias: framing === 0 ? 0.9 : -0.9,
@@ -1384,13 +1404,13 @@ export function flowLiquidityScene(g: SceneCtx): void {
     ctx.stroke();
     setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(src.k, lx + 72, y + 34, lw - 90);
+    ctx.fillText(src.k, lx + 72, y + 34, Math.min(lw - 90, 610)); // F-13: text ends inside the card before the operator's body band (root-stepped anchor at ~1100, ±141) — no arm-over-text
     if (mode === 'conditions' || mode === 'stress') {
       // U15/P2-24 class: the conditions sub rises to the 34px label floor
       // (was 28 — the audit's sub-floor type class).
       setFont(ctx, Math.max(LABEL_FLOOR, 34), 400);
       ctx.fillStyle = PALETTE.inkFaint;
-      ctx.fillText(src.v, lx + 72, y + 60, lw - 90);
+      ctx.fillText(src.v, lx + 72, y + 60, Math.min(lw - 90, 610)); // F-13 companion: the conditions sub clamps to the same envelope
     }
     ctx.restore();
   });
@@ -2097,11 +2117,11 @@ export function caseFilesScene(g: SceneCtx): void {
     // lands on the card's near edge (reach 118px < 232).
     // R2 (R6 — THE STAGING LAW): the anchor comes from theme.standClear —
     // the figure never shares a rect with the dossier.
-    financeHost(g, mirrored ? standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'l') : standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'r'), H * 0.65, 1.7, {
+    financeHost(g, mirrored ? standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'l') : standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'r'), H * 0.65, 1.7, { // P5 scoped to the audit rail only: the caseFiles mirrored card (440) sits too close for the 280 clamp — its certified 210 anchor never edge-flagged in the pristine sweep
       seed: 8.9 + framing * 0.7,
       gesture: 'present',
       glanceBias: mirrored ? 0.9 : -0.9,
-      contact: { x: mirrored ? cardLeft + 2 : cardRight + 2, y: top + 250, hand: 'palm', easeAt: 800 },
+      contact: { x: mirrored ? cardLeft + 2 : cardRight + 2, y: top + 400, hand: 'palm', easeAt: 800 }, // F-16: the palm target drops below the tag-chip band — the arm never sweeps the chips
       declareId: 'caseFiles:dossierEdge',
       label: 'dossier-host',
       hostBody: true,
@@ -2273,9 +2293,14 @@ export function navGapScene(g: SceneCtx): void {
       setFont(ctx, LABEL_FLOOR, 600);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#101B33';
-      ctx.fillText('what you paid', nx + tw / 2, baseY - 24);
+      registerText('navgap:paid', nx + 14, baseY - 92, 150, 34);
+      ctx.fillText('what you paid', nx + tw / 2, baseY - 52);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText('what it\u2019s worth', ex + tw / 2, baseY - 24);
+      // NOTE: the 'worth' caption stays unregistered BY DOCUMENTED EXCEPTION —
+      // the declared navGap:gapBand contact zone (the mounted host's pointing
+      // band) spans the economic tower's face, so a text rect here would
+      // collide with the hand-dwell gate, not with real ink.
+      ctx.fillText('what it\u2019s worth', ex + tw / 2, baseY - 52);
       ctx.textAlign = 'left';
       ctx.restore();
     }
@@ -2827,7 +2852,7 @@ export function bullCaseScene(g: SceneCtx): void {
     if (e > 0) {
       ctx.save();
       ctx.globalAlpha = e;
-      chip(ctx, 'IMPLEMENTATION — NOT OUTPERFORMANCE', ledgerLeft + 60, CAPTION_ZONE_TOP - 60, {
+      chip(ctx, 'IMPLEMENTATION — NOT OUTPERFORMANCE', ledgerLeft + 60, 268, { // F-25: the kicker chip joins the header band — the caption pill was plating its plate at CAPTION_ZONE_TOP-60
         bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.7), size: Math.max(LABEL_FLOOR, 34), iconDot: PALETTE.goldDisplay,
       });
       ctx.restore();
@@ -3059,7 +3084,7 @@ export function auditChecklistScene(g: SceneCtx): void {
     // framing C's card owns the full reading width). Framing B mirrors A's
     // proportions: the card keeps A's ~1000px reading width on the LEFT,
     // the host leans on ITS left edge from his own column.
-    const qx = framing === 0 ? railX + railW + 70 : framing === 1 ? 340 : 180;
+    const qx = framing === 0 ? railX + railW + 70 : framing === 1 ? 480 : 180; // P5 companion: the mirrored card clears the camera-safe examiner body band (280±141)
     // R2 (R6 — the host rail): framings 0/2 reserve a 480px right rail for
     // the examiner — the shipped full-width card left the host's feet band
     // 18-33px past the frame's safe envelope AND grazing the card's corner
@@ -3135,8 +3160,12 @@ export function auditChecklistScene(g: SceneCtx): void {
     const qRect = { x: qx, y: cardTop, w: qw, h: cardBot - cardTop };
     const edgeX = hostLeft ? qx - 4 : qx + qw - 4;
     registerRect('audit:qCardEdge', edgeX, cardTop + 120, 22, 300);
-    const hostX = hostLeft ? standClear(qRect, 'l') : Math.min(standClear(qRect, 'r'), 1680);
-    financeHost(g, hostX, H * 0.68, 1.6, {
+    // P5 EDGE-SAFE: standClear('l') parked the examiner at ~150px — the data
+    // family's camera envelope then pushed his body band 26px PAST the left
+    // frame edge (guard-verified, 1440s). Left anchors clamp to 280px,
+    // mirroring the right side's 1680 clamp.
+    const hostX = hostLeft ? Math.max(standClear(qRect, 'l'), 280) : Math.min(standClear(qRect, 'r'), 1680);
+  financeHost(g, hostX, H * 0.68, 1.6, {
       seed: 13.7 + framing * 0.6,
       gesture: 'present',
       glanceBias: hostLeft ? 0.9 : -0.9,
@@ -3148,12 +3177,56 @@ export function auditChecklistScene(g: SceneCtx): void {
     // the examiner LEANS on the question card — its register joins the
     // designed-contact set so the lean reads clean to the body pass.
     declareHostContact(`card@${qx},${Math.round(cardTop)}`);
+    // U-10 RE-HOOK (a): on Q3 and Q6 the audit recalls the chapter-5 case
+    // files the question interrogates — the film's own numbers, chip
+    // grammar, inside the card's lower band. Duration-preserving.
+    if (q === 2 || q === 5) {
+      const cbTxt = q === 2
+        ? 'RECALL: CLIFFWATER 14% · BCRED Q2 5% OF 10%'
+        : 'RECALL: OBDC II ≈30% ROC · ASSET SALE + DIVIDEND';
+      const cbW = chipWidth(ctx, cbTxt, { size: LABEL_FLOOR });
+      const cbP = clamp01((t - 1200) / 600);
+      if (cbP > 0) {
+        ctx.save();
+        ctx.globalAlpha = cbP;
+        chip(ctx, cbTxt, W - 180 - cbW, 958, { // the designed below-pill gap row (958..1018) — never straddles the card plate, never meets the pill
+          bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.6), size: LABEL_FLOOR, iconDot: PALETTE.goldDisplay,
+        });
+        ctx.restore();
+      }
+    }
+    // U-10 RE-HOOK (b): the eight-question progress strip at the chapter's
+    // midpoint (Q4) — the screenshot moment previews as a compact tick strip
+    // in the verified-clear band between the title rule (252) and the card
+    // top (302), then re-deals in full at the words beat. Duration-preserving.
+    if (q === 3) {
+      const pvE = clamp01((t - 1500) / 700);
+      if (pvE > 0) {
+        AUDIT_QS.forEach((qa2, i2) => {
+          const px2 = qx + 48 + i2 * 56;
+          const py2 = 258;
+          ctx.save();
+          ctx.globalAlpha = pvE * 0.55;
+          ctx.fillStyle = i2 < q ? rgba(PALETTE.gold, 0.30) : rgba(PALETTE.track, 0.85);
+          roundRect(ctx, px2, py2, 44, 36, 10);
+          ctx.fill();
+          setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
+          ctx.fillStyle = i2 < q ? PALETTE.goldInk : PALETTE.inkFaint;
+          ctx.textAlign = 'center';
+          ctx.fillText(String(i2 + 1), px2 + 22, py2 + 26);
+          ctx.textAlign = 'left';
+          ctx.restore();
+        });
+      }
+    }
   }
   // U5: the auditor's line sweeps the audit document
   if (mode === 'words') {
     ledgerScan(ctx, 180, H * 0.285, W - 360, 2 * 160 + 20, t, 13.9);
   } else if (q >= 0 && q < 8) {
-    const qxS = 180 + 330 + 70, qwS = W - qxS - 340;
+    // F-29: the scan rect follows the ACTIVE framing's card (the mirrored framing shipped a scan over the wrong band)
+    const qxS = framing === 1 ? 480 : 180 + 330 + 70;
+    const qwS = framing === 1 ? (W - 240 - 330) - 70 - qxS : W - qxS - 340;
     ledgerScan(ctx, qxS, H * 0.28, qwS, CAPTION_ZONE_TOP - 90 - H * 0.28, t, 13.9);
   }
   sourceTag(ctx, W, 'The author\u2019s synthesis — components grounded in the SEC, Federal Reserve, fund-document and valuation sources in this film', 1005, 0.55, { beatP: g.beatP });
@@ -3257,6 +3330,11 @@ export function systemMapScene(g: SceneCtx): void {
     { k: 'EXITING', ang: Math.PI / 6, tone: 'down' as const, v: 'redeems at the window' },
     { k: 'REMAINING', ang: (Math.PI * 5) / 6, tone: 'gold' as const, v: 'absorb what exits leave behind' },
   ];
+  // F-33 companion: the operator anchor hoists above the node loop so the
+  // verb-plate flip can consume the band bound (the plates must know where
+  // the operator stands before they anchor).
+  const diagBoundsEarly = { x: cx - R - 80, y: cy - R - 80, w: (R + 80) * 2, h: (R + 80) * 2 };
+  const hostX2 = standClear(diagBoundsEarly, 'r');
   nodes.forEach((nd, i) => {
     const e = easeOutCubic(clamp01((t - 700 - i * 300) / 600));
     if (e <= 0) return;
@@ -3287,9 +3365,15 @@ export function systemMapScene(g: SceneCtx): void {
     // the shipped centered plates collided with each other across the ring's
     // bottom (the two 320px plates met over the hub's plate). Outer-anchored,
     // they own separate columns for good.
+    // F-33/U-8 follow-up: the guard now sees these plates and convicted the
+    // EXITING plate against the operator's hip band (37px) — the plate flips
+    // to the disc's inner side when it would cross the host column.
+    const hostBandL = hostX2 - 114 - 40; // the systemMap host rigs at 1.3 (±114) — the plate flips before the band
     const plateCx = i === 0
       ? nx + 62 + 30 + verbW / 2
-      : i === 1 ? nx + 70 + verbW / 2 : nx - 70 - verbW / 2;
+      : i === 1
+        ? (nx + 70 + verbW > hostBandL ? nx - 70 - verbW / 2 : nx + 70 + verbW / 2)
+        : nx - 70 - verbW / 2;
     ctx.fillStyle = 'rgba(7,14,30,0.82)';
     roundRect(ctx, plateCx - verbW / 2, belowTop, verbW, 50, 12);
     ctx.fill();
@@ -3297,6 +3381,7 @@ export function systemMapScene(g: SceneCtx): void {
     ctx.lineWidth = 1.5;
     roundRect(ctx, plateCx - verbW / 2, belowTop, verbW, 50, 12);
     ctx.stroke();
+    registerText('systemmap:verb:' + nd.k, plateCx - verbW / 2, belowTop, verbW, 50); // F-33/U-8: the verb plates register — the guard sweeps them
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'center';
     ctx.fillText(nd.v, plateCx, belowTop + 33, 290);
@@ -3348,8 +3433,8 @@ export function systemMapScene(g: SceneCtx): void {
     // anchors at standClear(diagramBounds, 'r'), ground pinned BELOW the
     // title band; he presents AT the current station (the pointAt solve),
     // and the dotted ring never touches him.
-    const diagBounds = { x: cx - R - 80, y: cy - R - 80, w: (R + 80) * 2, h: (R + 80) * 2 };
-    const hostX = standClear(diagBounds, 'r');
+    const diagBounds = diagBoundsEarly;
+    const hostX = hostX2;
     const stNow = Math.min(2, Math.max(0, stage));
     // the present target — the current station's node position (the walk
     // becomes the AIM: each stage the hand presents at the next station)
