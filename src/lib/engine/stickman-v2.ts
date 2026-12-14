@@ -704,6 +704,19 @@ export function limb2(
   const side1 = (n1x * v2x + n1y * v2y) < 0 ? 1 : -1;
   const n2x = -v2y / L2, n2y = v2x / L2;
   const side2 = (n2x * v1x + n2y * v1y) < 0 ? 1 : -1;
+  // AUDIT-PATCH R1 (INK SEPARATION — THE WHITE-MUSH FIX): the film's limbs
+  // draw in porcelain ink (#F7EFD8 / PALETTE.ink), and at working rigs the
+  // near arm folds ACROSS the torso, the head and the far limb — ivory on
+  // ivory with no separating contour, so folded poses rendered as one
+  // white smear (the "white mush" figure read on quoteCard/walk frames).
+  // Each bone now first strokes a +2.6-unit DARK rim UNDER the light
+  // stroke — a drawn contour that separates limb from limb, limb from
+  // torso and limb from head at every rig. Dark limbs (trousers) are
+  // unaffected (dark rim under dark stroke). One function, every limb,
+  // both passes.
+  const rimC = 'rgba(10,23,48,0.5)';
+  drawnBone(ctx, x, y, jx, jy, w0 * t0 + 2.6, wJ * t0 + 2.6, rimC, side1 * BOW);
+  drawnBone(ctx, jx, jy, ex, ey, wJ * t1 + 2.6, w1 * t1 + 2.6, rimC, side2 * BOW);
   drawnBone(ctx, x, y, jx, jy, w0 * t0, wJ * t0, col, side1 * BOW);
   drawnBone(ctx, jx, jy, ex, ey, wJ * t1, w1 * t1, col, side2 * BOW);
   // AUDIT-ROUND-3 iter-2 — THE INK SPINE: a wide solid limb reads as a

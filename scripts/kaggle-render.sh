@@ -16,7 +16,9 @@
 set -euo pipefail
 
 REPO="${REPO:-$(pwd)}"
-W="${W:-1920}"; H="${H:-1080}"; FPS="${FPS:-30}"
+# FPS=24: the film is authored and authenticated at 24fps — a 30fps default
+# re-times every manifest duration and every beat clock against the wrong grid.
+W="${W:-1920}"; H="${H:-1080}"; FPS="${FPS:-24}"
 CUT="${CUT:-}"          # "first" = the built 10-12 min FIRST_UPLOAD_CUT; "" = full film
 OUT="${OUT:-/kaggle/working/evergreen-vault-noir.mp4}"
 HF_USER="${HF_USER:-your-hf-username}"
@@ -26,6 +28,19 @@ cd "$REPO"
 
 # 1) compile the engine once (frame-dump's own build recipe, cached)
 node tools/frame-dump.mjs --rebuild --at 0 --out /tmp/warmup.png
+
+# 1b) AUDIT-PATCH M1: a first-upload render must run against the
+# cut-remapped manifest — otherwise buildTimeline's positional
+# `${ci}-${bi}-${si}` keys bind cut chapters 3/4 (original ch8/ch9) to the
+# FULL script's ch3/ch4 voice, word timings and beat durations (the F-01
+# master defect). Requires the tracked full TTS manifest.
+if [ "${CUT:-}" = "first" ]; then
+  if [ -f .render-assets/manifest.json ]; then
+    node scripts/build-manifest-first.mjs --force
+  else
+    echo "WARN: .render-assets/manifest.json missing — run scripts/precache-tts.mjs first; falling back to estimated word timings."
+  fi
+fi
 
 # 2) stream EVERY frame through ffmpeg (no intermediate PNGs, ~8GB free OK)
 cat > /tmp/render-stream.mjs <<'EOF'
@@ -60,10 +75,19 @@ if (process.env.CUT === 'first') SCRIPT = sd.FIRST_UPLOAD_CUT;
 // keys the cache does not carry. estWords alone accumulates per-sentence
 // timing drift the high-RPM viewer hears against the highlight.
 const manifest = { lines: {} };
-const cacheDir = path.join(REPO, '.render-assets/tts');
-if (fs.existsSync(cacheDir)) {
-  for (const f of fs.readdirSync(cacheDir).filter((f2) => f2.endsWith('.json'))) {
-    try { Object.assign(manifest.lines, JSON.parse(fs.readFileSync(path.join(cacheDir, f), 'utf8'))); } catch (e) { /* a torn cache entry falls back per key */ }
+const firstManifest = path.join(REPO, '.render-assets', 'manifest-first.json');
+if (process.env.CUT === 'first' && fs.existsSync(firstManifest)) {
+  // M1/F-01: consume the CUT-REMAPPED manifest — cut position i reads its
+  // voice lines from ORIGINAL chapter ORIG[i], so cut ch3/ch4 play ch8/ch9's
+  // voice, word timings and durations instead of full-script ch3/ch4's.
+  Object.assign(manifest.lines, JSON.parse(fs.readFileSync(firstManifest, 'utf8')).lines);
+} else {
+  if (process.env.CUT === 'first') console.warn('WARN: manifest-first.json missing — positional cache keys will mis-bind cut ch3/ch4 (F-01). Run scripts/build-manifest-first.mjs first.');
+  const cacheDir = path.join(REPO, '.render-assets/tts');
+  if (fs.existsSync(cacheDir)) {
+    for (const f of fs.readdirSync(cacheDir).filter((f2) => f2.endsWith('.json'))) {
+      try { Object.assign(manifest.lines, JSON.parse(fs.readFileSync(path.join(cacheDir, f), 'utf8'))); } catch (e) { /* a torn cache entry falls back per key */ }
+    }
   }
 }
 SCRIPT.forEach((chapter, ci) => chapter.beats.forEach((beat, bi) =>
@@ -80,7 +104,11 @@ const W = Number(process.env.W), H = Number(process.env.H);
 const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');
 // silence: the score beds live in public/beds (wav) — mux AFTER the video pass
-const ffmpeg = spawn('ffmpeg', ['-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+// RAW PIPELINE LAW: canvas.toBuffer('raw') writes RGBA — 4 bytes per pixel.
+// Declaring rgb24 (3 bytes/px) makes ffmpeg read every frame as 1.33 frames:
+// each section stretches ~25% past its true duration and fills with shifted
+// garbage. The input pix_fmt MUST stay rgba.
+const ffmpeg = spawn('ffmpeg', ['-y', '-f', 'rawvideo', '-pix_fmt', 'rgba',
   '-s', `${W}x${H}`, '-r', process.env.FPS, '-i', '-',
   '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
   '-pix_fmt', 'yuv420p', process.env.OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
@@ -119,9 +147,13 @@ EOF
 #   CHUNKS=1 HF_USER=yourname HF_REPO=evergreen bash scripts/kaggle-render.sh
 if [ "${CHUNKS:-0}" = "1" ]; then
   mkdir -p download/master
+  # the canonical renderer's cut id is "first-upload" (render-chapter.mjs
+  # defaults to it); the streaming path's "first" maps onto it here — an
+  # unknown --cut silently falls back to the FULL script + FULL manifest.
+  RC_CUT=$([ "${CUT:-}" = "first" ] && echo first-upload || echo full)
   for c in 1 2 3 4 5 6 7 8 9; do
     OUT="download/master/chunk-0$c.mp4" REPO="$REPO" W="$W" H="$H" FPS="$FPS" \
-      node --max-old-space-size=4096 scripts/render-chapter.mjs --chapter "$c" --fps "$FPS" --cut "${CUT:-full}" || exit 1
+      node --max-old-space-size=4096 scripts/render-chapter.mjs --chapter "$c" --fps "$FPS" --cut "$RC_CUT" || exit 1
   done
   printf "file '%s'\n" download/master/chunk-*.mp4 > /tmp/concat.txt
   ffmpeg -v error -f concat -safe 0 -i /tmp/concat.txt -c copy "${OUT:-download/evergreen-full.mp4}"

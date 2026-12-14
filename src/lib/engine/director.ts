@@ -1391,16 +1391,17 @@ export function drawFrame(
     isHostScene || beat.beat.scene.type === 'splitNumbers' || beat.beat.scene.type === 'endScreen';
   drawCaptions(ctx, W, H, t, tl.captionLines, {
     mode: opts.captions,
+    // AUDIT-PATCH C1 (SENTENCE-SIZED WINDOWS): the film-wide 6-word window
+    // chopped every sentence into fragments ("Because semi-liquid does not
+    // mean half …") — six-word fragments with a trailing continuation mark
+    // read as a broken render at feed scale, and the sliding window moves
+    // words OFF the left edge mid-sentence. The window now serves the
+    // SENTENCE in up to two clause-broken rows (the 2-row machinery and
+    // the clause-break picker already exist); only genuinely long sentences
+    // still window, and then at 12 words with the same mark. endScreen
+    // keeps one row for its subscribe strip.
     maxRows: isOneRowScene ? 1 : 2,
-    // 100-JUDGE VISUAL AUDIT (U-08 — THE 6-WORD WINDOW EVERYWHERE): the
-    // wide 8-word default ran on data scenes and produced two-row pills
-    // with orphan words ("...available repurchase amount / the"). The
-    // host scenes' 6-word window is now the FILM's window — every scene,
-    // one register — and drawCaptions refuses single-word second rows.
-    maxWords: 6,
-    // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
-    // dedup — while a scene's serif headline is on screen, the karaoke
-    // pill stands down for windows that repeat its words.
+    maxWords: beat.beat.scene.type === 'endScreen' ? 10 : 12,
     dedup: true,
   });
 

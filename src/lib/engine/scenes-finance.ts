@@ -210,25 +210,39 @@ function colHead(
   ctx.restore();
 }
 
-/** one condensed ledger row inside a glass card */
+/** one condensed ledger row inside a glass card.
+ *  AUDIT-PATCH L1 (overflow law): font 34→31, line height 44→38, and the
+ *  row MEASURES its wrapped height against the caller's remaining budget
+ *  (maxLines) so a row can never render past its card's bottom edge.
+ *  Returns the consumed height. */
 function ledgerRow(
   ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
-  k: string, v: string, tone: 'gold' | 'up' | 'down' | 'neutral', p: number
+  k: string, v: string, tone: 'gold' | 'up' | 'down' | 'neutral', p: number,
+  maxLines = 3
 ): number {
   const e = easeOutCubic(clamp01(p));
   if (e <= 0) return 0;
   ctx.save();
   ctx.globalAlpha = e;
-  setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
+  setFont(ctx, Math.max(LABEL_FLOOR, 31), 700);
   const kw = ctx.measureText(k.toUpperCase()).width;
   ctx.fillStyle = TONE(tone).main;
   ctx.fillText(k.toUpperCase(), x, y);
-  setFont(ctx, Math.max(LABEL_FLOOR, 34), 400);
-  const lines = wrapText(ctx, v, w - kw - 28, 34, 400);
+  setFont(ctx, Math.max(LABEL_FLOOR, 31), 400);
+  const lines = wrapText(ctx, v, w - kw - 28, 31, 400);
   ctx.fillStyle = PALETTE.inkSoft;
-  lines.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, x + kw + 28, y + i * 44));
+  lines.slice(0, maxLines).forEach((ln, i) => ctx.fillText(ln, x + kw + 28, y + i * 38));
   ctx.restore();
-  return Math.min(3, lines.length) * 44;
+  return Math.min(maxLines, lines.length) * 38;
+}
+
+/** AUDIT-PATCH L1: the focused card's ledger budget — the vertical space
+ *  available between the ledger's start (top+112) and the card's bottom
+ *  edge (bot), minus the breathing pad. Used by wrapperMatrixScene to
+ *  distribute line budgets per row so the stack can never overflow. */
+function ledgerBudget(cardTop: number, cardBot: number, rows: number): number {
+  const avail = cardBot - (cardTop + 112) - 20;
+  return Math.max(1, Math.floor(avail / Math.max(1, rows) / 38));
 }
 
 /**
@@ -1073,12 +1087,21 @@ export function wrapperMatrixScene(g: SceneCtx): void {
   // matrix cards start at H*0.315 — the shipped 0.285 top put the cards'
   // top edge under the chip. Everything else keeps the certified 0.285.
   const topChip = mode === 'summary' || highlight === 'who' || highlight === 'contrast';
-  const top = H * (topChip ? 0.315 : 0.285);
+  // AUDIT-PATCH L1 (THE GUARD OVERFLOW): the shipped fixed top (0.285H =
+  // 308px) left a 452px card for a ledger stack that measures 550-700px
+  // when the guard row lands (4 rows × up to 3 wrapped lines) — rows 3-4
+  // rendered OUTSIDE the card glass and row 4 fell into the caption band.
+  // Two-part fix: (a) the focused column widens 1.9× → 2.35× so rows wrap
+  // to ≤2 lines, (b) beats that land the guard row lift the card top to
+  // 0.26H. The ledger then measures 112 + 4×(2×38+12) ≈ 464px ≤ 480px of
+  // card height — every row stays inside its container.
+  const guardWillLand = highlight === 'safeguard' || highlight === 'limit';
+  const top = H * (topChip ? 0.315 : guardWillLand ? 0.26 : 0.285);
   const bot = CAPTION_ZONE_TOP - 40;
   const railW = 160;
   const fullW = (rowRight - rowLeft - gap * (n - 1)) / n;
-  // the focused column takes 2.2× — the OTHERS shrink to fit the row
-  const bigW = fullW * 1.9;
+  // the focused column takes 2.35× — the OTHERS shrink to fit the row
+  const bigW = fullW * 2.35;
   const othersW = (rowRight - rowLeft - gap * (n - 1) - bigW) / (n - 1);
   // the x of every column card() actually drew (for the lean declarations)
   const cardAt: Record<number, number> = {};
@@ -1136,12 +1159,17 @@ export function wrapperMatrixScene(g: SceneCtx): void {
     if (isFocus && mode !== 'summary') {
       // the focused wrapper's ledger — three standing rows; the guard row
       // only lands on the safeguard/limit beats (the row budget stays honest)
+      // AUDIT-PATCH L1: the ledger's line budget derives from the CARD's
+      // own height (bot - top), not from a hope that the rows fit. 4-row
+      // beats get 2 lines per row; 3-row beats get 3.
+      const rowsPlanned = guardWillLand ? 4 : 3;
+      const maxLines = ledgerBudget(top, bot, rowsPlanned);
       let ly = top + 112;
-      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'THE PROMISE', wr.promise, wr.tone, (t - 500) / 700) + 14;
-      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'WHO DECIDES', wr.who, highlight === 'who' ? 'gold' : 'neutral', (t - 900) / 700) + 14;
-      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'THE CAP', wr.cap, highlight === 'prorate' ? 'down' : 'neutral', (t - 1300) / 700) + 14;
-      if (highlight === 'safeguard' || highlight === 'limit') {
-        ledgerRow(ctx, x + 34, ly, cw - 68, 'THE GUARD', wr.guard, highlight === 'safeguard' ? 'up' : 'neutral', (t - 1700) / 700);
+      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'THE PROMISE', wr.promise, wr.tone, (t - 500) / 700, maxLines) + 12;
+      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'WHO DECIDES', wr.who, highlight === 'who' ? 'gold' : 'neutral', (t - 900) / 700, maxLines) + 12;
+      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'THE CAP', wr.cap, highlight === 'prorate' ? 'down' : 'neutral', (t - 1300) / 700, maxLines) + 12;
+      if (guardWillLand) {
+        ledgerRow(ctx, x + 34, ly, cw - 68, 'THE GUARD', wr.guard, highlight === 'safeguard' ? 'up' : 'neutral', (t - 1700) / 700, maxLines);
       }
       // the "same shelf, different plumbing" reminder on the contrast beat
       // R2-FLAW-F24: the reminder moves to the SCENE's top chip band (the

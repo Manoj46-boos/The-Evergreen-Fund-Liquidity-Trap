@@ -1511,23 +1511,21 @@ export function commentPromptScene(g: SceneCtx): void {
   setFont(ctx, 34, 600);
   ctx.fillStyle = PALETTE.inkSoft;
   const sub = s.sub as string;
-  ctx.fillText(sub, (90 + (W * 0.83 - 150)) / 2, H * 0.42);
+  // AUDIT-PATCH E1: the sub line is the bubbles' SOURCE — when the bubbles
+  // render it as chips, the flat line stands down (no duplicate reading).
+  const bubbleComments = sub.split('·').map((x: string) => x.trim()).filter(Boolean).slice(0, 5);
+  if (bubbleComments.length < 2) ctx.fillText(sub, (90 + (W * 0.83 - 150)) / 2, H * 0.42);
   ctx.restore();
 
-  // floating comment bubbles — v8: white cards with teal/gold borders.
-  // R2-FLAW-F40 (the report's R2 + F40): the bubbles sat on a fixed grid
-  // with no bubble-vs-bubble check — "my portfolio disagrees with my mood"
-  // plated "sentiment side 100%" and the host stood on a bubble's tail.
-  // The bubbles now flow through a MEASURED row-packing layout: each row
-  // fills left→right inside the safe column, wraps to the next row when
-  // the measured width would cross the host cone, and every bubble is
-  // registered so the text pass arbitrates them forever after.
-  // The second-row distractor swaps to the film's own register (F40's
-  // tonal note): an institutional viewer's honest comment.
-  const comments = [
-    'the market side, honestly', 'a bit of both, honestly', 'sentiment side 100%',
-    'the redemption queue, honestly', 'my portfolio disagrees with my mood',
-  ];
+  // floating comment bubbles — AUDIT-PATCH E1 (NO FABRICATED COMMENTS):
+  // the shipped bubble copy was invented viewer comments ("sentiment side
+  // 100%", "my portfolio disagrees with my mood") — fabricated engagement
+  // bait that the film's institutional audience reads as fake, and the
+  // phrasing fights the narration's register. The bubbles now carry the
+  // beat's OWN answer areas (the `sub` prop's " · " list — the same three
+  // topics the narration names), so the prompt demonstrates the question's
+  // shape without inventing a single fake comment.
+  const comments = bubbleComments;
   const safeL = 90;
   const hostConeL = W * 0.83 - 150; // the host's body cone starts here
   type Bubble = { x: number; y: number; w: number; c: string; i: number };
