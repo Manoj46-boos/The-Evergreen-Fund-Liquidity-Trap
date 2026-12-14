@@ -684,7 +684,12 @@ export function chartJourneyScene(g: SceneCtx): void {
   // is motion, not staging), but where he PLANTS the data reads whole.
   let walkerXNow = 815;
   {
-    const STN_E = [430, 1560]; // P2: 430 clears the 174px axis gutter
+    // U9 (review Part 2 A8 — THE WALKER OFF THE PLOT): the stations sit
+    // BESIDE the plot's edges (240 is left of chartX 330 minus the rig
+    // envelope; 1700 is right of the plot's 1580 edge) — the shipped 430
+    // planted both feet INSIDE the plot, overlapping the y-axis band and
+    // splitting the data lines (the 953.8s frame class).
+    const STN_E = [240, 1700];
     const hIdxE = (id?: string): number => (id ? Math.floor(hashStr(id) * STN_E.length) % STN_E.length : 1);
     const curE = hIdxE(g.sentenceId);
     const prevE = g.prevSentenceId ? hIdxE(g.prevSentenceId) : 0;
@@ -699,6 +704,28 @@ export function chartJourneyScene(g: SceneCtx): void {
       walkerXNow = STN_E[curE];
     }
   }
+  // U9 (review Part 2 A8 — THE COMPLETE TIME AXIS): the shipped fixed
+  // stops (0/11/20/40) assume the 0..40 domain — on the 0..1-domain beats
+  // (the two-clocks chart) three of four stops mapped off-plot and the
+  // collision clamp dropped them, leaving ONE label at the right edge (the
+  // axis was effectively erased). The labels now derive from the chart's
+  // ACTUAL domain: fractional-domain journeys read their quarterly stops
+  // (the series' own "quarterly steps" structure); unit-domain journeys
+  // keep the dated stops. End value tags name where each line lands.
+  const domX = series[0].points[series[0].points.length - 1][0] || 1;
+  const xLabelsU9 = domX <= 1.5
+    ? [
+        { at: 0, label: 'Q1' },
+        { at: domX * 0.34, label: 'Q2' },
+        { at: domX * 0.67, label: 'Q3' },
+        { at: domX, label: 'Q4' },
+      ]
+    : [
+        { at: 0, label: 'last Oct' },
+        { at: 11, label: 'Mar' },
+        { at: 20, label: 'Jun' },
+        { at: 40, label: 'today' },
+      ];
   lineChart(ctx, {
     x: chartX, y: chartY + (series.length > 1 ? 66 : 0), w: chartW, h: chartH,
     series,
@@ -712,12 +739,9 @@ export function chartJourneyScene(g: SceneCtx): void {
     // PANEL-9 R2: the hero journey chart now carries a real time axis —
     // x=0 is ~last October, the script dates the March low (x=11) and the
     // June record (x=20), so the stops line up with the annotations.
-    xLabels: [
-      { at: 0, label: 'last Oct' },
-      { at: 11, label: 'Mar' },
-      { at: 20, label: 'Jun' },
-      { at: 40, label: 'today' },
-    ],
+    xLabels: xLabelsU9,
+    // U9: the end value tags — '103' / '96.5' at the head dots.
+    endTags: true,
     // v3 (panel P1-1): beat-relative — the reveal RE-RUNS as the recovery
     // beat's VO explains it, instead of arriving pre-pinned at 1.0
     revealFrac: s.phase === 'recovery' ? Math.max(0.75, clamp01((bt - 800) / 4000)) : undefined,
@@ -829,19 +853,20 @@ export function chartJourneyScene(g: SceneCtx): void {
   // 808), hidden. Cap the whole stat + chip stack ≥64px above the reserved
   // band, and stagger off beatT so each beat's chips animate with its VO.
   const chips = (s.chips as string[]) || [];
-  // QA-SWEEP: the old static cap (CAPTION_ZONE_TOP−64 = 736) is not
-  // camera-exact — the raised register (scenePush 0.22 → s≤1.15 + drift
-  // dy up to +17) pushes a y=736 chip's screen bottom to ≈806, 10px INTO
-  // the worst-case 2-row caption pill (top 796). Camera-exact bound:
-  // screen bottom = 540+17+1.15×(y+48−540) ≤ 786 → y ≤ 690. The pill is
-  // screen-space (never rides the camera), so this is the exact math the
-  // guard's camera-exact pass asserts.
-  const chipsY = Math.min(H * 0.76 + extraStats.length * 84, 690);
+  // U9 (review Part 2 A8 companion — THE CHIP YIELDS TO THE AXIS): the
+  // shipped chips row rode y≈690 — INSIDE the plot's own x-label band on
+  // the tall 0.42H journeys, and the plate covered the Q1 stop (the axis
+  // was half-erased again, by furniture this time). The chips join the
+  // film's standard TOP chip row (right-aligned at y 262, the navGap/
+  // feeStack grammar) — always clear of the plot, the legend and the pill.
+  const chipsY = 262;
   // 100-JUDGE REPORT (fix D21 — THE RUN-TOGETHER CHIPS): the row advanced
   // at a fixed 600px pitch while chip plates are MEASURED widths — a long
   // chip left 6px to its neighbor, a short one 200px of dead air. The row
-  // now advances by each chip's own measured width + a 26px gutter.
-  let chipCursor = 330;
+  // now advances by each chip's own measured width + a 26px gutter, and
+  // the whole row RIGHT-ALIGNS inside the safe margin.
+  const chipRowW = chips.reduce((n, c) => n + chipWidth(ctx, c, { size: 28, iconDot: true }) + 26, 0);
+  let chipCursor = Math.max(330, W - 180 - chipRowW);
   chips.forEach((c, i) => {
     const ap = clamp01((g.beatT - 2200 - i * 450) / 600);
     if (ap <= 0) return;
@@ -4660,12 +4685,21 @@ export function oddsSpreadScene(g: SceneCtx): void {
     let newest = 0;
     for (let i = 0; i < markers.length; i++) if (t >= land(i)) newest = i;
     let pointRect: { x: number; y: number; w: number; h: number } | undefined;
-    // the fresh pin's clearance point: while the newest marker is young, the
-    // hand parks 40-60px outside it (reachable for the right-side pins; the
-    // arm straightens toward the far ones — always AT the data).
+    // U11 (review Part 2 A9 + Part 3 U11 — THE CONTACT NEVER QUITS): the
+    // shipped pointRect expired 2600ms after the last marker landed — for
+    // the rest of the 50s stage the host's arm posed at nothing, and the
+    // eye followed it to the empty side panel (the 274.7s frame). The
+    // pointing hand now HOLDS the range's far (high) pin after the fresh-pin
+    // window: the last marker sits inside his natural reach (the 80% pin at
+    // ~1404 vs his 1496 station), so the beat carries ONE real contact verb
+    // for its whole run — "he is touching the top of the range he is
+    // describing".
     const pinX = trackX + (clamp01(markers[newest].at / 100)) * trackW;
     if (t < land(newest) + 2600) {
       pointRect = { x: pinX - 14, y: trackY - 14, w: 28, h: 28 };
+    } else {
+      const endX = trackX + (clamp01(markers[markers.length - 1].at / 100)) * trackW;
+      pointRect = { x: endX - 14, y: trackY - 14, w: 28, h: 28 };
     }
     const talkO = g.speaking ? talkAt(g.beatT, g.wordTimes) : 0;
     // B5 RE-SPEC: the odds-spread host joins the 1.25 cast tier (was 1.15).

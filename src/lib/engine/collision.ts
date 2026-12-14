@@ -283,6 +283,29 @@ const MIN_DEPTH = 10; // shallower overlaps = camera-worst-case, not shipped
  *  lands at 960+935×1.092+22 ≈ 2004 — 84px past the edge. */
 const EDGE_PAD = 10;
 
+// ── U3 (review Part 3 — THE FIGURE-VS-CARD OCCLUSION LAW) ────────────────────
+// One helper answers ONE question for every staged scene: where does the
+// presenter stand so his drawn body can never plate a card? The rail sits
+// one full figure envelope (half-width + margin, ~100px per rig unit)
+// outside the NEAREST card edge, clamped inside the frame's own 110px
+// margin law. Scenes route their host x through this instead of hand-picked
+// constants — the recurring "host standing on/over the data" defect class
+// (9+ confirmed frames in the review) dies at the root.
+export function figureRailFor(
+  cards: { x: number; w: number }[],
+  W: number,
+  rig: number,
+  side: 'L' | 'R'
+): number {
+  if (!cards.length) return side === 'L' ? 240 : W - 240;
+  const env = 100 * rig; // figure half-width envelope + air margin
+  const leftMost = Math.min(...cards.map((c) => c.x));
+  const rightMost = Math.max(...cards.map((c) => c.x + c.w));
+  return side === 'L'
+    ? Math.max(110, leftMost - env)
+    : Math.min(W - 110, rightMost + env);
+}
+
 /** P4: the current frame's guard camera (design-grid space), so the
  *  harness can transform registered rects into screen px exactly as the
  *  guard does before measuring ink. */

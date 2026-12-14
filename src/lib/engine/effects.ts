@@ -1385,12 +1385,18 @@ export function irisWipe(
   W: number,
   H: number,
   tMs: number,
-  dur = 420
+  dur = 420,
+  alphaMul = 1
 ): void {
-  if (tMs < 0 || tMs > dur) return;
+  if (tMs < 0 || tMs > dur || alphaMul <= 0.001) return;
   const p = tMs / dur;
   const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-  const a = Math.sin(p * Math.PI);
+  // U14 (review Part 2 A14 + Part 3 U14 — THE IRIS YIELDS TO THE NUMERAL):
+  // every internal alpha rides the caller's cap — the chapter card drops
+  // the sweep to 0.15 the moment its own content is up, so the two
+  // translucent rings never smear the giant numeral + title band (the
+  // 108.4s ghost). Same function, every other caller unchanged.
+  const a = Math.sin(p * Math.PI) * alphaMul;
   const cx = -W * 0.3 + e * W * 1.6;
   const cy = H * 0.5;
   const R = H * (0.28 + 0.9 * e);

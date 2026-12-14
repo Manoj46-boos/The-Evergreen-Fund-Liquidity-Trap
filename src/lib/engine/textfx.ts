@@ -8,7 +8,7 @@ import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './e
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, hexLerp as mixHex2 } from './theme';
 import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
-import { registerPill, registerFixed } from './collision';
+import { registerPill, registerFixed, guardRects } from './collision';
 import { captionDuplicatesHeadline } from './scene-context';
 // PHASE 4 (FEED THUMB-STOP): the chapter divider joins the stage system.
 import { drawStageWorld } from './stage';
@@ -17,6 +17,11 @@ export interface CaptionWord {
   t: number; // ms, absolute timeline time
   d: number;
   w: string;
+  /** U8 (clause-anchored windows): does a CLAUSE end after this word?
+   *  Computed at build time from the punctuated script chunk (the TTS
+   *  manifest strips punctuation, so the caption window cannot find
+   *  clause edges without this flag). */
+  clause?: boolean;
 }
 
 export interface CaptionLine {
@@ -124,6 +129,26 @@ export function drawCaptions(
     winEnd = Math.min(len, winStart + maxWords);
   }
   const continued = winStart > 0;
+  // ── U8 (review Part 2 A10 + Part 3 U8 — CLAUSE-ANCHORED WINDOWS) ──────────
+  // The shipped window sliced at the word COUNT — a window could END mid-
+  // clause, and the trailing mark then announced a fragment the narration
+  // was still speaking ("…over the next …"). The window's tail now re-
+  // anchors to the LAST clause edge inside the window budget: a window
+  // ends where the sentence breathes, and only a window with no clause
+  // inside it keeps the word-count tail. Words past the anchor are not
+  // lost — the window slides forward one word at a time, so the tail
+  // re-enters as the window advances (the karaoke direction).
+  {
+    // the clause flags ride the words — computed at build time from the
+    // punctuated script chunks (the TTS manifest strips punctuation).
+    const anchored = (() => {
+      for (let k = winEnd; k > winStart + 6; k--) {
+        if (words[k - 1]?.clause) return k;
+      }
+      return -1;
+    })();
+    if (anchored > winStart + 6) winEnd = anchored;
+  }
   // P0-6 (audit Table 2 — "kill the truncation read"): the ellipsis
   // CHARACTER is gone — three panels read it as "caption cut mid-sentence
   // looks like a rendering bug". Continuation now announces itself with
@@ -274,7 +299,25 @@ export function drawCaptions(
 
   const rowH = fontSize + 22;
   const totalH = rows.length * rowH + 24;
-  const baseY = style.baseY ?? H - 128; // clear of the 8px progress bar + safe margin
+  // U8 (A10 companion — THE PILL YIELDS TO DECLARED FOOT CHIPS): scenes
+  // register their bottom chips in the guard ledger this frame (theme.chip
+  // registers every chip it draws). A chip whose band intersects the
+  // caption pill's own band lifts the pill 14px clear — the fixed-band
+  // collision the 171.5s frame shipped (the "500 institutional investors"
+  // chip under the pill's top edge) dies here, for every scene, by law.
+  let baseY = style.baseY ?? H - 128; // clear of the 8px progress bar + safe margin
+  {
+    const pillTop = baseY - totalH + 4;
+    const pillBot = baseY + 14;
+    for (const r of guardRects()) {
+      if (!r.id.startsWith('chip:')) continue;
+      const b = r.y + r.h;
+      if (r.x < W * 0.82 && b > pillTop - 12 && r.y < pillBot) {
+        baseY = Math.min(baseY, r.y - 14);
+        break;
+      }
+    }
+  }
   // PANEL-10: first row carries the leading mark, last row the trailing one
   // (a single row can carry both).
   const widest = Math.max(

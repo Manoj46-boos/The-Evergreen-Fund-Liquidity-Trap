@@ -12,8 +12,9 @@ export interface SentenceSeg {
   /** absolute ms in the final video */
   startMs: number;
   audioDurMs: number;
-  /** word timings relative to sentence start (ms) */
-  words: { t: number; d: number; w: string }[];
+  /** word timings relative to sentence start (ms); U8: each word carries
+   *  the clause flag computed from the punctuated script chunk */
+  words: { t: number; d: number; w: string; clause?: boolean }[];
   text: string;
 }
 
@@ -183,11 +184,20 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       let lastGap = SENTENCE_GAP;
       for (const si of sentIdxs) {
         const entry = manifest.lines[`${prefix}${si}`];
+        // U8 (clause-anchored windows): the punctuated CHUNK's own words
+        // carry the clause edges — the TTS manifest strips punctuation, so
+        // the caption window cannot find a clause boundary without these
+        // flags. Word i of the chunk aligns 1:1 with TTS word i (the same
+        // split — the cache keys are per-chunk).
+        const chunkWords = (chunks[si] ?? '').split(/\s+/).filter(Boolean);
         sentences.push({
           lineId: `${prefix}${si}`,
           startMs: now + local,
           audioDurMs: entry.durationMs,
-          words: entry.words,
+          words: entry.words.map((w, wi) => ({
+            t: w.t, d: w.d, w: w.w,
+            clause: /[,.!?;:—–]["")\]]?$/.test(chunkWords[wi] ?? ''),
+          })),
           text: '',
         });
         const gap = chunks[si] !== undefined ? gapAfter(chunks[si]) : SENTENCE_GAP;
@@ -221,7 +231,7 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
           captionLines.push({
             start: s.startMs,
             end: s.startMs + s.audioDurMs,
-            words: s.words.map((w) => ({ t: s.startMs + w.t, d: w.d, w: w.w })),
+            words: s.words.map((w) => ({ t: s.startMs + w.t, d: w.d, w: w.w, clause: w.clause })),
           });
         }
       }

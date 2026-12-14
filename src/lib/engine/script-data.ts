@@ -161,8 +161,13 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('barsCompare', 'c2-launches', {
           bars: [
-            { label: '2016–2022', value: 299, tone: 'muted', note: 'seven years' },
-            { label: '2023–2025', value: 337, tone: 'up', note: 'three years · record run' },
+            // U1 (review Part 2 A1 — TRUTH LABELS): these are LAUNCH COUNTS.
+            // The shipped bars carried no valueLabel, and barRow's old '%'
+            // default printed "+299%" / "+337%" under a VO that says "337
+            // launches" — a unit falsification on a finance channel's second
+            // data scene. The label now names the count verbatim.
+            { label: '2016–2022', value: 299, tone: 'muted', note: 'seven years', valueLabel: '299 launches' },
+            { label: '2023–2025', value: 337, tone: 'up', note: 'three years · record run', valueLabel: '337 launches' },
           ],
           title: 'Evergreen fund launches',
           source: 'Source: Preqin · evergreen private-capital funds · data as of February 2026',

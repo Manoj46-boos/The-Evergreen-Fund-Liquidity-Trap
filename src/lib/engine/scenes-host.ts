@@ -15,7 +15,7 @@ import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivot
 import { CARD_TEXT_PAD_BOTTOM } from './collision';
 import { reactionAt, reactionStart } from './scene-context';
 import { sourceTag, wrapText } from './charts';
-import { registerRect, registerText, declareHostContact, declareHostVerb } from './collision';
+import { registerRect, registerText, declareHostContact, declareHostVerb, figureRailFor } from './collision';
 // PHASE 1 (100-Judge audit Table 6): the HOST_SCALE rule + the figure
 // registry — companion rig derives from the tier law, the harness asserts it.
 import { registerFigure, hostScaleRig } from './scale-law';
@@ -284,6 +284,14 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
     ctx.save();
     ctx.globalAlpha = ap;
     card(ctx, ex - 210 * ap - (1 - ap) * 40, ey - 160, 420, 320, { r: 24 });
+    // U12 (A4 — labeled furniture): the chartstand easel carries the film's
+    // own net-asset series — title + value, no naked doodle.
+    setFont(ctx, Math.max(LABEL_FLOOR, 26), 700);
+    ctx.fillStyle = PALETTE.goldInk;
+    ctx.fillText('SEMI-LIQUID NET ASSETS', ex - 178, ey - 118);
+    setFont(ctx, 24, 600);
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText('$15B → $388B', ex - 178, ey - 88);
     ctx.strokeStyle = rgba(PALETTE.grid, 0.7);
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
@@ -293,7 +301,7 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
     ctx.moveTo(ex + 90, ey + 160);
     ctx.lineTo(ex + 150, ey + 250);
     ctx.stroke();
-    // abstract rising chart doodle on the easel
+    // the rising series on the easel
     ctx.strokeStyle = PALETTE.up;
     ctx.lineWidth = 8;
     ctx.beginPath();
@@ -304,6 +312,11 @@ function hostStage(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
     ctx.moveTo(pts[0][0], pts[0][1]);
     for (const [px, py] of pts.slice(1)) ctx.lineTo(px, py);
     ctx.stroke();
+    setFont(ctx, 26, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.upVivid;
+    ctx.textAlign = 'right';
+    ctx.fillText('$388B', pts[pts.length - 1][0] + 10, pts[pts.length - 1][1] - 16);
+    ctx.textAlign = 'left';
     ctx.restore();
   } else if (stage === 'kflip' || stage === 'kclimb' || stage === 'kdescend') {
     // giant soft K in the background
@@ -1100,7 +1113,14 @@ export function hostSceneV2(g: SceneCtx): void {
   // stage block (reach check: far block 129 rig ≤ the 130-rig arm; the
   // hip-band overlap with the card's right band is the DESIGNED staging,
   // the D-01 adjacency mirrored).
-  const fp = clamp01((g.sceneT - 1100) / 500);
+  // U5 (review Part 2 A6 — THE PROP ARRIVES WITH THE PRESENTER): the
+  // exhibit clock respects the ENTRANCE WALK — on walk beats the exhibit
+  // (and its pointer staff) land as the host ARRIVES (walkDurMs), never
+  // before. The shipped 1100ms gate drew the brass staff standing at the
+  // slot while the host was still mid-stride: the "gold cane floating
+  // beside his open hand" frames (80.6s / 189.8s / 432.6s class). A prop
+  // the character has not reached is a prop nobody holds.
+  const fp = clamp01((g.sceneT - Math.max(1100, entrance === 'walk' ? walkDurMs : 1100)) / 500);
   const ex0 = colL;
   const ey0 = 604;
   // exR arbitrates on the ARM: the real limb is 112 rig units (58+54) —
@@ -1583,11 +1603,11 @@ export function hostSceneV2(g: SceneCtx): void {
       if (r.tone === 'down') {
         const vw = ctx.measureText(r.v).width;
         const chipTxt = 'HELD BACK';
-        setFont(ctx, 20, 700);
+        setFont(ctx, 24, 700); // A11: the chip label rides the sub-floor fix (20 → 24; the desk chip is a reading label, not decor)
         const chw = ctx.measureText(chipTxt).width + 26;
         const chx = barX + barW + 36 + vw + 14;
         ctx.fillStyle = PALETTE.down;
-        roundRect(ctx, chx, by + 20 - 22, chw, 30, 15);
+        roundRect(ctx, chx, by + 20 - 24, chw, 34, 17);
         ctx.fill();
         ctx.fillStyle = '#101B33';
         ctx.textAlign = 'left';
@@ -1639,7 +1659,19 @@ export function hostSceneV2(g: SceneCtx): void {
     const fh = eh;
     registerRect('hostV2:easel', fx0, fy0, fw, fh);
     card(ctx, fx0, fy0, fw, fh, { r: 24 });
-    // the rising chart doodle — the exhibit the host presents
+    // U12 (review Part 2 A4 — THE FURNITURE DIET): the easel's rising
+    // doodle shipped with NO title, NO axis, NO value — the audit's #1
+    // AI-filler tell. The easel now carries the film's OWN established
+    // series (the Fed note's $15B → $388B net-asset run) as a named,
+    // valued chart: title, end value, the rising line. No invented data.
+    setFont(ctx, Math.max(LABEL_FLOOR, 30), 700);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.goldInk;
+    ctx.fillText('SEMI-LIQUID NET ASSETS', fx0 + 32, fy0 + 40);
+    setFont(ctx, Math.max(LABEL_FLOOR, 26), 600);
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText('$15B → $388B · 2018 → 2025', fx0 + 32, fy0 + 72);
+    // the rising chart — the exhibit the host presents
     ctx.strokeStyle = PALETTE.up;
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
@@ -1652,6 +1684,12 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.moveTo(ePts[0][0], ePts[0][1]);
     for (const [qx, qy] of ePts.slice(1)) ctx.lineTo(qx, qy);
     ctx.stroke();
+    // the line's end value tag — the number the curve NAMES (U12)
+    setFont(ctx, 30, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.upVivid;
+    ctx.textAlign = 'right';
+    ctx.fillText('$388B', ePts[ePts.length - 1][0] + 6, ePts[ePts.length - 1][1] - 14);
+    ctx.textAlign = 'left';
     // short easel legs below the card — the easel read, inside the band
     ctx.strokeStyle = rgba(PALETTE.grid, 0.7);
     ctx.lineWidth = 6;
@@ -1822,15 +1860,22 @@ export function splitNumbersScene(g: SceneCtx): void {
     registerHeroObject(g.beat.scene.sceneKey ?? g.beat.scene.type, 'vs-panel-system',
       W * 0.845, panelH, W, H);
     // the host — beside the mood panel he narrates, palm ON its right edge.
+    // U3 (review Part 2 A3 — THE OCCLUSION LAW): the rail derives from the
+    // panel's rect through figureRailFor (the panel rect NARROWED by its own
+    // 140px label-free right strip — the big-word/label text can never sit
+    // under the body), and the palm target drops to the label-free lower
+    // band: the shipped mid-height target put the mitt ON "UNDERSTATED's"
+    // last glyph (the 985.4s-class frame).
     declareHostVerb('contact'); // U20: the host palms the panel edge (contact below)
-    drawStickmanV2(ctx, Math.min(W * 0.915, vsPanelR + 96), H * 0.64, 1.5, t, {
+    const vsRail = figureRailFor([{ x: W * 0.545, w: vsW - 140 }], W, 1.5, 'R');
+    drawStickmanV2(ctx, vsRail, H * 0.64, 1.5, t, {
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT,
       sentenceDurMs: g.sentenceDurMs, wordTimes: g.gWordTimes }),
       alpha: clamp01((t - 500) / 500),
       look: -0.8,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       parallax: true,
-      contact: { x: vsPanelR + 6, y: py + 22 + panelH / 2, hand: 'palm' },
+      contact: { x: vsPanelR + 6, y: py + 22 + panelH * 0.78, hand: 'palm' },
     }, 27);
   } else if (mode === 'left' || mode === 'right') {
     // single-panel modes: the host owns the empty half — presenting at the

@@ -1053,6 +1053,13 @@ export function scenePlate(
         vault: 0, grid: 1, ledger: 2, pit: 0, cases: 1, ticker: 2, bull: 0, checklist: 1, ring: 2,
       };
       const paneV = PANE_V[String(opts.arch ?? 'vault')] ?? 0;
+      // U12 (review Part 2 A4 — THE FURNITURE DIET): an unlabeled chart is
+      // the single most recognizable AI-filler tell — premium viewers have
+      // seen thousands of template videos. The pane's three reads now
+      // carry their OWN word (the room's light stays abstract, the read
+      // stops implying data it does not show). Rule: a chart ships with a
+      // name or it does not ship.
+      const PANE_LBL: Record<number, string> = { 0: 'LIVE TAPE', 1: 'NET ASSETS', 2: 'REDEMPTIONS' };
       if (paneV === 0) {
         // the live tape under the pane — two glowing bars
         ctx.fillStyle = rgba(tone === 'down' ? PALETTE.downVivid : PALETTE.upVivid, 0.55);
@@ -1080,6 +1087,12 @@ export function scenePlate(
         roundRect(ctx, wx + ww * 0.14, wy + wh * 0.60, ww * 0.56, 6, 3);
         ctx.fill();
       }
+      // the pane's own word — small caps at the pane's light register
+      setFont(ctx, 22, 700);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = rgba('#9FC0E8', 0.5);
+      ctx.fillText(PANE_LBL[paneV] ?? 'LIVE TAPE', wx + ww / 2, wy + wh - 14);
+      ctx.textAlign = 'left';
       ctx.restore();
       // THE CONSOLE EDGE — a steel hairline + leg tick, bottom-right
       const dy2 = H * 0.905;

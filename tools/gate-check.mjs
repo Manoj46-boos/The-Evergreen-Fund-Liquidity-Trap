@@ -91,6 +91,32 @@ SCRIPT.forEach((ch, ci) => {
 const tl = buildTimeline(manifest, 30);
 const OPTS = { captions: 'off', channelName: 'The Data Desk', nextVideoTitle: 'x', watermark: false, progressBar: false };
 
+// ── U1 (review Part 2 A1) — THE UNIT GATE (static, always on) ───────────────
+// barRow no longer invents a unit; the SCRIPT must carry the truth. Every
+// bar in every barsCompare-style beat ships a verbatim valueLabel ("337
+// launches", "$15B") or an explicit suffix — a bar whose rendered label the
+// data cannot justify is a trust leak on a finance channel, so the gate
+// fails the build before a single frame renders.
+{
+  const unitFails = [];
+  SCRIPT.forEach((ch, ci) => ch.beats.forEach((b, bi) => {
+    const bars = b.scene?.props?.bars ?? b.scene?.bars;
+    if (!Array.isArray(bars)) return;
+    bars.forEach((bar, i) => {
+      if (!bar || typeof bar.value !== 'number') return;
+      if (!bar.valueLabel && !bar.suffix) {
+        unitFails.push(`${ch.id}/${b.scene?.sceneKey ?? bi}#bar${i} (${bar.label ?? '?'} = ${bar.value}) — no valueLabel, no suffix`);
+      }
+    });
+  }));
+  if (unitFails.length) {
+    console.error('UNIT GATE FAIL — bars without a truthful rendered label:');
+    for (const f of unitFails) console.error('  !! ' + f);
+    process.exit(1);
+  }
+  console.log('unit gate: every bar carries an explicit valueLabel or suffix');
+}
+
 // ── the gates ────────────────────────────────────────────────────────────────
 const W = 1920, H = 1080;
 const FW = 320, FH = 180;           // the phone-feed twin

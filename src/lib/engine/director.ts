@@ -1355,7 +1355,10 @@ export function drawFrame(
       // brass ring dilates across the frame behind the card content for
       // the first 420ms of every chapter card: an owned piece of motion
       // grammar that no template video has. Cheap, deterministic.
-      irisWipe(ctx, W, H, cct);
+      // U14 (review Part 2 A14): the sweep CAPS at 0.15 alpha the moment
+      // the card's own content is up (the numeral + title band land inside
+      // the first ~300ms) — the rings smear nothing (the 108.4s ghost).
+      irisWipe(ctx, W, H, cct, 420, cct < 260 ? 1 : Math.max(0.15, 1 - (cct - 260) / 120));
       // P9: the card number/tone read the chapter's CANONICAL identity
       // (cc.index/chapter are canonical now) and the map spans the film's
       // real chapter count, not the cut's.

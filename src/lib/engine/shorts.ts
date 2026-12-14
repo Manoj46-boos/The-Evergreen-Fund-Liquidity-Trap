@@ -908,6 +908,9 @@ function drawNativeVerticalBars(
       x, y: y0 + i * rowH, w, rowH,
       label: b.label, value: b.value, maxV: yMax,
       p, tone: b.tone, tag,
+      // U1 (A1): the vertical cut plays the SAME truth labels — a count
+      // bar never prints an invented "%" unit in the Shorts cut either.
+      valueLabel: (b as { valueLabel?: string }).valueLabel,
     });
     if (t > 1300 + i * 620 && t < 1300 + i * 620 + 800) {
       sparkles(ctx, x + w * 0.5, y0 + i * rowH + 40, tMs, t - (1300 + i * 620), { count: 8, radius: 140 });

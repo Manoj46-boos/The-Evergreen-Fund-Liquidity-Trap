@@ -75,6 +75,11 @@ export interface LineChartOpts {
   /** stop progress at a specific x-fraction (for phase highlighting) */
   revealFrac?: number;
   emphasizeLast?: boolean;
+  /** U9 (review Part 2 A8): print each series' END VALUE beside its head
+   *  dot — a valuation-lag chart whose lines end unnamed makes the eye
+   *  hunt the y-axis for the number the VO just said. Tags ride the same
+   *  reveal clock as the dot. */
+  endTags?: boolean;
   /** PANEL-9 R2 (chart credibility): x-axis time labels. A channel called
    *  THE DATA DESK shipped charts with no x-axis — every vision judge read
    *  them as "illustrative squiggles". Pass 3–5 labels (x in data units,
@@ -481,6 +486,17 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
         ctx.beginPath();
         ctx.arc(last.x, last.y, Math.max(0.4, 6.5 * scale), 0, Math.PI * 2);
         ctx.fill();
+      }
+      // U9 — THE END VALUE TAG: the number the line ENDS ON, beside its
+      // own head dot (right-anchored so it never runs past the plot).
+      if (opts.endTags && pop > 0.6) {
+        const endV = series[si].points[series[si].points.length - 1][1];
+        const tagV = Math.abs(endV - Math.round(endV)) < 0.05 ? String(Math.round(endV)) : endV.toFixed(1);
+        setFont(ctx, 30, 700);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = strokeCol;
+        ctx.fillText(tagV, Math.min(last.x + 12, x + w - 8), last.y - 16);
+        ctx.textAlign = 'left';
       }
       // P4 (CHART IMPACT GRAMMAR): the pen finishing the line is an EVENT —
       // ONE gold sparkle burst from the endpoint inside the 900ms window
@@ -992,7 +1008,13 @@ export function barRow(
     valueLabel?: string;
   }
 ): number {
-  const { x, y, w, rowH, label, value, maxV, p, tone = 'up', suffix = '%' } = opts;
+  // U1 (review Part 2 A1 — THE UNIT LAW): barRow no longer invents a unit.
+  // The shipped `suffix = '%'` default printed every unlabeled count as a
+  // percent — the launch-count scene rendered "+337%" while the VO said
+  // "337 launches". A finance audience reads a unit error as spin; the
+  // fallback is now the PLAIN COUNT, and a caller that wants a percent
+  // passes suffix explicitly (or, better, a verbatim valueLabel).
+  const { x, y, w, rowH, label, value, maxV, p, tone = 'up', suffix } = opts;
   const growE = easeOutQuad(clamp01(p / 0.55));
   const overshoot = easeOutBack(clamp01(p / 0.7));
   // P2-22: the visible minimum fill rises 30 → 46px — a small bar reads as
@@ -1084,14 +1106,21 @@ export function barRow(
     impactRing(ctx, x + (value / maxV) * w, by + 15, opts.t as number, opts.landT as number, 60, 1, c);
   }
   // value text — P2-22: bound to the DRAWN cap (fillW), never floating;
-  // the bar's own valueLabel ("$15B") overrides the computed "+N%" when
+  // the bar's own valueLabel ("$15B") overrides the computed label when
   // the beat declares one. R2-FLAW-F20: the numeral rides the 40px READ
   // band — the 34px tags were the "small value tags" the audit convicted.
+  // U1 (A1): explicit valueLabel > explicit suffix > PLAIN COUNT. A percent
+  // sign is only ever printed because the beat ASKED for one; counts keep
+  // their unit ("299 launches"), never a silent "%" swap.
   const isGold = tone === 'gold';
+  const valueText = opts.valueLabel
+    ?? (suffix
+      ? `${suffix === '%' && value >= 0 ? '+' : ''}${value}${suffix}`
+      : value.toLocaleString('en-US'));
   setFont(ctx, Math.max(TYPE_FLOOR, 40), 700);
   ctx.fillStyle = isGold ? PALETTE.goldDeep : muted ? PALETTE.ink : c;
   ctx.textAlign = 'left';
-  ctx.fillText(opts.valueLabel ?? `+${value}${suffix}`, x + bw + 18, by + 25);
+  ctx.fillText(valueText, x + bw + 18, by + 25);
   // optional tag chip
   if (opts.tag) {
     const ap = clamp01((p - 0.5) / 0.4);

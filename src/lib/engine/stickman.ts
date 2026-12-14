@@ -943,8 +943,19 @@ export class Stickman {
     const sL = sample(ph);        // the LEFT leg's cycle
     const sR = sample(ph + 0.5);  // the RIGHT leg, half a cycle behind
     const S = speed;
+    // U5 (review Part 2 A6 — THE PLANTED WALK): the swing lift caps at the
+    // keyed amplitude (17) — and at hero rigs (armAmpOverride < 1, the
+    // compact walk) the lift caps at 9, because a full 17-unit lift at a
+    // 2.4× figure reads as a HOP. The pelvis then anchors to the PLANTED
+    // leg's reach and the keyed root term rides at HALF amplitude: the
+    // shipped full ±12/±18 root could raise the pelvis ABOVE the stance
+    // leg's reach — the stance foot's own plant broke and both feet left
+    // the floor (the airborne-stride frames). Half amplitude keeps the
+    // key read (low at contact, tall at pass) while the plant holds.
+    const liftCap = armAmpOverride !== undefined && armAmpOverride < 1 ? 9 : 17;
+    const liftL = Math.min(sL.lift * S, liftCap);
+    const liftR = Math.min(sR.lift * S, liftCap);
     const lLU = sL.lu, lLL = sL.ll, rLU = sR.lu, rLL = sR.ll;
-    const liftL = sL.lift * S, liftR = sR.lift * S;
     // GROUND-ANCHORED pelvis (unchanged math): rootY = the stance leg's
     // vertical reach; the swing lift keeps the airborne leg out of
     // contention. The keyed `root` rides ON TOP (the DOWN sink past the
@@ -952,7 +963,10 @@ export class Stickman {
     const U = 54, L = 50; // the v2 rig (5.1 heads)
     const reachL = Math.cos(lLU * D2R) * U + Math.cos(lLL * D2R) * L - liftL;
     const reachR = Math.cos(rLU * D2R) * U + Math.cos(rLL * D2R) * L - liftR;
-    const rootY = (U + L) - Math.max(reachL, reachR) + sL.root * S;
+    // U5: the pelvis anchors to the PLANT (the taller reach = the leg on
+    // the ground); the keyed root rides at half amplitude (see above).
+    const plant = Math.max(reachL, reachR);
+    const rootY = (U + L) - plant + sL.root * S * 0.5;
     // CONTRALATERAL arms — the same-side arm OPPOSES the same-side leg
     // (the analytic cycle coupled them ipsilaterally: an anatomy bug).
     // P1 (Verdict report — ARMS ANSWER THE LEGS): swing amplitude rises to

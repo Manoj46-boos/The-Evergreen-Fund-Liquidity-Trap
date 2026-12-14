@@ -30,7 +30,7 @@ import { wrapText, sourceTag } from './charts';
 import { Stickman, POSES, blendPose, walkIn, accentFire } from './stickman';
 import { drawStickmanV2, drawHost, talkAt } from './stickman-v2';
 import { walkStrike, expressionPose, expressionBodyOf } from './scenes-host';
-import { registerRect, registerText, declareHostContact, declareHostVerb } from './collision';
+import { registerRect, registerText, declareHostContact, declareHostVerb, figureRailFor } from './collision';
 import { registerFigure } from './scale-law';
 import { registerHeroObject } from './composition';
 import { beatExpressionOf } from './scene-context';
@@ -40,6 +40,27 @@ function bg(g: SceneCtx, opts: { strength?: number; furniture?: boolean; plate?:
   const { strength = 0.9, furniture = true, plate } = opts;
   paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone, g.walkPhase);
   scenePlate(g.ctx, g.W, g.H, plate ?? g.chapterTone ?? 'up', strength, undefined, { furniture, arch: chapterArch(g.chapterIdx) });
+}
+
+// ── U2 (review Part 3 — THE TWO-BONE IK GRIP) ────────────────────────────────
+// Analytic two-bone arm solve for PROP ATTACHMENT (the host's cane in the
+// walk-in staging, the oddsSpread floor marker): returns upper/lower arm
+// angles in DEGREES such that the wrist lands exactly on (tx,ty) — clamped
+// to 2px short of full extension so the elbow keeps a visible bend (the
+// "ease everything / no rubber arms" law). sx,sy = the SHOULDER site;
+// U,L = upper/lower bone lengths; bend = +1 (elbow back) / -1 (elbow forward).
+// The rig's own contact solver (stickman-v2 armIk) stays the authority for
+// BODY-TO-DATA contact; armIk2 serves the props the solver does not own.
+export function armIk2(
+  sx: number, sy: number, tx: number, ty: number, U: number, L: number, bend: number
+): { aU: number; aL: number } {
+  const d = Math.max(12, Math.min(U + L - 2, Math.hypot(tx - sx, ty - sy)));
+  const base = Math.atan2(tx - sx, ty - sy);
+  const A = Math.acos(Math.max(-1, Math.min(1, (U * U + d * d - L * L) / (2 * U * d))));
+  const aU = base + bend * A;
+  const ex = sx + Math.sin(aU) * U;
+  const ey = sy + Math.cos(aU) * U;
+  return { aU: (aU * 180) / Math.PI, aL: (Math.atan2(tx - ex, ty - ey) * 180) / Math.PI };
 }
 
 // ── U1/U3/U7 (STANDARD MARKET VISUAL REVIEW) — THE COMPANION-HOST STAGING ──
@@ -88,6 +109,12 @@ function financeHost(
     /** A-4 (the rope haul): the pull's strain — the body leans back into
      *  the rope (lean + rootY terms, sine-ramped by the scene). */
     leanBack?: number;
+    /** U2 (the plane rule, navGap): contact stagings whose touch target is
+     *  a BASE-PLANE object (the navGap towers) draw with parallax FALSE —
+     *  the foreground differential drifts the solved hand off the edge
+     *  under the camera push (the same rule trioConverge/statCards
+     *  certify). Default true (the certified register). */
+    parallax?: boolean;
     /** PROGRAM C-4 (KEYED IDLE BEHAVIORS — THE DATA FAMILY'S BEHAVIOR):
      *  a scene-space point on the chart card's edge — on every CONTENT
      *  word accent the near hand taps that edge (the presenter marking his
@@ -179,7 +206,7 @@ function financeHost(
     // An explicit caller faceScale (the reaction close-ups) wins.
     faceScale: opts.faceScale ?? feedFaceScale(scale),
     pointAt: opts.pointAt,
-    parallax: true,
+    parallax: opts.parallax ?? true,
   }, opts.seed);
   if ((opts.contact ?? tapContact) && opts.declareId) declareHostContact(opts.declareId);
 }
@@ -1270,7 +1297,14 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       const nearEdge = framing === 0
         ? { x: rowLeft + 2, y: top + 160, w: 24, h: 280 }
         : { x: rowRight - 26, y: top + 160, w: 24, h: 280 };
-      financeHost(g, framing === 0 ? rowRight - 10 : rowLeft + 10, H * 0.65, 1.6, { // F-11 FIX (full-res verified): the head band crossed the neighbour column's label at ±100 (crop at 5:36) — the host anchors ON the expanded card's near edge (the designed lean, contact declared): head 1380-1480 clears the ELTIF label (1500+)
+      // U3 (review Part 2 A3 + Part 3 U3 — THE OCCLUSION LAW): the host rail
+      // derives from the ROW's own rect through figureRailFor — one envelope
+      // (100px × rig) outside the near edge, clamped to the frame law. The
+      // shipped ternary put framing 0's host ON the row's last column (the
+      // "torso covering the ELTIF column edge" frames); the rail law ends
+      // the class for both framings.
+      const hostX = figureRailFor([{ x: rowLeft, w: rowRight - rowLeft }], W, 1.6, framing === 0 ? 'L' : 'R');
+      financeHost(g, hostX, H * 0.65, 1.6, { // F-11: the host anchors BESIDE the row's near edge — figure and matrix each own their plane
         seed: 6.1 + framing * 0.9,
         gesture: 'present',
         glanceBias: framing === 0 ? 0.9 : -0.9,
@@ -1924,6 +1958,24 @@ export function caseFilesScene(g: SceneCtx): void {
       lines.slice(0, 2).forEach((ln, li) => ctx.fillText(ln, cx0 + 36, 470 + 128 + li * 42));
       ctx.restore();
     });
+    // U13 (review Part 2 A7 — THE VACATED HALF NEVER EMPTIES): when the
+    // read-out grid runs a single hero cell, the freed right band lands
+    // the case's OWN filing provenance as a date-stamp chip (the tag the
+    // dossier prints) — the frame never reads as a half-slid layout.
+    if (shownStats.length === 1) {
+      const stampTxt = `SEC FILING · ${shownStats[0].tag}`;
+      const eS = easeOutCubic(clamp01((t - 1100) / 600));
+      if (eS > 0) {
+        ctx.save();
+        ctx.globalAlpha = eS;
+        const stampW = chipWidth(ctx, stampTxt, { size: LABEL_FLOOR, padX: 22 });
+        const stX = Math.min(gridX + cellW + 80, W - 180 - stampW);
+        chip(ctx, stampTxt, stX, 540, {
+          bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.6), size: LABEL_FLOOR, iconDot: PALETTE.goldDisplay,
+        });
+        ctx.restore();
+      }
+    }
     // U12: the freed band under the centered grid — the case's own sourcing
     // line (the read-out framing cites its evidence like the dossier does).
     {
@@ -2117,10 +2169,23 @@ export function caseFilesScene(g: SceneCtx): void {
     // lands on the card's near edge (reach 118px < 232).
     // R2 (R6 — THE STAGING LAW): the anchor comes from theme.standClear —
     // the figure never shares a rect with the dossier.
-    financeHost(g, mirrored ? standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'l') : standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'r'), H * 0.65, 1.7, { // P5 scoped to the audit rail only: the caseFiles mirrored card (440) sits too close for the 280 clamp — its certified 210 anchor never edge-flagged in the pristine sweep
+    // U13 (review Part 2 A7 — THE STAGING LAW): the standClear anchor
+    // clamps to the camera-safe band (the report's formula: 70px frame
+    // margin + the 100px/rig body envelope, both sides) — the mirrored
+    // rail's 210 anchor rode the exit camera to x≈-13 (the half-cropped
+    // figure at the left edge), and the A rail's 1710 clipped at the
+    // right under the same push. The clamp never crosses the card edge
+    // it clears (checked against cardLeft/cardRight below).
+    const camLo = 70 + 100 * 1.7, camHi = W - 70 - 100 * 1.7;
+    const rawHostX = mirrored
+      ? standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'l')
+      : standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'r');
+    const hostX13 = Math.max(camLo, Math.min(camHi, rawHostX));
+    financeHost(g, hostX13, H * 0.65, 1.7, { // P5 scoped to the audit rail only: the caseFiles mirrored card (440) sits too close for the 280 clamp — its certified 210 anchor never edge-flagged in the pristine sweep
       seed: 8.9 + framing * 0.7,
       gesture: 'present',
       glanceBias: mirrored ? 0.9 : -0.9,
+      look: 0, // U13: the operator faces CAMERA at the rails — never the back-turned read
       contact: { x: mirrored ? cardLeft + 2 : cardRight + 2, y: top + 400, hand: 'palm', easeAt: 800 }, // F-16: the palm target drops below the tag-chip band — the arm never sweeps the chips
       declareId: 'caseFiles:dossierEdge',
       label: 'dossier-host',
@@ -2259,14 +2324,19 @@ export function navGapScene(g: SceneCtx): void {
     roundRect(ctx, -tw / 2, -h100 * e1, tw, h100 * e1, 10);
     ctx.fill();
     ctx.restore();
-    // R2-FLAW-F33: the tower name moves to the tower's LEFT (right-aligned
-    // at the bar's edge) — the mounted host at stage ≥ 5 stands ON the bar
-    // and his head band covered the centered top label.
-    setFont(ctx, 72, 700, FONT_DISPLAY);
+    // U2 (review Part 2 A2 — THE OUTSIDE GRIP): the name returns to its
+    // natural home CENTERED ABOVE the tower — the mounted-host occlusion
+    // that forced it to the side is gone (the host now stands OUTSIDE the
+    // towers and grips the edge, so the band over the tower top is free).
+    setFont(ctx, 64, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldDisplay;
-    ctx.textAlign = 'right';
+    ctx.textAlign = 'center';
     ctx.globalAlpha = e1;
-    ctx.fillText('NAV 100', nx - 16, baseY - h100 * e1 - 26);
+    // U2 layout law: name (−58) above caption (−20) above the tower top —
+    // the name's band clears the HYPOTHETICAL chip row (bottom ≈296) by
+    // 20px, the caption clears the name by 7px, the tower clears the
+    // caption by 20px. No band stacks into the chip row.
+    ctx.fillText('NAV 100', nx + tw / 2, baseY - h100 * e1 - 58);
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
     // P3 (caption-over-tower fix): the caption block MOVED to after both
@@ -2286,33 +2356,31 @@ export function navGapScene(g: SceneCtx): void {
     roundRect(ctx, -tw / 2, -h90 * e2, tw, h90 * e2, 10);
     ctx.fill();
     ctx.restore();
-    // P3: captions AFTER both towers, in ink each tower can carry.
+    // P3 + U2: captions AFTER both towers — and now ABOVE the panel tops
+    // (the review's exact fix: labels riding a tower's lower face read as
+    // baked-in panel art; labels in the air above the panel read as
+    // annotations the presenter names). Each caption registers its own
+    // band — no documented exceptions remain.
     if (e1 >= 1) {
       ctx.save();
       ctx.globalAlpha = Math.min(e1, e2) * 0.95;
       setFont(ctx, LABEL_FLOOR, 600);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#101B33';
-      registerText('navgap:paid', nx + 14, baseY - 92, 150, 34);
-      ctx.fillText('what you paid', nx + tw / 2, baseY - 52);
       ctx.fillStyle = PALETTE.ink;
-      // NOTE: the 'worth' caption stays unregistered BY DOCUMENTED EXCEPTION —
-      // the declared navGap:gapBand contact zone (the mounted host's pointing
-      // band) spans the economic tower's face, so a text rect here would
-      // collide with the hand-dwell gate, not with real ink.
-      ctx.fillText('what it\u2019s worth', ex + tw / 2, baseY - 52);
+      registerText('navgap:paid', nx + tw / 2 - 110, baseY - h100 - 48, 220, 34);
+      ctx.fillText('what you paid', nx + tw / 2, baseY - h100 - 20);
+      registerText('navgap:worth', ex + tw / 2 - 110, baseY - h90 - 48, 220, 34);
+      ctx.fillText('what it\u2019s worth', ex + tw / 2, baseY - h90 - 20);
       ctx.textAlign = 'left';
       ctx.restore();
     }
-    setFont(ctx, 72, 700, FONT_DISPLAY);
+    setFont(ctx, 64, 700, FONT_DISPLAY);
     ctx.fillStyle = '#8FB4E4';
-    ctx.textAlign = 'right';
+    ctx.textAlign = 'center';
     ctx.globalAlpha = e2;
-    // 100-JUDGE AUDIT (defect D-12 — THE HOST OCCLUDES THE DATA): the
-    // label centered under the tower ran 200px RIGHT of it — into the
-    // host column. Right-aligned to the tower's own right edge keeps the
-    // name ON the object it names.
-    ctx.fillText('ECONOMIC 90', ex + tw, baseY - h90 * e2 - 26);
+    // U2: the steel tower's name joins the centered-above law (same reason
+    // as NAV 100 — the occluding mount is gone, the top band is free).
+    ctx.fillText('ECONOMIC 90', ex + tw / 2, baseY - h90 * e2 - 58);
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
     // the gap band
@@ -2328,20 +2396,47 @@ export function navGapScene(g: SceneCtx): void {
       ctx.lineTo(ex - 20, baseY - h90);
       ctx.stroke();
       ctx.setLineDash([]);
-      setFont(ctx, LABEL_FLOOR, 700);
+      // U2: the gap label now lives INSIDE the gap band at every hypothetical
+      // stage — the mount that used to own this band is gone, and the band
+      // between the towers is exactly where the sentence means. Centered,
+      // shrunk to fit the measured band, above the dashed measure line.
+      const gapLabel = 'THE GAP = WHO BEARS IT';
+      const bandW = (ex - 20) - (nx + tw + 30);
+      let labelSize = LABEL_FLOOR;
+      setFont(ctx, labelSize, 700);
+      while (labelSize > 22 && ctx.measureText(gapLabel).width > bandW - 30) {
+        labelSize -= 2;
+        setFont(ctx, labelSize, 700);
+      }
       ctx.fillStyle = PALETTE.downVivid;
-      // D-12 companion: the tower name right-aligns to the economic tower
-      // (the host's column), so the chip lifts one ROW above the name —
-      // the two annotations own separate bands instead of overprinting.
-      // R2-FLAW-F33: the label keeps the −96 row (clear of the top chip band)
-      // but LEFT-ALIGNS to the NAV tower — the shipped slot at nx+tw+46 ran
-      // its 420px width INTO the right-aligned ECONOMIC 90's horizontal run
-      // (910..1280). From nx the two labels own separate columns, and the
-      // vertical proximity stops mattering.
-      // the label yields to the mount staging (stage ≥ 5): the gap is then
-      // DEMONSTRATED by the mounted host and his arrow — the argument is
-      // already on screen and the frame carries no free band for the type.
-      if (stage < 5) ctx.fillText('THE GAP = WHO BEARS IT', nx, baseY - h90 - 96);
+      ctx.textAlign = 'center';
+      ctx.fillText(gapLabel, (nx + tw + 30 + ex - 20) / 2, baseY - h90 - 12);
+      ctx.textAlign = 'left';
+      // U2 — THE BRACKET ARROW: the markdown measure hugs the steel tower's
+      // LEFT edge (from the 100 line down to the 90 top) — a dimension
+      // bracket, never a line through the figure (the old hand-anchored
+      // arrow pierced the mounted host's legs; the host is now far left of
+      // this band and the arrow touches only the tower).
+      const arrX = ex - 10;
+      const arrA = easeOutCubic(clamp01((t - 2200) / 600));
+      if (arrA > 0) {
+        const y0 = baseY - h100;
+        const y1 = lerp(y0, baseY - h90, arrA);
+        ctx.strokeStyle = PALETTE.downVivid;
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(arrX, y0);
+        ctx.lineTo(arrX, y1);
+        ctx.stroke();
+        if (arrA > 0.75) {
+          ctx.beginPath();
+          ctx.moveTo(arrX - 14, y1 - 16);
+          ctx.lineTo(arrX, y1);
+          ctx.lineTo(arrX + 14, y1 - 16);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
     // the flow captions — moved to the top chip row (right of the
@@ -2368,90 +2463,46 @@ export function navGapScene(g: SceneCtx): void {
       });
       ctx.restore();
     }
-    // ── 100-JUDGE VISUAL AUDIT (action A-3 — THE MOUNT): the host stands ON
-    // the 100 bar. The shipped staging parked him RIGHT of the economic
-    // tower (the D-12 fix); A-3 goes further — the figure MOUNTS the brass
-    // tower itself: he walks the approach below the bar (160→nx−170, on the
-    // ground line), then steps UP onto a face-ledge at 42% of the tower's
-    // height (a drawn brass step ON the bar's front face). From the ledge
-    // his near hand POINTS DOWN INTO the gap, and the gap ARROW grows from
-    // his fingertip — the annotation becomes his prop (the fired-by
-    // grammar). Head band: ledge 634 − apex 205 = 429 — clears the
-    // hypothetical chip row (322) by ~107px; figure 258·0.85 = 20.3% of
-    // frame height — inside the subject tier. Contact + arrow declared.
-    const mountP = easeOutCubic(clamp01((t - 1400) / 900));
-    const ledgeX = nx + pullX * 0.5 + tw * 0.5;
-    const ledgeY = baseY - h100 * 0.42;
-    const approachX = nx - 175;
-    // the LEDGE — the drawn brass step ON the bar's face the host stands on
+    // ── U2 (review Part 2 A2 + Part 3 U2 — THE OUTSIDE GRIP) ──────────────────
+    // The shipped staging MOUNTED the host on the brass tower (a face-ledge
+    // inside the tower band): head and shoulders poked out of the gold panel
+    // like a bad green-screen, and the gap arrow pierced his legs — a
+    // compositing read on the film's core mechanism scene. The premium
+    // staging: the host stands ON THE GROUND, fully OUTSIDE the towers, and
+    // his near hand FIST-GRIPS the brass tower's left edge (the rig's own
+    // two-bone contact solver lands the grip ON the edge — the same IK law
+    // the report's armIk2 sketch asks for). The pull reads as HIS pull: the
+    // grip target tracks the tower as pullP hauls it left, and the body
+    // leans into the haul. "He pulls the gap open from its edge."
     {
-      const le = easeOutCubic(clamp01((t - 1250) / 450));
-      if (le > 0) {
-        ctx.save();
-        ctx.globalAlpha = le;
-        ctx.fillStyle = PALETTE.goldDeep;
-        roundRect(ctx, ledgeX - 66, ledgeY - 6, 132, 16, 6);
-        ctx.fill();
-        ctx.fillStyle = PALETTE.goldDisplay;
-        roundRect(ctx, ledgeX - 66, ledgeY - 10, 132, 8, 4);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-    registerRect('navGap:ledge', ledgeX - 66, ledgeY - 10, 132, 20);
-    declareHostContact('navGap:ledge');
-    // A-5: the hand's OWN object — the gap band the mounted host points
-    // down into (the dashed measure + his arrow live here). Registered as
-    // contact-class and declared so the hand-dwell gate verifies the
-    // pointing hand INSIDE the gap.
-    const gapBX = nx + tw - 40, gapBY = baseY - h90 - 30;
-    const gapBW = (ex + tw + pullX) - gapBX, gapBH = baseY - gapBY;
-    registerRect('navGap:gapBand', gapBX, gapBY, gapBW, gapBH, 'contact');
-    declareHostContact('navGap:gapBand');
-    // R2-FLAW-F33: the point target moves to the tower's RIGHT EDGE band
-    // (the shipped +58 put the fingertip inside the gap band the arrow
-    // then drew THROUGH the shifted body). The arrow drops from BELOW the
-    // fingertip into the gap — never across the figure.
-    const mountHand = { x: nx + tw + 18, y: baseY - h90 + 40, hand: 'point' as const, easeAt: 2300 };
-    // U7/P2-19: the mount figure reads as a PERSON — rig 0.85 (the miniature
-    // the audit convicted: a glitch inside the tower) rises to 1.3. The
-    // ledge and the gap arrow follow the same stage coordinates.
-    financeHost(g, 0, 0, 1.3, {
-      seed: 9.4,
-      gesture: 'present',
-      glanceBias: -0.9,
-      contact: mountHand,
-      declareId: 'navGap:ledge',
-      label: 'mount-host',
-      hostBody: true,
-      stageX: lerp(walkIn(Math.min(t, 1300), 160, approachX, 1300, undefined, 0.85, 9).x, ledgeX, mountP),
-      stageGroundY: lerp(H * 0.66, ledgeY, mountP),
-      stageWalk: t < 1300 || (t >= 1400 && t < 2300),
-    });
-    // THE GAP ARROW — anchored to the mounted host's fingertip (his prop):
-    // from the hand the coral arrow drops down-right INTO the gap band.
-    // U7: the tip anchors to the CONTACT TARGET (the solver's own point) —
-    // the rig rise to 1.3 moves the solved hand; the arrow follows it.
-    if (mountP > 0.85) {
-      const tipX = mountHand.x, tipY = mountHand.y; // the solved fingertip ≈ the contact target
-      ctx.save();
-      ctx.globalAlpha = easeOutCubic(clamp01((t - 2400) / 500)) * 0.95;
-      ctx.strokeStyle = PALETTE.downVivid;
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      // R2-FLAW-F33: the arrow starts BELOW the fingertip (his prop, not
-      // his extension) and drops INTO the gap band — it can never cross
-      // the figure that holds it.
-      ctx.beginPath();
-      ctx.moveTo(tipX + 6, tipY + 42);
-      ctx.lineTo(tipX + 116, tipY + 116);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(tipX + 116 - 26, tipY + 116 - 22);
-      ctx.lineTo(tipX + 116, tipY + 116);
-      ctx.lineTo(tipX + 116 - 30, tipY + 116 + 4);
-      ctx.stroke();
-      ctx.restore();
+      const grabX = nx + 14;                      // ON the brass edge (rides the pull; the mitt glyph draws ~8px left of the wrist — 14px deep reads planted)
+      const grabY = baseY - h100 * 0.55 - 12;
+      // rail: one natural arm-reach left of the edge (rig 1.3 arm reach
+      // ≈ 113·1.3 — the solver's root-step covers the residual; the body
+      // core stays clear of the tower band at every pull state).
+      const railX = W * 0.30 - tw / 2 - 105;
+      registerRect('navGap:towerEdge', nx + 2, grabY - 34, 14, 68);
+      declareHostContact('navGap:towerEdge');
+      // the gap band stays registered as the ARROW/label zone (the bracket
+      // arrow + centered label live here; no host contact declared — the
+      // figure never enters it).
+      const gapBX = nx + tw - 40, gapBY = baseY - h90 - 30;
+      const gapBW = (ex + tw + pullX) - gapBX, gapBH = baseY - gapBY;
+      registerRect('navGap:gapBand', gapBX, gapBY, gapBW, gapBH);
+      financeHost(g, 0, 0, 1.3, {
+        seed: 9.4,
+        gesture: 'present',
+        glanceBias: -0.9,
+        contact: { x: grabX, y: grabY, hand: 'fist' as const, easeAt: 2300 },
+        declareId: 'navGap:towerEdge',
+        label: 'grip-host',
+        hostBody: true,
+        parallax: false,                            // the plane rule: the grip target is base-plane
+        leanBack: -0.7 * pullP,                     // the haul strain
+        stageX: walkIn(Math.min(t, 1300), 160, railX, 1300, undefined, 0.85, 9).x,
+        stageGroundY: H * 0.66,
+        stageWalk: t < 1300,
+      });
     }
   } else {
     // ── the governance / methodology stages ──
@@ -3008,6 +3059,17 @@ export function auditChecklistScene(g: SceneCtx): void {
       chip(ctx, 'SCREENSHOT THIS — IT FORCES THE FUTURE INTO THE DECISION', W / 2 - 520, H * 0.625, {
         bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.75), size: LABEL_FLOOR, iconDot: PALETTE.goldDisplay,
       });
+      // U7 (review Part 3 U7 — THE HOST QUESTION): the report's own line
+      // becomes the payoff beat's second chip — the question the whole
+      // chapter was building ("Which one would your fund fail?") lands on
+      // the screenshot frame, one row below, where the host presents it.
+      const fqE = clamp01((t - 2200) / 600);
+      if (fqE > 0) {
+        ctx.globalAlpha = se * fqE;
+        chip(ctx, 'WHICH ONE WOULD YOUR FUND FAIL?', W / 2 - 380, H * 0.625 + 62, {
+          bg: PALETTE.chipBg, fg: PALETTE.downVivid, border: rgba(PALETTE.down, 0.7), size: LABEL_FLOOR, iconDot: PALETTE.down,
+        });
+      }
       ctx.restore();
     }
     return;
@@ -3038,6 +3100,17 @@ export function auditChecklistScene(g: SceneCtx): void {
       } else {
         ctx.fillStyle = rgba(PALETTE.track, 0.5);
         roundRect(ctx, railX, y + 4, railW, rowH - 16, 18);
+        ctx.fill();
+      }
+      // U7 (review Part 2 A12 + Part 3 U7 — THE STRIP FILLS): every ANSWERED
+      // question leaves its gold mark — a 4px brass fill rides each answered
+      // pill's bottom edge, so the rail is a visible progress state machine:
+      // one new gold segment per question (a visible state change every
+      // question, the monotony-block antidote), not eight static pills.
+      if (i < q || (active && q >= 0)) {
+        ctx.fillStyle = rgba(PALETTE.gold, 0.9);
+        const fillW = (railW - 56) * (active ? 1 : 1);
+        roundRect(ctx, railX + 28, y + 4 + (rowH - 16) - 10, Math.max(24, fillW), 4, 2);
         ctx.fill();
       }
       setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
@@ -3195,12 +3268,40 @@ export function auditChecklistScene(g: SceneCtx): void {
         ctx.restore();
       }
     }
-    // U-10 RE-HOOK (b): the eight-question progress strip at the chapter's
-    // midpoint (Q4) — the screenshot moment previews as a compact tick strip
-    // in the verified-clear band between the title rule (252) and the card
-    // top (302), then re-deals in full at the words beat. Duration-preserving.
+    // U-10 RE-HOOK (b) + U7 (review Part 2 A12 + Part 3 U7 — THE BLOCK
+    // BREAKER): the Q4 beat's strip band now opens with the HALF-WAY STAMP
+    // — the brass slam + impact ring (the stampCard grammar) in the
+    // verified-clear band between the title rule (252) and the card top
+    // (302) — for the beat's first 2.4s, then it yields to the compact
+    // 1-8 preview ticks. The film's payoff chapter gets its pattern
+    // interrupt at the exact mid-chapter seam, without touching the edit
+    // timing (duration-preserving).
     if (q === 3) {
-      const pvE = clamp01((t - 1500) / 700);
+      const stP = clamp01((t - 200) / 380);
+      const stOut = clamp01((t - 2400) / 500);
+      if (stP > 0 && stOut < 1) {
+        const slam = slamStrike(t - 580, 1.1);
+        ctx.save();
+        ctx.globalAlpha = Math.min(stP, 1 - stOut) * 0.97;
+        ctx.translate(W / 2, 278);
+        ctx.rotate(-0.03);
+        ctx.scale(1 + 0.06 * slam, 1 - 0.07 * slam);
+        ctx.fillStyle = '#1E2E52';
+        roundRect(ctx, -312, -34, 624, 68, 18);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = PALETTE.gold;
+        roundRect(ctx, -312, -34, 624, 68, 18);
+        ctx.stroke();
+        setFont(ctx, 34, 700, FONT_DISPLAY);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = PALETTE.goldDisplay;
+        ctx.fillText('HALF-WAY — SCREENSHOT THIS', 0, 12);
+        ctx.textAlign = 'left';
+        ctx.restore();
+        impactRing(ctx, W / 2, 278, t, 580, 110, 1);
+      }
+      const pvE = clamp01((t - 2400) / 700);
       if (pvE > 0) {
         AUDIT_QS.forEach((qa2, i2) => {
           const px2 = qx + 48 + i2 * 56;

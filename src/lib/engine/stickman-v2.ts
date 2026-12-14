@@ -28,6 +28,7 @@ import { PALETTE, rgba, roundRect, hexLerp, STROKE, feedFaceScale } from './them
 import { clamp, clamp01, hash01, easeOutCubic } from './easing';
 import { registerRect, registerFigure, guardTexts, guardContactIds } from './collision';
 import { camState } from './effects';
+import { accentPulse } from './stickman'; // U6: the accent envelope drives the body squash
 import { AMP, INK } from './perception';
 // PHASE 3 COMPOSITION (Visual Audit — Composition & value): subject
 // figures self-measure their drawn bbox and register the frame-area
@@ -125,8 +126,28 @@ export function drawHost(
 ): void {
   const o = { ...opts } as Parameters<typeof drawStickmanV2>[5];
   o.scarf = o.scarf ?? HOST_COSTUME.scarf;
+  // U6 (review Part 3 — THE COSTUME LAW): the brass lapel pin is PERMANENT
+  // — the one distinguishing element that survives 320px is the egg-head +
+  // glasses; the pin is the second, worn at every rig (callers may still
+  // opt out for compositions whose chest is occupied).
+  o.pin = o.pin ?? true;
   if (o.variant === undefined && o.headStyle === undefined) {
     o.headStyle = HOST_COSTUME.headStyle;
+  }
+  // U6 — THE BODY ANSWERS THE ACCENT: on every content-word strike the
+  // whole figure squashes ≤2.2% vertically about the GROUND contact (the
+  // volume-preserving compress the bars/landings already carry — on the
+  // CHARACTER it was missing entirely, the "rigid tweened presenter" read).
+  // Pure f(beatT, wordTimes) — scrub-safe.
+  if (o.wordTimes && o.wordTexts && o.beatT !== undefined) {
+    const sq = 1 - 0.022 * accentPulse(o.beatT, o.wordTimes, o.wordTexts);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(2 - sq, sq);
+    ctx.translate(-x, -y);
+    drawStickmanV2(ctx, x, y, scale, t, o, seed);
+    ctx.restore();
+    return;
   }
   drawStickmanV2(ctx, x, y, scale, t, o, seed);
 }
@@ -1194,7 +1215,13 @@ export function handGlyph(
   ctx.translate(x + Math.sin(a) * s * 0.4, y + Math.cos(a) * s * 0.4);
   ctx.rotate(a);
   ctx.beginPath();
-  roundRect(ctx, -s * 0.65, -s * 0.46, s * 1.3, s * 0.98, s * 0.44);
+  // U6 (review Part 2 A13 — THE MITTEN, FEED-SCALE): the palm mass ran
+  // 1.3s × 0.98s — at feed scale the two hands read as white BUBBLES over
+  // the navy suit. The mass scales to 0.82 (1.07s × 0.80s — the report's
+  // exact factor) and gains a 2.5px ink outline so the hand reads as a
+  // DRAWN glyph with a contour, not a floating balloon.
+  const mw = s * 1.3 * 0.82, mh = s * 0.98 * 0.82;
+  roundRect(ctx, -mw / 2, -mh / 2, mw, mh, s * 0.44 * 0.82);
   ctx.restore();
   // PHASE-5 (D-09 — ARTICULATION): at close-up rig scales (host 2.65,
   // cast 1.45+) the plain capsule silhouette reads as a lemon. Three
@@ -1228,6 +1255,11 @@ export function handGlyph(
   }
   ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
   ctx.fill();
+  // U6: the mitten's ink contour — a 2.5px outline (was no stroke: the
+  // ivory mass read as a bubble over the navy suit at feed scale).
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(10,23,48,0.85)';
+  ctx.stroke();
   return;
 }
 
@@ -2191,7 +2223,11 @@ export function drawStickmanV2(
   // past-current-foot at 0.4 alpha. Fires only when the caller passes
   // legSmear (the run's flight window / mid-stride events) — walks keep
   // their planted-foot clarity, runs read as velocity.
-  if ((r.legSmear ?? 0) > 0.12) {
+  // U5 (review Part 2 A6 — THE SMEAR CALM): the echo calms one register
+  // (0.30/0.20 → 0.22/0.14 — the shipped alpha read as a pale cloud on
+  // stills) and the whole channel SKIPS at hero rigs (> 1.8): a white
+  // cloud on a close-up reads as a rendering stain, not velocity.
+  if ((r.legSmear ?? 0) > 0.12 && scale <= 1.8) {
     const lsm = clamp01(r.legSmear ?? 0);
     const aU4 = pose.rLU * D2R;
     const aL4 = pose.rLL * D2R;
@@ -2215,7 +2251,7 @@ export function drawStickmanV2(
     const nl = Math.hypot(nxs, nys) || 1;
     for (const k of [-1, 0, 1]) {
       const off = k * 11;
-      ctx.globalAlpha = alpha * (k === 0 ? 0.30 : 0.20) * lsm;
+      ctx.globalAlpha = alpha * (k === 0 ? 0.22 : 0.14) * lsm;
       taper(ctx,
         fpx + nxs / nl * off, fpy + nys / nl * off,
         fex + (fex - fpx) * 0.10 + nxs / nl * off, fey + (fey - fpy) * 0.10 + nys / nl * off,
@@ -2227,7 +2263,9 @@ export function drawStickmanV2(
   // PANEL-12 / P2-5 (report §14.5) — CONTACT DUST on foot-plant. Three
   // motes per plant, 200ms life, shadow-color at 0.25 alpha, keyed to the
   // walk phase (pure function of t — the ground participates in the walk).
-  if (r.walkPhase !== undefined) {
+  // U5: the dust skips at hero rigs (> 1.8) — foot-dust on a close-up
+  // reads as a stain the encoder left, not as contact.
+  if (r.walkPhase !== undefined && scale <= 1.8) {
     for (const c of [0, 0.5]) {
       const age = (((r.walkPhase - c) % 1) + 1) % 1;
       if (age >= 0.12) continue;
@@ -2478,9 +2516,9 @@ export function drawStickmanV2(
           const shift = r.pinShift;
           const pinX = psX + (shift ? shift[0] : -14.4);
           const pinY = psY + (shift ? shift[1] : -4.4);
-          const ringR = Math.max(4.0, 10 / scale);
+          const ringR = Math.max(5.5, 12 / scale); // U6: the 12px screen floor — the pin reads at 320px
           const holeR = ringR * 0.28;
-          const slashW = Math.max(3.3, 8 / scale);
+          const slashW = Math.max(4.0, 9.5 / scale);
           ctx.save();
           ctx.strokeStyle = PALETTE.gold;
           ctx.lineCap = 'round';
@@ -2961,7 +2999,31 @@ export function drawStickmanV2(
     }
     ctx.restore();
   }
-  const hand = limb2(ctx, neckX + 4 + Math.sin(shT) * 4, neckY + 3 - Math.sin(shT) * 9 + shDrop, pose.rAU, pose.rAL, U_ARM, L_ARM, INK.armNear[0], INK.armNear[1], INK.armNear[2], nearArmCol, 0, 0.92); // iter-3: elbow mass
+  // U6 (review Part 3 — THE ANTICIPATION RECOIL): a count hand COILS as it
+  // extends — on the 140ms window after a count word's onset (one/two/…)
+  // the near arm pulls back 9° and releases (the report's "2-frame recoil
+  // before count gestures" — the animation-principle anticipation the
+  // genre demands; the body acts on the number, it does not slide).
+  let recoilAU = 0, recoilAL = 0;
+  {
+    const rh = pose.rHand;
+    if (rh === 'count1' || rh === 'count2' || rh === 'count3') {
+      const times = r.wordTimes ?? [];
+      const words = r.wordTexts ?? [];
+      const bt = r.beatT ?? -1;
+      for (let i = 0; i < times.length; i++) {
+        if (/^(one|two|three|four|five|six|seven|eight|nine|ten)[,.!?]*$/i.test(words[i] ?? '')) {
+          const dt = bt - times[i];
+          if (dt >= 0 && dt < 140) {
+            const k = 1 - dt / 140;
+            recoilAU = Math.max(recoilAU, 9 * k);
+            recoilAL = Math.max(recoilAL, 6 * k);
+          }
+        }
+      }
+    }
+  }
+  const hand = limb2(ctx, neckX + 4 + Math.sin(shT) * 4, neckY + 3 - Math.sin(shT) * 9 + shDrop, pose.rAU - recoilAU, pose.rAL - recoilAL, U_ARM, L_ARM, INK.armNear[0], INK.armNear[1], INK.armNear[2], nearArmCol, 0, 0.92); // iter-3: elbow mass
   bbTouch(hand.ex, hand.ey, 18); // PHASE 3 bbox: near hand glyph
   // 100-JUDGE PANEL REPORT (fix A3 — THE ROLLED SLEEVE, near arm): same
   // band as the far arm — the near limb is the one the camera reads.
