@@ -1958,16 +1958,18 @@ export function caseFilesScene(g: SceneCtx): void {
       lines.slice(0, 2).forEach((ln, li) => ctx.fillText(ln, cx0 + 36, 470 + 128 + li * 42));
       ctx.restore();
     });
-    // U13 (review Part 2 A7 — THE VACATED HALF NEVER EMPTIES): when the
-    // read-out grid runs a single hero cell, the freed right band lands
-    // the case's OWN filing provenance as a date-stamp chip (the tag the
-    // dossier prints) — the frame never reads as a half-slid layout.
-    if (shownStats.length === 1) {
+    // U13 (review Part 2 A7 — THE VACATED HALF NEVER EMPTIES): the case's
+    // OWN filing provenance lands as a date-stamp chip beside the grid
+    // whenever a cell slot is empty — single-stat grids always, two-stat
+    // grids until the second card DEALS in (the empty right flank the
+    // panel caught on the both-stat beats).
+    const slotEmpty = shownStats.length === 1 || (shownStats.length === 2 && t < statAt(1));
+    if (slotEmpty) {
       const stampTxt = `SEC FILING · ${shownStats[0].tag}`;
-      const eS = easeOutCubic(clamp01((t - 1100) / 600));
+      const eS = easeOutCubic(clamp01((t - 700) / 600));
       if (eS > 0) {
         ctx.save();
-        ctx.globalAlpha = eS;
+        ctx.globalAlpha = eS * 0.92;
         const stampW = chipWidth(ctx, stampTxt, { size: LABEL_FLOOR, padX: 22 });
         const stX = Math.min(gridX + cellW + 80, W - 180 - stampW);
         chip(ctx, stampTxt, stX, 540, {

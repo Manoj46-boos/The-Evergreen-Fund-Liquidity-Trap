@@ -1333,7 +1333,13 @@ export function hostSceneV2(g: SceneCtx): void {
   // cone, so the fist ON the staff is a REAL contact at every stage block.
   // Registered (contact class) + declared with the exhibit.
   if (fp > 0.5) {
-    const stfTop = 470, stfBot = ey0 + 2;
+    // U5 (review Part 3 — THE STAFF GROUNDS): a lean prop TERMINATES on the
+    // desk plane — the shipped bottom (ey0+2 = 606) hung the brass staff in
+    // mid-air beside the exhibit (the panel's "the cane floats and never
+    // touches the ground"). The staff now runs from the grip knob down to
+    // the exhibit's own base line (the desk plane at ey0+eh), leaning ON
+    // the card edge the whole way.
+    const stfTop = 470, stfBot = ey0 + eh - 6;
     ctx.save();
     ctx.globalAlpha = fp;
     ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.9);

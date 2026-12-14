@@ -1739,6 +1739,9 @@ export function drawChapterRoom(
     ctx.stroke();
   }
   // ── 1. the wall object — the family's framed plaque, right flank ──
+  // U12 (review Part 2 A4 — THE FURNITURE DIET): every plaque carries its
+  // own word (the same law the terminal pane joined) — the "five empty
+  // gray text lines" read the audit named is the unlabeled plaque class.
   {
     const wx = W * 0.815, wy = H * 0.315, ww = W * 0.125, wh = H * 0.27;
     ctx.fillStyle = deep;
@@ -1752,10 +1755,21 @@ export function drawChapterRoom(
     ctx.strokeStyle = ivory;
     ctx.fillStyle = ivory;
     ctx.lineWidth = 3;
+    // the plaque's word — small caps at the plaque's foot, the room's own
+    // architecture named (TAPE / CHART / POLL / PUMP / RACK / LEDGER / CASES / BOARD)
+    const PLAQUE_LBL: Record<string, string> = {
+      market: 'THE TAPE', charts: 'THE CHART', survey: 'THE POLL', machines: 'THE PUMP',
+      data: 'THE RACK', debt: 'THE LEDGER', cases: 'THE FILES', ticker: 'THE TAPE',
+      bull: 'THE RUN', checklist: 'THE LIST', ring: 'THE RING',
+    };
+    ctx.font = '700 ' + Math.round(ww * 0.135) + 'px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(PLAQUE_LBL[family] ?? 'THE DESK', cx, wy + wh - 14);
+    ctx.textAlign = 'left';
     if (family === 'market') {
       // the ticker plaque — 4 price rows with live dots
       for (let i = 0; i < 4; i++) {
-        const ry = wy + wh * (0.22 + i * 0.19);
+        const ry = wy + wh * (0.18 + i * 0.16);
         ctx.beginPath();
         ctx.moveTo(wx + ww * 0.12, ry);
         ctx.lineTo(wx + ww * 0.78, ry);
