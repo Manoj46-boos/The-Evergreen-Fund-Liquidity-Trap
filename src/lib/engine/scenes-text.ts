@@ -682,7 +682,12 @@ export function stampCardScene(g: SceneCtx): void {
     // zone (host at W*0.19, body ≈ ±96 at rig 1.6), not just the frame
     // edges. The floor-guarded remainder steps the HOST right instead
     // (hostX below) — the word is never buried behind its own presenter.
-    const hostRight = W * 0.19 + 96;
+    // REVIEW PASS (F-10 iter-2 — THE WAND CHANNEL): the panel caught the
+    // presenter's wand crossing the plaque's leading letter — the 96px
+    // body channel didn't cover the wand's ~170px reach. The clearance
+    // covers the full arm-plus-wand envelope; the plate (or the borderless
+    // treatments' letterform block) always starts clear of the presenter.
+    const hostRight = W * 0.19 + 170;
     let stampSize = stampSizeClearOfHost(ctx, txt, cx, hostRight, W);
     setFont(ctx, stampSize, 700, FONT_DISPLAY);
     // U10 (review Part 2 A15 + Part 3 U10 — THE LIVE CAMERA JOINS THE FIT):
@@ -1213,7 +1218,10 @@ export function quoteCardScene(g: SceneCtx): void {
         const pop = 0.6 + 0.4 * easeOutBack(ip);
         ctx.save();
         ctx.translate(ix, iy);
-        ctx.scale(pop * 2.2, pop * 2.2);
+        // F-08 iter-2: the 56px-CLASS mark the report's R10 names — the
+        // ring diameter lands ≈58px (was 75px at 2.2×; the panel read it
+        // as emblem-scale rather than footnote-scale).
+        ctx.scale(pop * 1.7, pop * 1.7);
         ctx.strokeStyle = accent;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
