@@ -475,8 +475,18 @@ export function drawChapterCard(
   tone: 'up' | 'down' | 'gold' | 'neutral' = 'up' // P1-2: the incoming chapter's room
 ): void {
   const p = clamp01(t / Math.min(dur, 500));
-  const out = clamp01((t - (dur - 380)) / 380);
+  // REVIEW PASS (F-26 — THE CLEAN BREAK): the shipped card held full alpha
+  // until its own last 380ms — which IS the incoming scene's first 380ms —
+  // so the ghost numeral and the incoming headline shared the frame (the
+  // two-text-systems competition the review timed at ~1.4s). The exit now
+  // STAGGERS INSIDE the card's own window: the content layer (numeral,
+  // title, map, accent) clears by dur-450, the backdrop wipe completes at
+  // dur-120 — the card is fully gone 120ms BEFORE the incoming beat
+  // starts, and the scene's headline lands into a clean stage.
+  const out = clamp01((t - (dur - 500)) / 380); // backdrop: alpha 0 at dur-120
+  const contentOut = clamp01((t - (dur - 650)) / 200); // content: gone by dur-450
   const a = Math.min(1, p * 1.4) * (1 - easeInOutSine(out));
+  const aContent = a * (1 - easeInOutSine(contentOut));
   ctx.save();
   ctx.globalAlpha = a;
   // P1-2 (report §12.2): the card's backdrop wipes in the chapter's OWN room
@@ -520,7 +530,7 @@ export function drawChapterCard(
   // with goldNumeral — one register DEEPER than goldDisplay, the strongest
   // gold in the frame per the audit's prescription — at 0.88 effective
   // alpha, still behind every element (z-order unchanged).
-  ctx.globalAlpha = a * 0.88 * easeOutCubic(clamp01(t / 400));
+  ctx.globalAlpha = aContent * 0.88 * easeOutCubic(clamp01(t / 400));
   setFont(ctx, 460, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';

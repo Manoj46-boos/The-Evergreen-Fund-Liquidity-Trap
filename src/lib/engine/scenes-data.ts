@@ -7,7 +7,7 @@
 
 import { clamp, clamp01, easeInOutCubic, easeOutBack, easeOutCubic, hash01, hashStr, lerp, seamArrival, springTo } from './easing';
 import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, paintBg, glowBlob, scenePlate, chapterFamily, chapterArch, CAPTION_ZONE_TOP, TYPE_FLOOR, LABEL_FLOOR, FONT_DISPLAY, toneRoom, deskRule, valuePlaneFor, roomFill, STROKE, kickerChip, NUM, feedFaceScale, chipLabelFit } from './theme';
-import { bokehField, kMotifs, lightRays, drawK, drawK3D, drawPct3D, drawPctMini, sparkles, hazeBands, impactRing, microShake, depthShift } from './effects';
+import { bokehField, kMotifs, lightRays, drawK, drawK3D, drawPct3D, drawPctMini, sparkles, hazeBands, impactRing, microShake, depthShift, dataFocus } from './effects';
 import { SceneCtx, beatExpressionOf, declareOnScreenHeadline } from './scene-context';
 import { REACTIONS, reactionAt, reactionStart } from './scene-context';
 import { pivotTakeStart } from './pivots';
@@ -531,6 +531,9 @@ export function chartTwinScene(g: SceneCtx): void {
       if (ap >= 1) sparkles(ctx, bx + chipW / 2, by + 42, t, 2600, { count: 10, radius: 220 });
     }
   }
+  // REVIEW PASS U3 — the Nasdaq endpoint dot (the beat's punchline: the
+  // outperformance the VO names) carries the data-focus brackets.
+  if (c1 && t > 2900) dataFocus(ctx, dotX - 30, dotY - 30, 60, 60, t, TONE('gold').main);
   sourceTag(ctx, W, s.source as string, 1005, 0.55, { beatP: g.beatP });
   // Fix 5.7 — THE FUSED PRESENTER. The old staging put a 0.85× crossed
   // figure ON the right card's top edge (certified in Phase 1 as the
@@ -732,16 +735,30 @@ export function chartJourneyScene(g: SceneCtx): void {
     annotations: (s.annotations as any[]) || [],
     band: s.band as any,
     peakBand: s.peakBand as any,
+    // REVIEW PASS (F-19): the gap fill — the beat's argument lives in the
+    // space BETWEEN the two series (parked vs working capital); when the
+    // beat opts in, the gap becomes a shape the feed reads in one glance.
+    gapFill: (s.gapFill as string) || undefined,
     p: drawP,
     t,
     yFormat: ((s.yFormat as string) || 'index') as any,
     axisInside: true, // F-21: the walker owns the outer axis band — the numerals move inside the plot
+    // REVIEW PASS (F-19 companion — THE FEED-SCALE AXIS): the review read
+    // this beat's axis numerals as "tiny" — the smallest chart carrying
+    // the chapter's one quantitative argument. The axis joins the twin
+    // charts' feed-scale law (TYPE_FLOOR × 1.25, weight 600).
+    axisScale: 1.25, axisWeight: 600, axisColor: PALETTE.inkSoft,
     // PANEL-9 R2: the hero journey chart now carries a real time axis —
     // x=0 is ~last October, the script dates the March low (x=11) and the
     // June record (x=20), so the stops line up with the annotations.
     xLabels: xLabelsU9,
     // U9: the end value tags — '103' / '96.5' at the head dots.
-    endTags: true,
+    // F-19: a beat can opt OUT (the ramp beat's two series both end at
+    // 1.0 — two identical tags would be noise where the gap is the point).
+    endTags: s.endTags !== false,
+    // U3: the endpoint focus — the punchline dot's gold brackets (drawn in
+    // the dot's own coordinate space inside lineChart).
+    endpointFocus: (s.focusDot as string) || undefined,
     // v3 (panel P1-1): beat-relative — the reveal RE-RUNS as the recovery
     // beat's VO explains it, instead of arriving pre-pinned at 1.0
     revealFrac: s.phase === 'recovery' ? Math.max(0.75, clamp01((bt - 800) / 4000)) : undefined,
@@ -764,6 +781,13 @@ export function chartJourneyScene(g: SceneCtx): void {
   // frame, over the 18% data-beat floor (the harness asserts it).
   registerHeroObject(g.beat.scene.sceneKey ?? g.beat.scene.type, 'journey-chart',
     chartW, chartH + (series.length > 1 ? 40 : 0), W, H);
+  // REVIEW PASS U3 — the twin-clock endpoint (the journey-hosted twin
+  // charts): the quarterly mark's 96.5 endpoint IS the beat's punchline;
+  // when the beat opts in (focusDot), lineChart draws the gold data-focus
+  // brackets at the endpoint dot's own coordinates (endpointFocus below —
+  // pixel-perfect under the journey's tracking camera).
+  // (the scene-space pre-computation was retired — the chart's own draw
+  // block owns the dot's true position.)
 
   // extra stat chips — v3: beat-relative stagger + anchored above the band
   // 100-JUDGE PANEL REPORT (defect D4 — THE OVERFLOWING CHIP): the label
@@ -1448,6 +1472,76 @@ export function barsCompareScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
+  // REVIEW PASS U3 — THE DATA-FOCUS AMPLIFIER: the hero bar (the row the
+  // beat is about — the last non-neutral tone) carries the gold corner
+  // brackets so the eye lands on the DISCUSSED element at the 320px feed,
+  // where the 1.5-rig fist-on-cap contact alone reads weak.
+  {
+    let heroIdx = -1;
+    bars.forEach((b, i) => { if (b.tone && b.tone !== 'neutral') heroIdx = i; });
+    if (heroIdx >= 0) {
+      const hy = H * 0.24 + heroIdx * 130;
+      // U3 (the report's own spec): the amplifier is "four GOLD corner
+      // brackets" — the brand's emphasis register, not the row's data tone
+      // (the shipped tone pass rendered the up-row's brackets cyan, which
+      // the independent panel flagged as no-gold-signal).
+      dataFocus(ctx, 240, hy, barW, 120, t, PALETTE.goldDisplay);
+    }
+  }
+  // REVIEW PASS U5 — THE HERO-NUMBER PLATE (fixes F-03): the beat's spoken
+  // headline number ("a record 123 ... in 2025") now EXISTS in the frame —
+  // a gold NUM.chip plate beside the hero row's label, the numeral itself
+  // at the 56px chip register (the report's "one hero number per beat, on
+  // screen" law). Deterministic; keyed to the row's own arrival.
+  bars.forEach((b, i) => {
+    // U5: the hero-tag prop — the plate REPLACES the per-row chip (the tag
+    // stays out of barRow so the number never prints twice).
+    const tg = (b as { heroTag?: string }).heroTag;
+    if (!tg) return;
+    const bp = clamp01((t - 300 - i * 300) / 700);
+    if (bp <= 0.6) return;
+    const ry5 = H * 0.24 + i * 130;
+    const m5 = tg.match(/^(\d+)\s+(.*)$/);
+    const big5 = m5 ? m5[1] : tg;
+    const rest5 = m5 ? m5[2].toUpperCase() : '';
+    // the plate anchors BEYOND the row's own measured label (the 42px
+    // year band) — never over it.
+    setFont(ctx, 42, 600);
+    const lblW5 = Math.min(ctx.measureText(String(b.label ?? '')).width, 420);
+    setFont(ctx, NUM.chip, 700, FONT_DISPLAY);
+    const bigW5 = ctx.measureText(big5).width;
+    setFont(ctx, 26, 700);
+    const restW5 = rest5 ? ctx.measureText(rest5).width : 0;
+    const padW5 = 26;
+    const plW5 = bigW5 + (rest5 ? restW5 + 16 : 0) + padW5 * 2;
+    const plX5 = Math.min(240 + lblW5 + 26, 1540 - plW5);
+    const plY5 = ry5 - 1;
+    const e5 = easeOutBack(clamp01((t - 900 - i * 300) / 600));
+    if (e5 <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = easeOutCubic(clamp01((t - 900 - i * 300) / 600));
+    ctx.translate(plX5 + plW5 / 2, plY5 + 28);
+    ctx.scale(0.9 + 0.1 * e5, 0.9 + 0.1 * e5);
+    ctx.translate(-(plX5 + plW5 / 2), -(plY5 + 28));
+    ctx.fillStyle = PALETTE.goldWash;
+    roundRect(ctx, plX5, plY5, plW5, 56, 14);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.75);
+    ctx.lineWidth = 2;
+    roundRect(ctx, plX5, plY5, plW5, 56, 14);
+    ctx.stroke();
+    setFont(ctx, NUM.chip, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.textAlign = 'left';
+    ctx.fillText(big5, plX5 + padW5, plY5 + 41);
+    if (rest5) {
+      setFont(ctx, 26, 700);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(rest5, plX5 + padW5 + bigW5 + 16, plY5 + 37);
+    }
+    ctx.textAlign = 'left';
+    ctx.restore();
+  });
   const rc = s.rememberChip as string | undefined;
   if (rc) {
     // P7 (THE 50% SEAM SECOND ARRIVAL): the remember chip IS the demoted
@@ -2878,8 +2972,18 @@ export function aiDatacenterScene(g: SceneCtx): void {
       ctx.lineTo(x + rw / 2 - 2, baseY - rh);
       ctx.stroke();
     }
-    ctx.fillStyle = rgba('#FFFFFF', 0.06 + 0.2 * depth);
-    roundRect(ctx, x - rw / 2, baseY - rh, rw, 3.5, 2);
+    // REVIEW PASS (U6 — THE TOP-EDGE LIGHT BAND): the review measured the
+    // racks as "near-black silhouettes with only edge highlights" — the
+    // 3.5px white pass vanished at the feed. The band re-lights in the
+    // brand's ICE register (upVivid, the room's light color) with a white
+    // core, sized to SURVIVE the 320px downsample (10px band + full-width
+    // core — the panel's round-1 pass read the 6px band as absent at the
+    // feed).
+    ctx.fillStyle = rgba(PALETTE.upVivid, 0.5 + 0.32 * depth);
+    roundRect(ctx, x - rw / 2, baseY - rh, rw, 10, 4);
+    ctx.fill();
+    ctx.fillStyle = rgba('#FFFFFF', 0.62);
+    roundRect(ctx, x - rw / 2 + 2, baseY - rh + 2, rw - 4, 3.5, 2);
     ctx.fill();
     // PHASE 2 (audit Table 6 — RACK INTERIORS) / B17 re-spec: the corridor
     // racks carry the hero's drawn language at EVERY depth — chassis unit
@@ -3035,6 +3139,10 @@ export function aiDatacenterScene(g: SceneCtx): void {
     roundRect(ctx, hx - hw / 2, hBase - hh, hw, hh, 10);
     ctx.stroke();
     // the gold rim — the hero rack's light-side edges
+    // REVIEW PASS (U6): the hero's edge highlight joins the ice register —
+    // an upVivid 0.8 rim over the gold, plus the top-edge light band, so
+    // the machine the host presents reads as LIT hardware at the feed
+    // (the report's exact prescription for the dark-on-dark racks).
     ctx.strokeStyle = rgba(PALETTE.gold, 0.72);
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -3043,6 +3151,18 @@ export function aiDatacenterScene(g: SceneCtx): void {
     ctx.quadraticCurveTo(hx - hw / 2, hBase - hh, hx - hw / 2 + 10, hBase - hh);
     ctx.lineTo(hx + hw / 2 - 10, hBase - hh);
     ctx.stroke();
+    ctx.strokeStyle = rgba(PALETTE.upVivid, 0.85);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(hx - hw / 2 + 2, hBase - hh + 1);
+    ctx.lineTo(hx + hw / 2 - 12, hBase - hh + 1);
+    ctx.stroke();
+    ctx.fillStyle = rgba(PALETTE.upVivid, 0.7);
+    roundRect(ctx, hx - hw / 2 + 2, hBase - hh, hw - 14, 8, 3);
+    ctx.fill();
+    ctx.fillStyle = rgba('#FFFFFF', 0.7);
+    roundRect(ctx, hx - hw / 2 + 4, hBase - hh + 2, hw - 18, 3, 1.5);
+    ctx.fill();
     // PHASE 2 (audit Table 6 — RACK INTERIORS + LEDs): the audit's frame-13
     // verdict — "flat slabs with no interior detail; LEDs and seams only."
     // Each of the nine units now draws as a SERVER: a faceplate inset, two
@@ -3954,23 +4074,38 @@ export function ownerWorkerScene(g: SceneCtx): void {
     // CAPTION_ZONE_TOP (800) at any camera state. The unbounded wrap drew a
     // third row at y≈810 INSIDE the caption band and a clipped gold line at
     // the frame bottom (the convicted BEFORE frame).
-    const rows2 = wrapText(ctx, pnl.line, 560, 34, 600).slice(0, 2);
+    // REVIEW PASS (F-09 — THE LEGAL DISTINCTION AT THE FEED): the seesaw's
+    // bottom captions carried the beat's whole legal point at 34px — below
+    // the report's 40px body floor at the 320px gate. The ledger law
+    // applies: the largest size in [40, 38, 36, 34] whose wrap fits TWO
+    // rows inside the plate's measured width; the plate grows with the
+    // size. The distinction ships complete, at a size the phone reads.
+    const owwW = 640;
+    let owSize = 40;
+    setFont(ctx, owSize, 600);
+    let rows2 = wrapText(ctx, pnl.line, owwW, owSize, 600);
+    while (rows2.length > 2 && owSize > 34) {
+      owSize -= 2;
+      setFont(ctx, owSize, 600);
+      rows2 = wrapText(ctx, pnl.line, owwW, owSize, 600);
+    }
+    rows2 = rows2.slice(0, 2);
     // F-12 (VISUAL QUALITY JUDGMENT — THE LABEL-ON-TERRAIN READ): the white
     // panel rows sat directly on the gold wash with the coin arcs above —
     // at feed scale the words, the wash edge and the coin trail plate
     // together. One navy-glass plate behind each label block separates the
     // copy from the terrain (the kickerChip material, one light).
-    const plateH = rows2.length * 42 + 30;
+    const plateH = rows2.length * (owSize + 8) + 30;
     ctx.fillStyle = 'rgba(7,14,30,0.72)';
-    roundRect(ctx, hx - 292, hy + 26, 584, plateH, 16);
+    roundRect(ctx, hx - (owwW / 2 + 12), hy + 26, owwW + 24, plateH, 16);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.55);
     ctx.lineWidth = 1.5;
-    roundRect(ctx, hx - 292, hy + 26, 584, plateH, 16);
+    roundRect(ctx, hx - (owwW / 2 + 12), hy + 26, owwW + 24, plateH, 16);
     ctx.stroke();
     rows2.forEach((ln, j) => {
       ctx.fillStyle = PALETTE.ink; // F-12 fix: the plate's dark fill must not leak into the label ink
-      ctx.fillText(ln, hx, hy + 56 + j * 42);
+      ctx.fillText(ln, hx, hy + 58 + j * (owSize + 8));
     });
     ctx.restore();
   });

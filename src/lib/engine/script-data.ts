@@ -167,7 +167,14 @@ export const SCRIPT: ChapterSpec[] = [
             // launches" — a unit falsification on a finance channel's second
             // data scene. The label now names the count verbatim.
             { label: '2016–2022', value: 299, tone: 'muted', note: 'seven years', valueLabel: '299 launches' },
-            { label: '2023–2025', value: 337, tone: 'up', note: 'three years · record run', valueLabel: '337 launches' },
+            // REVIEW PASS (U5 — THE HERO NUMBER, fixes F-03): the caption and
+            // the VO name "a record 123 evergreen fund launches in 2025"
+            // while the bars showed 299/337 — the beat's own headline number
+            // existed ONLY in the caption pill. The report's exact change:
+            // the 2023-2025 row carries the spoken number as a gold chip —
+            // barsCompareScene renders it as the NUM.chip (56px) plate above
+            // the row, so the eye binds the spoken figure to the frame.
+            { label: '2023–2025', value: 337, tone: 'up', note: 'three years · record run', valueLabel: '337 launches', heroTag: '123 in 2025 alone' },
           ],
           title: 'Evergreen fund launches',
           source: 'Source: Preqin · evergreen private-capital funds · data as of February 2026',
@@ -917,6 +924,9 @@ const CH6: ChapterSpec = {
         ],
         chips: ['the lag is the run incentive'],
         source: 'Federal Reserve staff note (FEDS), October 2026 — valuation opacity and redemption incentives',
+        // REVIEW PASS U3: the twin-clock endpoint (the quarterly mark's
+        // 96.5 — the beat's punchline) carries the data-focus brackets.
+        focusDot: 'gold',
       }),
     },
     {
@@ -1083,6 +1093,15 @@ const CH7: ChapterSpec = {
         ],
         chips: ['capital parked vs capital working'],
         source: 'Illustrative exposure paths — a structural comparison, not a return forecast',
+        // REVIEW PASS (F-19 — THE ARGUMENT READS IN ONE GLANCE): the flat
+        // evergreen line read as a legend swatch and the ramp as a lone
+        // squiggle — "decoding the two curves takes longer than the beat
+        // gives it". The GAP between the curves fills (gold whisper — the
+        // parked capital the chips name), and the end tags retire (both
+        // series end at 1.0 — two identical tags are noise where the gap
+        // is the point). The axis rides the journey's new feed-scale law.
+        gapFill: 'gold',
+        endTags: false,
       }),
     },
     {
@@ -1313,13 +1332,15 @@ const CH9: ChapterSpec = {
       }),
     },
     {
-      vo:
-        'Understand the wrapper. Stress the portfolio. Respect the contract.',
-      pauseAfter: 800,
-      voStyle: 'reveal',
-      scene: P('endScreen', 'c9-end', {}),
-    },
-    {
+      // REVIEW PASS (U4 — THE END-SEQUENCE ORDER, fixes F-23): the review
+      // measured the film ENDING on the legal disclaimer — the subscribe
+      // end screen's click-through job interrupted by legal text, "YouTube
+      // end-screen elements should live on the final frame". The report's
+      // exact change: the disclaimer quoteCard moves BEFORE the endScreen
+      // beat, so the film's last shot is the brand's own farewell card.
+      // The manifest's positional audio entries swap with the beats (same
+      // texts, same mp3s, same durations — zero re-TTS, total length
+      // unchanged; see .render-assets/manifest.json).
       vo:
         'Educational analysis only. Fund terms, eligibility, tax treatment and availability differ by jurisdiction and share class. This is not a recommendation to buy, sell or redeem any investment.',
       pauseAfter: 400,
@@ -1333,6 +1354,13 @@ const CH9: ChapterSpec = {
         soft: true,
         noHost: true,
       }),
+    },
+    {
+      vo:
+        'Understand the wrapper. Stress the portfolio. Respect the contract.',
+      pauseAfter: 800,
+      voStyle: 'reveal',
+      scene: P('endScreen', 'c9-end', {}),
     },
   ],
 };

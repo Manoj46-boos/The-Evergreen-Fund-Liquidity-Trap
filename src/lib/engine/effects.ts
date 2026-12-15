@@ -1062,6 +1062,66 @@ export function drawK3D(
 // architecture the K3D system proved out: floor shadow that catches the
 // object, ±wobble, painted flat face at rest, full mass on the turn.
 
+// ── REVIEW PASS (this fork) — THE DATA-FOCUS AMPLIFIER ─────────────────────
+// The rig's contact verbs (armIk palm/fist) already land the host's hand ON
+// the data it presents, but at the 320px phone feed the contact reads weak:
+// a 1.5-rig figure's palm on a bar cap is ~3px of overlap. Premium data
+// rooms (The Swedish Investor's modular diagrams, Kurzgesagt's focal
+// glows) always carry a SECOND focal signal at the exact element the
+// sentence is about. dataFocus() draws that signal: four gold corner
+// brackets around the element's rect + a slow breathing outline, sized and
+// weighted to survive the 320px downsample (the accent stroke law's 6px).
+// Drawn OVER content at low alpha — brackets own the rect border, never the
+// interior text. Pure f(t) — scrub-safe, deterministic.
+export function dataFocus(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number, w: number, h: number,
+  t: number,
+  col: string = PALETTE.goldDisplay
+): void {
+  const inW = 16;   // bracket outset from the rect
+  const armL = Math.max(26, Math.min(46, w * 0.14, h * 0.3)); // bracket arm
+  const breathe = 0.62 + 0.38 * Math.sin((t / 1600) * Math.PI * 2); // 1.6s cycle
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 6; // STROKE.accent — the brand's emphasis weight
+  ctx.globalAlpha = 0.9;
+  // four corner brackets
+  const cs: [number, number, number, number][] = [
+    [x - inW, y - inW, 1, 1], [x + w + inW, y - inW, -1, 1],
+    [x - inW, y + h + inW, 1, -1], [x + w + inW, y + h + inW, -1, -1],
+  ];
+  for (const [cx, cy, sx, sy] of cs) {
+    ctx.beginPath();
+    ctx.moveTo(cx + sx * armL, cy);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx, cy + sy * armL);
+    ctx.stroke();
+  }
+  // the breathing outline — a quiet dashed frame that says "live"
+  ctx.globalAlpha = 0.22 + 0.2 * breathe;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([10, 12]);
+  ctx.lineDashOffset = -((t / 40) % 1000);
+  roundRectPath(ctx, x - inW, y - inW, w + inW * 2, h + inW * 2, 14);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+/** Local roundRect path (no fill) — avoids importing theme into call sites
+ *  that already have it, keeps the effect self-contained. */
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 /** The flat "%" — two rings + a slash (used for watermarks, motifs, tags). */
 export function drawPct(
   ctx: CanvasRenderingContext2D,

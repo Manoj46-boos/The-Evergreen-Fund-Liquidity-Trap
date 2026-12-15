@@ -23,7 +23,7 @@ import {
 import { AMP, HERO } from './perception';
 import {
   drawPct, drawPct3D, microShake, impactRing, hazeBands, kMotifs, floatCoins,
-  sparkles, camState, depthShift, ledgerScan,
+  sparkles, camState, depthShift, ledgerScan, dataFocus,
 } from './effects';
 import { SceneCtx, declareOnScreenHeadline } from './scene-context';
 import { wrapText, sourceTag } from './charts';
@@ -245,22 +245,41 @@ function colHead(
 function ledgerRow(
   ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   k: string, v: string, tone: 'gold' | 'up' | 'down' | 'neutral', p: number,
-  maxLines = 3
+  slot = 96
 ): number {
   const e = easeOutCubic(clamp01(p));
   if (e <= 0) return 0;
   ctx.save();
   ctx.globalAlpha = e;
-  setFont(ctx, Math.max(LABEL_FLOOR, 31), 700);
+  // REVIEW PASS U2 — THE PHONE-PRIORITY LEDGER LAW (v2): the matrix ledger
+  // was the film's densest small text (31px body = 5.2px at the 320px feed;
+  // broadcast legibility research puts readable 1080p body copy at 40-60px).
+  // The row now picks the LARGEST size in [40, 38, 36, 34, 31] whose wrap
+  // fits the row's vertical slot — words are never cut (the engine's own
+  // U-3 shrink-to-fit law). Roomy 3-row beats land 36-40px; the dense
+  // 4-row safeguard beats fall back to the shipped 31px/2-lines rather
+  // than truncating the contract language.
+  setFont(ctx, Math.max(LABEL_FLOOR, 40), 700);
   const kw = ctx.measureText(k.toUpperCase()).width;
   ctx.fillStyle = TONE(tone).main;
   ctx.fillText(k.toUpperCase(), x, y);
-  setFont(ctx, Math.max(LABEL_FLOOR, 31), 400);
-  const lines = wrapText(ctx, v, w - kw - 28, 31, 400);
+  const sizes = [40, 38, 36, LABEL_FLOOR, 31, 30, 28];
+  let bodySize = LABEL_FLOOR;
+  let lines: string[] = [];
+  let lineH = 40;
+  for (const sz of sizes) {
+    const lh = Math.round(sz * 1.2);
+    const maxLines = Math.max(1, Math.floor(slot / lh));
+    setFont(ctx, sz, 400);
+    const ls = wrapText(ctx, v, w - kw - 28, sz, 400);
+    if (ls.length <= maxLines) { bodySize = sz; lines = ls; lineH = lh; break; }
+    bodySize = sz; lines = ls.slice(0, maxLines); lineH = lh; // worst case: floor size, trimmed
+  }
   ctx.fillStyle = PALETTE.inkSoft;
-  lines.slice(0, maxLines).forEach((ln, i) => ctx.fillText(ln, x + kw + 28, y + i * 38));
+  setFont(ctx, bodySize, 400);
+  lines.forEach((ln, i) => ctx.fillText(ln, x + kw + 28, y + i * lineH));
   ctx.restore();
-  return Math.min(maxLines, lines.length) * 38;
+  return lines.length * lineH;
 }
 
 /** AUDIT-PATCH L1: the focused card's ledger budget — the vertical space
@@ -268,8 +287,57 @@ function ledgerRow(
  *  edge (bot), minus the breathing pad. Used by wrapperMatrixScene to
  *  distribute line budgets per row so the stack can never overflow. */
 function ledgerBudget(cardTop: number, cardBot: number, rows: number): number {
+  // REVIEW PASS U2: returns the PER-ROW VERTICAL SLOT (px) the row's wrap
+  // must fit inside — the row sizes itself into the slot (see ledgerRow).
   const avail = cardBot - (cardTop + 112) - 20;
-  return Math.max(1, Math.floor(avail / Math.max(1, rows) / 38));
+  return Math.max(40, Math.floor(avail / Math.max(1, rows)) - 12);
+}
+
+/** REVIEW PASS U2 iter-2 (independent-panel finding — COMPLETE TEXT AT THE
+ *  FLOOR): the uniform per-row slot still truncated the dense 4-row
+ *  safeguard beat ("Postponement is …" lost its tail) — the ladder's
+ *  last rung fit 2 lines where the copy needed 3. The STACK now picks the
+ *  largest SHARED size at which every row's wrap fits COMPLETELY inside
+ *  the card (the ladder's own law, applied stack-wide: words are never
+ *  cut), and the header offset + inter-row gaps compress on dense beats
+ *  to pay for it. Rows render through ledgerRow with per-row slots sized
+ *  to the chosen size's line count, so the ladder lands exactly there. */
+function ledgerStack(
+  ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
+  rows: Array<[string, string, 'gold' | 'up' | 'down' | 'neutral']>,
+  t: number, cardTop: number, cardBot: number, dense: boolean
+): number {
+  const gap = dense ? 4 : 12;
+  const head = dense ? 118 : 112; // dense: clears the colHead's num+name band with air
+  const avail = cardBot - (cardTop + head) - 16;
+  const sizes = [40, 38, 36, LABEL_FLOOR, 31, 30];
+  let chosen = 31;
+  let counts: number[] = [];
+  for (const sz of sizes) {
+    const lh = Math.round(sz * 1.2); // SAME factor ledgerRow uses — the per-row slots must agree
+    // the key width measures at ledgerRow's OWN key register (40px/700) —
+    // the value column's real width drives the wrap count
+    setFont(ctx, Math.max(LABEL_FLOOR, 40), 700);
+    counts = rows.map(([k2, v2]) => {
+      const kw2 = ctx.measureText(k2.toUpperCase()).width;
+      setFont(ctx, sz, 400);
+      return wrapText(ctx, v2, w - kw2 - 28, sz, 400).length;
+    });
+    const total = counts.reduce((a2, b2) => a2 + b2, 0) * lh + (rows.length - 1) * gap;
+    if (total <= avail) { chosen = sz; break; }
+    chosen = sz;
+  }
+  const lh = Math.round(chosen * 1.2);
+  // the stack's spare room distributes evenly — roomy rows rise through
+  // ledgerRow's own ladder while the complete-fit guarantee holds
+  const used = counts.reduce((a2, b2) => a2 + b2, 0) * lh + (rows.length - 1) * gap;
+  const share = Math.max(0, Math.floor((avail - used) / rows.length));
+  let ly2 = cardTop + head;
+  rows.forEach(([k2, v2, t2], ri) => {
+    const slot2 = Math.max(lh, counts[ri] * lh + 4 + share);
+    ly2 += ledgerRow(ctx, x, ly2, w, k2, v2, t2, (t - 500 - ri * 400) / 700, slot2) + gap;
+  });
+  return ly2;
 }
 
 /**
@@ -927,20 +995,34 @@ export function statRevealScene(g: SceneCtx): void {
     // A-4: the near hand PARKS ON THE ROPE GRIP (the scene-space contact —
     // the hand the rope runs through), and the body leans into the haul's
     // strain (a sine ramp that peaks mid-pull, zero at both ends).
+    // REVIEW PASS (F-01 — THE HOST IS IN THE STAKES): the review convicted
+    // the cold open's kinetic passivity — a 15%-height bystander beside the
+    // money while the typography carried the hook alone. Two changes, both
+    // the report's own prescriptions ("hand on the money"; the 20% character
+    // minimum): (1) the rig rises 1.7 → 2.05 — the presenter owns ~22% of
+    // frame height in the film's steepest drop-off window; the walk-in start
+    // compensates (180) so the wider stride band stays inside the frame.
+    // (2) After the haul docks the 5% slice beside the $50,000 answer, the
+    // near hand STAYS IN CONTACT — it parks ON the docked wedge (the money
+    // he just hauled out of the glyph) for the rest of the beat: the host
+    // physically holds the film's opening stake instead of standing beside it.
     const strain = coldOpen ? Math.sin(clamp01((bt - 2800) / 1200) * Math.PI) : 0;
-    financeHost(g, hxR, Math.min(hyR, H * 0.64), hostRig, {
+    const postHaul = coldOpen && pullP >= 1;
+    financeHost(g, hxR, Math.min(hyR, H * 0.64), coldOpen ? 2.05 : hostRig, {
       seed: 4.2,
       gesture: 'present',
       glanceBias: 0.9,
       walkDur: coldOpen ? 1800 : 1800,
       walkAt: coldOpen ? 800 : 0,
-      walkFrom: 145,  // D-10: the stride band (\u00b1136 at rig 1.7) must start inside the frame
+      walkFrom: coldOpen ? 180 : 145,  // D-10: the stride band (\u00b1136 at rig 1.7) must start inside the frame
       declareId: undefined,
       label: 'pct-host',
       leanBack: coldOpen ? strain : 0,
       contact: coldOpen && ropeP > 0.4 && pullP < 1
         ? { x: gripX, y: gripY, hand: 'fist', easeAt: 3000 }
-        : undefined,
+        : postHaul
+          ? { x: dockX - 18, y: dockY + 14, hand: 'palm', easeAt: 4300 }
+          : undefined,
       // PROGRAM C-4 (THE DATA FAMILY'S KEYED BEHAVIOR): off the cold open,
       // the host taps the brass glyph's lower-left rim on every content
       // word accent — the presenter marking his own object on the
@@ -1085,9 +1167,33 @@ export function wrapperMatrixScene(g: SceneCtx): void {
   // host's LEFT rail (his column at the left edge); odd run = MIRRORED —
   // the row shifts left and the host takes the RIGHT rail. Same content,
   // same laws, a different composition every ~4-5 beats.
-  const framing = (g.runIdx ?? 0) % 2;
-  const rowLeft = framing === 0 ? 180 + 160 : 180;            // the row's first column x
-  const rowRight = framing === 0 ? W - 180 : W - 440;         // the row's last column right edge
+  // REVIEW PASS F-06 — LAYOUT CHANGE BEATS SIDE CHANGE: the report's
+  // retention law — "forbid >2 consecutive beats on one scene FAMILY
+  // (rail+card is one family even mirrored); U1 implements this for the
+  // audit; the same rule should govern ch3". The rotation counts across
+  // the chapter's wrapperMatrix FAMILY (the per-sceneKey runIdx never
+  // reaches 2 inside ch3's short 1-2 beat runs — the family index keys
+  // each wrapper beat's position in the chapter sequence): every third
+  // family slot takes the C-ZOOM — the four columns collapse to a compact
+  // wrapper strip and the focused wrapper's ledger expands to a full-width
+  // reading card. The silhouette CHANGES at the tender and ELTIF beats
+  // (a real pattern interrupt on the 283s matrix run), not just the sides.
+  const WM_FAMILY: Record<string, number> = {
+    'c3-interval': 0, 'c3-tender': 2, 'c3-bdc': 3, 'c3-eltif': 5, 'c3-summary': 7, 'c4-gate': 8,
+  };
+  const famIdx = WM_FAMILY[String(g.beat.scene.sceneKey ?? '')];
+  const framing = ((famIdx !== undefined ? famIdx + (g.runIdx ?? 0) : (g.runIdx ?? 0)) % 3);
+  // the zoom takes the FOCUS beats (the summary beat keeps its four-up
+  // comparison — its whole job is the side-by-side).
+  const zoom = framing === 2 && mode !== 'gates' && mode !== 'summary';
+  // REVIEW PASS U2 iter-3 — THE DENSE BEAT TAKES THE WIDE GEOMETRY: the
+  // 4-row safeguard beat's copy measured 456px of stack against the 2.35×
+  // column's 379px slot — the truncate-or-overflow choice the panel caught.
+  // Dense beats run the WIDE row (framing 0's geometry) and a 2.47× focus
+  // column: the ladder then delivers every row COMPLETE at 31-34px.
+  const guardWillLand = highlight === 'safeguard' || highlight === 'limit';
+  const rowLeft = framing === 0 || guardWillLand ? 180 + 160 : 180;            // the row's first column x
+  const rowRight = framing === 0 || guardWillLand ? W - 180 : W - 440;         // the row's last column right edge
 
   if (mode === 'gates') {
     // three precision chips
@@ -1121,6 +1227,89 @@ export function wrapperMatrixScene(g: SceneCtx): void {
     return;
   }
 
+  // ── REVIEW PASS F-06 — THE C-ZOOM STAGING (every third beat) ─────────
+  // The four-column row collapses to a compact wrapper STRIP (wayfinding,
+  // the focused one lit); the focused wrapper's ledger takes the full
+  // reading width at the phone-law sizes. One card, one column of type —
+  // a completely different silhouette from the 4-column matrix.
+  if (zoom) {
+    const zFocus = mode === 'summary' ? 0 : focus;
+    const zWr = WRAPPERS[Math.max(0, Math.min(WRAPPERS.length - 1, zFocus))];
+    const guardZ = highlight === 'safeguard' || highlight === 'limit';
+    const zTop = H * 0.315;
+    const zBot = CAPTION_ZONE_TOP - 40;
+    // the wrapper strip — the chapter's wayfinding at the feed
+    {
+      const chipW2 = (rowRight - rowLeft - 3 * 24) / WRAPPERS.length;
+      WRAPPERS.forEach((wr, i) => {
+        const cxz = rowLeft + i * (chipW2 + 24);
+        const isZ = i === zFocus && mode !== 'summary';
+        const e = easeOutCubic(clamp01((t - 200 - i * 140) / 450));
+        if (e <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = e;
+        if (isZ) {
+          card(ctx, cxz, 254, chipW2, 54, { r: 16, glow: rgba(PALETTE.gold, 0.22) });
+        } else {
+          ctx.fillStyle = rgba(PALETTE.track, 0.5);
+          roundRect(ctx, cxz, 254, chipW2, 54, 16);
+          ctx.fill();
+        }
+        ctx.fillStyle = isZ ? PALETTE.goldDisplay : PALETTE.inkFaint;
+        ctx.beginPath();
+        ctx.arc(cxz + 30, 281, 15, 0, Math.PI * 2);
+        ctx.fill();
+        setFont(ctx, 24, 700, FONT_DISPLAY);
+        ctx.fillStyle = 'rgba(7,14,30,0.9)';
+        ctx.textAlign = 'center';
+        ctx.fillText(wr.num, cxz + 30, 288);
+        setFont(ctx, 30, 700);
+        ctx.fillStyle = isZ ? PALETTE.goldInk : PALETTE.inkSoft;
+        ctx.textAlign = 'left';
+        ctx.fillText(wr.short ?? wr.name, cxz + 56, 290, chipW2 - 70);
+        ctx.textAlign = 'left';
+        ctx.restore();
+      });
+    }
+    // the full-width expanded ledger card
+    const cardEnterZ = easeOutCubic(clamp01((t - 320) / 650));
+    if (cardEnterZ > 0) {
+      ctx.save();
+      ctx.globalAlpha = cardEnterZ;
+      const zSq = slamStrike(t - 970, 0.9);
+      ctx.translate(rowLeft + (rowRight - rowLeft) / 2, zBot);
+      ctx.scale((0.94 + 0.06 * cardEnterZ) * (1 + 0.02 * zSq), (0.94 + 0.06 * cardEnterZ) * (1 - 0.05 * zSq));
+      ctx.translate(-(rowLeft + (rowRight - rowLeft) / 2), -zBot);
+      card(ctx, rowLeft, zTop, rowRight - rowLeft, zBot - zTop, { r: 30, glow: rgba(PALETTE.gold, 0.22) });
+      ctx.restore();
+      colHead(ctx, rowLeft + 26, zTop + 30, rowRight - rowLeft, zWr.num, zWr.name, cardEnterZ, true);
+      // the ledger — the U2 stack law at the reading width: the largest
+      // shared size whose every row fits COMPLETELY (words never cut);
+      // the wide card's rows land at the top of the ladder.
+      ledgerStack(ctx, rowLeft + 34, 0, rowRight - rowLeft - 68, [
+        ['THE PROMISE', zWr.promise, zWr.tone],
+        ['WHO DECIDES', zWr.who, highlight === 'who' ? 'gold' : 'neutral'],
+        ['THE CAP', zWr.cap, highlight === 'prorate' ? 'down' : 'neutral'],
+        ...(guardZ ? [['THE GUARD', zWr.guard, highlight === 'safeguard' ? 'up' : 'neutral'] as [string, string, 'gold' | 'up' | 'down' | 'neutral']] : []),
+      ], t, zTop, zBot, false);
+    }
+    // the host — the RIGHT rail (the U3 rail law), presenting the card
+    registerRect('wrapperMatrix:zoomEdge', rowRight - 8, zTop + 90, 26, 320);
+    declareHostContact('wrapperMatrix:zoomEdge');
+    const hostXZ = figureRailFor([{ x: rowLeft, w: rowRight - rowLeft }], W, 1.6, 'R');
+    financeHost(g, hostXZ, H * 0.65, 1.6, {
+      seed: 6.1 + 2.3,
+      gesture: 'present',
+      glanceBias: -0.9,
+      pointAt: { x: rowRight - 26, y: zTop + 160, w: 24, h: 280, hand: 'point', strength: 1 },
+      declareId: 'wrapperMatrix:zoomEdge',
+      label: 'matrix-host',
+      hostBody: true,
+    });
+    sourceTag(ctx, W, 'Sources: SEC Investor.gov · Federal Reserve FEDS note · BCRED published terms · ELTIF 2.0 / final RTS', 1005, 0.55, { beatP: g.beatP });
+    return;
+  }
+
   // the four columns — focused one expands, others hold their one-liner
   // U7: the row shifts right 180 → 340 — the freed left rail is the HOST's
   // stage (he leans on the focused card's edge from his own column; the
@@ -1142,13 +1331,13 @@ export function wrapperMatrixScene(g: SceneCtx): void {
   // to ≤2 lines, (b) beats that land the guard row lift the card top to
   // 0.26H. The ledger then measures 112 + 4×(2×38+12) ≈ 464px ≤ 480px of
   // card height — every row stays inside its container.
-  const guardWillLand = highlight === 'safeguard' || highlight === 'limit';
   const top = H * (topChip ? 0.315 : guardWillLand ? 0.26 : 0.285);
   const bot = CAPTION_ZONE_TOP - 40;
   const railW = 160;
   const fullW = (rowRight - rowLeft - gap * (n - 1)) / n;
-  // the focused column takes 2.35× — the OTHERS shrink to fit the row
-  const bigW = fullW * 2.35;
+  // the focused column takes 2.35× (2.47× on the dense guard beats) — the
+  // OTHERS shrink to fit the row
+  const bigW = fullW * (guardWillLand ? 2.47 : 2.35);
   const othersW = (rowRight - rowLeft - gap * (n - 1) - bigW) / (n - 1);
   // the x of every column card() actually drew (for the lean declarations)
   const cardAt: Record<number, number> = {};
@@ -1209,15 +1398,17 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       // AUDIT-PATCH L1: the ledger's line budget derives from the CARD's
       // own height (bot - top), not from a hope that the rows fit. 4-row
       // beats get 2 lines per row; 3-row beats get 3.
+      // REVIEW PASS U2 iter-2: the stack law (ledgerStack) — the largest
+      // shared size whose every row ships COMPLETE (the panel caught the
+      // uniform slot truncating the safeguard beat's tails).
       const rowsPlanned = guardWillLand ? 4 : 3;
-      const maxLines = ledgerBudget(top, bot, rowsPlanned);
-      let ly = top + 112;
-      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'THE PROMISE', wr.promise, wr.tone, (t - 500) / 700, maxLines) + 12;
-      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'WHO DECIDES', wr.who, highlight === 'who' ? 'gold' : 'neutral', (t - 900) / 700, maxLines) + 12;
-      ly += ledgerRow(ctx, x + 34, ly, cw - 68, 'THE CAP', wr.cap, highlight === 'prorate' ? 'down' : 'neutral', (t - 1300) / 700, maxLines) + 12;
-      if (guardWillLand) {
-        ledgerRow(ctx, x + 34, ly, cw - 68, 'THE GUARD', wr.guard, highlight === 'safeguard' ? 'up' : 'neutral', (t - 1700) / 700, maxLines);
-      }
+      void rowsPlanned;
+      ledgerStack(ctx, x + 34, 0, cw - 68, [
+        ['THE PROMISE', wr.promise, wr.tone],
+        ['WHO DECIDES', wr.who, highlight === 'who' ? 'gold' : 'neutral'],
+        ['THE CAP', wr.cap, highlight === 'prorate' ? 'down' : 'neutral'],
+        ...(guardWillLand ? [['THE GUARD', wr.guard, highlight === 'safeguard' ? 'up' : 'neutral'] as [string, string, 'gold' | 'up' | 'down' | 'neutral']] : []),
+      ], t, top, bot, guardWillLand);
       // the "same shelf, different plumbing" reminder on the contrast beat
       // R2-FLAW-F24: the reminder moves to the SCENE's top chip band (the
       // shipped slot INSIDE the focused card overflowed the 601px column
@@ -1536,6 +1727,26 @@ export function flowLiquidityScene(g: SceneCtx): void {
   // column. The pipes no longer cross torso or legs.
   const gateHostX = gx - 282;
   const coinHand = { x: gx - 140, y: gy + 6, hand: 'palm' as const, easeAt: 800 };
+  // REVIEW PASS (F-11 — THE FEED MERGE): the review read the operator's
+  // zone as one bright mass at 320px — the pipe bundle's ink, his gold
+  // waistcoat and the gate's gold ring plate together. The figure now
+  // stands in a FEATHERED CLEARING: a soft radial of the room's own base
+  // color lifts the pipe ink behind his body column before he draws
+  // (the premium-compositing "character sits in a clearing" move). The
+  // pipes stay alive, the rim contact stays honest, and at the feed the
+  // figure separates from the machinery he operates.
+  {
+    const clr = ctx.createRadialGradient(gateHostX, gy - 40, 30, gateHostX, gy - 40, 250);
+    clr.addColorStop(0, rgba(PALETTE.bgBottom, 0.78));
+    clr.addColorStop(0.62, rgba(PALETTE.bgBottom, 0.45));
+    clr.addColorStop(1, rgba(PALETTE.bgBottom, 0));
+    ctx.save();
+    ctx.fillStyle = clr;
+    ctx.beginPath();
+    ctx.ellipse(gateHostX, gy - 40, 205, 265, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   financeHost(g, gateHostX, H * 0.66, 1.6, {
     seed: 7.7,
     gesture: 'present',
@@ -1588,6 +1799,45 @@ export function flowLiquidityScene(g: SceneCtx): void {
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();
+  // REVIEW PASS (F-12 — KEEP THE WATER MOVING): the review's burst test
+  // measured the flow scene's back half leaning on the caption — "a
+  // 21-second beat about plumbing should keep water moving". Two
+  // deterministic flows join the inbound coins: (1) PAYOUT coins ride the
+  // outflow line to the exiting investors — the redemption the gate pays
+  // visibly LEAVES; (2) a bright sweep segment rotates around the gate
+  // ring — the dial's live needle. Both pure f(t); scrub-safe.
+  {
+    const outE = easeOutCubic(clamp01((t - 1300) / 600));
+    if (outE > 0 && mode !== 'stress') {
+      for (let k = 0; k < 3; k++) {
+        const ph = ((t / 1600) + k * 0.41) % 1;
+        const ox = gx + 130 + (W * 0.94 - gx - 130) * ph;
+        ctx.save();
+        ctx.globalAlpha = outE * 0.9 * Math.sin(ph * Math.PI);
+        const og = ctx.createRadialGradient(ox - 2, gy - 2, 1, ox, gy, 8);
+        og.addColorStop(0, '#FFEDB8');
+        og.addColorStop(1, PALETTE.goldDeep);
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(ox, gy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    // the gate's live sweep — a gold segment orbiting the redemption ring
+    {
+      const sweepA = (t / 1500) % (Math.PI * 2);
+      ctx.save();
+      ctx.globalAlpha = gateE * 0.55;
+      ctx.strokeStyle = PALETTE.goldDisplay;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 120, sweepA, sweepA + 0.55);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.textAlign = 'center';
@@ -1840,6 +2090,10 @@ export function caseFilesScene(g: SceneCtx): void {
   const caseIdx = Math.max(0, Math.min(2, Number(s.case ?? 0)));
   const quarter = s.quarter ? String(s.quarter) : '';
   const highlight = s.highlight ? String(s.highlight) : '';
+  // REVIEW PASS QC-2: chapter 5's room arch IS 'cases' (chapterArch(4)),
+  // and theme.paintBg now yields the top-right terminal pane for that arch:
+  // the pane's 1488-1651 × 108-324 window sat behind CASE 3's tab and its
+  // edges read as a broken red shard (verified frame evidence, t=870s).
   bg(g, { strength: 0.88 });
 
   const c = CASES[caseIdx];
@@ -1970,10 +2224,14 @@ export function caseFilesScene(g: SceneCtx): void {
       if (eS > 0) {
         ctx.save();
         ctx.globalAlpha = eS * 0.92;
-        const stampW = chipWidth(ctx, stampTxt, { size: LABEL_FLOOR, padX: 22 });
+        // REVIEW PASS (F-15): the provenance stamp rides the 40px body floor
+        // (was LABEL_FLOOR 34 — the panel measured the chip identical at the
+        // feed; the filing date is the dossier's factual spine).
+        const stampSize = Math.max(TYPE_FLOOR, 40);
+        const stampW = chipWidth(ctx, stampTxt, { size: stampSize, padX: 22 });
         const stX = Math.min(gridX + cellW + 80, W - 180 - stampW);
         chip(ctx, stampTxt, stX, 540, {
-          bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.6), size: LABEL_FLOOR, iconDot: PALETTE.goldDisplay,
+          bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.6), size: stampSize, iconDot: PALETTE.goldDisplay,
         });
         ctx.restore();
       }
@@ -1987,7 +2245,9 @@ export function caseFilesScene(g: SceneCtx): void {
         ctx.globalAlpha = se * 0.8;
         // F-08/U6 feed floor: 30px sat under the 34px readable band — the
         // certification renders the citation at the floor
-        setFont(ctx, 34, 400); // F-23 + P7: the citation register at the 34px floor (unsqueezed)
+        // REVIEW PASS (F-15 companion): the sourcing line is the dossier's
+        // own evidence trail — it rides the 40px body floor with the tags.
+        setFont(ctx, 40, 400); // F-23 + P7 + F-15: the citation at the body floor (unsqueezed)
         ctx.fillStyle = PALETTE.inkSoft;
         ctx.textAlign = 'center';
         // F-23: no silent squeeze — the maxWidth cap compressed the citation's
@@ -2119,7 +2379,12 @@ export function caseFilesScene(g: SceneCtx): void {
       // chip can never meet another row's ink; for a 2-line label it drops
       // one band below with the measured pitch clearing the next row.
       if (st.tag) {
-        const tagSize = Math.max(LABEL_FLOOR, 34);
+        // REVIEW PASS (F-15 — THE FACTUAL SPINE AT THE FEED): the review
+        // measured the dossier's dates/denominators as 1080p-only —
+        // "a phone viewer gets the headline without the evidence". The
+        // tag chips (the MARCH 2026 SEC FILING class) rise to the 40px
+        // body-text floor: the dates survive the 320px gate.
+        const tagSize = Math.max(TYPE_FLOOR, 40);
         const lastLn = lines.slice(0, 2).length - 1;
         setFont(ctx, Math.max(TYPE_FLOOR, 44), 400);
         const labelX = cardLeft + 60 + bigW2 + 56;
@@ -2709,17 +2974,34 @@ export function feeStackScene(g: SceneCtx): void {
     // R2-FLAW-F32 companion: the value line FITS the full-width plate and
     // prints its measured basis at the plate's right edge — length and
     // number agree, the list stays a list.
+    // REVIEW PASS (F-18 — THE LEDGER LAW ON THE BASIS LINES): the shipped
+    // value line shrank under fillText's maxWidth squeeze — letterforms
+    // compressed to ~0.67 (~23px effective faces, ~4px at the feed) on the
+    // two long bases. The wrapper-ledger law applies: pick the largest
+    // size in [40, 38, 36, 34, 31] whose text fits the plate's measured
+    // width UNSQUEEZED — the roomy bases land 40-38px, the long ones keep
+    // their complete copy at 31px. Words are never cut, never compressed.
     const vSize = Math.max(LABEL_FLOOR, 36);
     setFont(ctx, vSize, 400);
-    let vs2 = vSize;
-    while (vs2 > 34 && ctx.measureText(f.v).width > lw - 260) { // P7: honor the LABEL_FLOOR
-      vs2 -= 2;
+    let vs2 = 40;
+    const vAvail = lw - 76;
+    while (vs2 > 31 && ctx.measureText(f.v).width > vAvail) {
+      vs2 -= vs2 > 34 ? 2 : 3;
       setFont(ctx, vs2, 400);
     }
+    if (vs2 === 31 && ctx.measureText(f.v).width > vAvail) setFont(ctx, 31, 400);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText(f.v, lx + 36, y + 66, lw - 260);
+    ctx.fillText(f.v, lx + 36, y + 66);
     ctx.restore();
   });
+  // REVIEW PASS U3 — THE DATA-FOCUS AMPLIFIER: the plate the teller's fist
+  // is holding (the newest landed fee row, the one the sentence names)
+  // carries the gold corner brackets — at the 320px feed the fist alone
+  // reads as a blob on a bar; the brackets name the DISCUSSED row.
+  if (activePlate >= 0) {
+    const pyF = Math.min(H * 0.305 + activePlate * 92, CAPTION_ZONE_TOP - 100);
+    dataFocus(ctx, lx, pyF, lw, 84, t, PALETTE.goldDisplay);
+  }
   // the right rail — the professional question
   // ── 100-JUDGE VISUAL AUDIT (defect D-26 — THE SIDE CARD'S PARAGRAPH) ────
   // the rail carried a 17-word sentence at the 34px floor — a six-line
@@ -2985,11 +3267,20 @@ export function auditChecklistScene(g: SceneCtx): void {
   // U5a (visual audit — THE 199.6s ONE-FAMILY HOLD): the run-clock rotation
   // still let consecutive questions share a staging for two beats in a row.
   // The certified alternation keys the mirror to the QUESTION itself — odd
-  // questions stage rail-RIGHT + card-left, even questions rail-left — so
-  // every question flip flips the composition too. The C-zoom slot retires:
+  // questions stage rail-RIGHT + card-left, even questions rail-left. The C-zoom slot retires:
   // the certified frames hold the standard rail on all three sampled
   // questions.
-  const framing = mode === 'question' ? (q % 2 === 1 ? 1 : 0) : (g.runIdx ?? 0) % 3;
+  // REVIEW PASS U1 — RESTORE THE C-ZOOM AS THE THIRD STAGING: the parity
+  // mirror is real but reads as the same furniture at the 320px feed (the
+  // rail and the card swap sides; the silhouette is identical). A 228s
+  // chapter needs a LAYOUT change, not a side change: every third question
+  // (q % 3 === 2) takes the C-zoom — the rail collapses to the compact
+  // progress strip, the question card owns the full reading width and the
+  // question rises to the 72px register the scene already ships. Visible
+  // new layout at Q3 and Q6 — the two mid-chapter fatigue seams.
+  const framing = mode === 'question'
+    ? (q % 3 === 2 ? 2 : (q % 2 === 1 ? 1 : 0))
+    : (g.runIdx ?? 0) % 3;
 
   if (mode === 'words') {
     // the condensed eight words — the screenshot moment
@@ -3115,13 +3406,21 @@ export function auditChecklistScene(g: SceneCtx): void {
         roundRect(ctx, railX + 28, y + 4 + (rowH - 16) - 10, Math.max(24, fillW), 4, 2);
         ctx.fill();
       }
-      setFont(ctx, Math.max(LABEL_FLOOR, 34), 700);
+      // REVIEW PASS (F-22 — THE RAIL'S STRUCTURE AT THE FEED): the rail
+      // items were one 34px string — at 320px "only the gold highlight
+      // state survives" and the chapter's structure (eight questions, one
+      // progress) went invisible. The pill now reads in TWO registers:
+      // the NUMBER at the 40px body floor (the structure the phone needs)
+      // and the keyword beside it. The active pill keeps its gold state.
+      setFont(ctx, 44, 700);
       ctx.fillStyle = active ? PALETTE.goldDisplay : PALETTE.inkFaint;
-      // R2-FLAW-F38: the 34px face in a 36px pill spilled past the pill's
-      // edges (the "rail chip plates rail row 2" read). The pill grows to
-      // the row's full height minus 8px air, the baseline centers in it.
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${i + 1} · ${qa.w}`, railX + 28, y + 4 + (rowH - 16) / 2, railW - 50);
+      const numTxt = String(i + 1);
+      ctx.fillText(numTxt, railX + 28, y + 4 + (rowH - 16) / 2);
+      const numW2 = ctx.measureText(numTxt).width;
+      setFont(ctx, 28, 700);
+      ctx.fillStyle = active ? PALETTE.goldInk : PALETTE.inkFaint;
+      ctx.fillText(`· ${qa.w}`, railX + 40 + numW2, y + 4 + (rowH - 16) / 2 + 2, railW - 62 - numW2);
       ctx.textBaseline = 'alphabetic';
       ctx.restore();
     });
@@ -3168,7 +3467,10 @@ export function auditChecklistScene(g: SceneCtx): void {
     const qw = framing === 2 ? W - 180 - 480 : framing === 1 ? railX - 70 - qx : W - qx - 480;
     // U5: the card's top lifts to 0.28H — every sub wraps to ≤2 rows at 44px
     // inside it and the ellipsis branch never fires.
-    const cardTop = H * 0.28;
+    // REVIEW PASS U1: framing C lifts the card top to 0.335H — the compact
+    // progress strip (the C rail, bottom ≈332) owns the band above; without
+    // the lift the card's top-left corner sat under the strip's ticks.
+    const cardTop = framing === 2 ? H * 0.335 : H * 0.28;
     const cardBot = CAPTION_ZONE_TOP - 90;
     const e0 = easeOutCubic(clamp01((t - 350) / 600));
     ctx.save();

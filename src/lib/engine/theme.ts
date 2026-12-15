@@ -1017,7 +1017,11 @@ export function scenePlate(
   } else if (opts.furniture !== false) {
   {
     ctx.lineCap = 'round';
-    if (tone === 'up' || tone === 'down') {
+    // REVIEW PASS QC-2 — THE PANE/TAB CLIP: caseFiles' three dossier tabs
+    // own the 170-254 band across the full width; the terminal pane
+    // (x 1488-1651, y 108-324) sat behind the CASE 3 tab and its edges
+    // read as a broken red shard. The room light yields to the tabs.
+    if ((tone === 'up' || tone === 'down') && opts.arch !== 'cases') {
       // THE TERMINAL PANE — top-right: a glowing glass window with a live
       // price rail; the room's light source.
       const wx = W * 0.775, wy = H * 0.10, ww = W * 0.085, wh = H * 0.20;

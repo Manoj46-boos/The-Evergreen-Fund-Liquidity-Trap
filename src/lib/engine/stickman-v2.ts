@@ -3260,7 +3260,13 @@ export function drawStickmanV2(
   }
 
   // head — tilt + eye glints + subtle cheek warmth
-  const tiltR = (pose.lean + pose.headTilt) * D2R;
+  // REVIEW PASS (F-14 — THE BROKEN-NECK READ): the rendered head pitch is
+  // lean + headTilt — on the leaning contact poses the sum reached ~30°,
+  // and the neck line kinked against the egg silhouette (the reviewer's
+  // "nodding off" read on the beat's key line). The pitch CLAMPS at ±18°:
+  // every pose still reads as inspecting/leaning, none reads as broken.
+  // The body's own lean is untouched — only the head pivot clamps.
+  const tiltR = Math.max(-0.32, Math.min(0.32, (pose.lean + pose.headTilt) * D2R));
   // AUDIT-ROUND-2 (fix 11 — HEAD YAW AT CONTENT): the whole head pivots
   // about the NECK joint by pose.headYaw (±14°, set by the same pointBias
   // the arms use in Stickman.poseAt). The head displaces toward the

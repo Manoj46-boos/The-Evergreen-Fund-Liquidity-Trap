@@ -1513,8 +1513,19 @@ export function hostSceneV2(g: SceneCtx): void {
     const fy0 = ey0;
     const fw = ew;
     const fh = eh;
+    // REVIEW PASS (U7 — THE DIAGRAM GRAMMAR LIBRARY): the review convicted
+    // the two-arrow staging for carrying FOUR different arguments across
+    // the film ("each recurrence spends recognition it never earns back").
+    // The K-panel rotates THREE diagram grammars by the sceneKey hash —
+    // the report's own set: the two-arrow diverge (the formation's native
+    // body), the two-dial compare (the same two poles as gauges), the
+    // two-stack trade (the same poles as stacked blocks). Same two poles
+    // — MARKETS / MAIN STREET — a different body per argument, so no two
+    // recurrences share their staging.
+    const kGram = Math.floor(hash01(hashStr(exKey + '#kgram')) * 3) % 3;
     const jx = fx0 + 120;
     const jy = fy0 + fh / 2;
+    if (kGram === 0) {
     // Panel round 2: the arrows scale with the card (they were fixed at
     // +660/+678 and, under the narrower column, their tips ran under the
     // MARKETS / MAIN STREET labels). Tips now stop at 55% of card width —
@@ -1553,6 +1564,60 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.beginPath();
     ctx.arc(jx, jy, 9, 0, Math.PI * 2);
     ctx.fill();
+    } else if (kGram === 1) {
+    // THE TWO-DIAL COMPARE — the same poles as two gauges: MARKETS'
+    // needle rides the up arc with a slow breathe; MAIN STREET's sits
+    // pinned low. Pure f(t); scrub-safe.
+    const dialY = fy0 + fh * 0.52;
+    const dialR = Math.min(52, fh * 0.34);
+    [[fx0 + fw * 0.3, PALETTE.upVivid, -0.9], [fx0 + fw * 0.7, PALETTE.downVivid, 0.75]].forEach(([dx3, dcol, dAng]) => {
+      ctx.save();
+      ctx.strokeStyle = rgba(dcol as string, 0.9);
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(dx3 as number, dialY, dialR, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(PALETTE.ink, 0.5);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(dx3 as number, dialY, dialR, 0, Math.PI * 2);
+      ctx.stroke();
+      const na = (Math.PI * 1.5) + (dAng as number) * 0.75 + Math.sin(t / 900) * 0.05 * (dAng as number < 0 ? 1 : 0.2);
+      ctx.strokeStyle = dcol as string;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(dx3 as number, dialY);
+      ctx.lineTo(dx3 as number + Math.sin(na) * dialR * 0.82, dialY - Math.cos(na) * dialR * 0.82);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.ink;
+      ctx.beginPath();
+      ctx.arc(dx3 as number, dialY, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    } else {
+    // THE TWO-STACK TRADE — the same poles as two columns of blocks: the
+    // market's stack climbs past the card's midline, main street's holds
+    // three flat slabs (the trade-off the argument names).
+    const stackBase = fy0 + fh - 26;
+    const unitH = 17;
+    [[fx0 + fw * 0.3, 6, PALETTE.upVivid, true], [fx0 + fw * 0.7, 3, PALETTE.downVivid, false]].forEach(([sx3, n3, scol, rising]) => {
+      const count = rising
+        ? Math.max(2, Math.round((n3 as number) * (0.72 + 0.28 * clamp01((t - 600) / 900))))
+        : (n3 as number);
+      for (let u = 0; u < count; u++) {
+        ctx.fillStyle = rgba(scol as string, 0.9 - u * 0.07);
+        const wob = rising ? u * 2 : 0;
+        roundRect(ctx, (sx3 as number) - 34 + wob, stackBase - (u + 1) * (unitH + 7), 68 - wob, unitH, 4);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, (sx3 as number) - 34 + wob, stackBase - (u + 1) * (unitH + 7), 68 - wob, unitH, 4);
+        ctx.stroke();
+      }
+    });
+    }
     // end labels — right-aligned inside the card, beside their line ends
     setFont(ctx, TYPE_FLOOR, 700);
     ctx.textAlign = 'right';

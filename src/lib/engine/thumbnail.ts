@@ -668,6 +668,32 @@ export function drawNextVideoHook(
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.restore();
+  // REVIEW PASS (F-24 — THE WEDGE IS NOT A CURSOR): at the pull phase's
+  // separation the detached ice wedge read as "a cyan cursor arrow
+  // overlapping the coin" at feed scale — an unowned floating triangle.
+  // The poster's own mechanic binds it: a taut ROPE runs from the disc's
+  // rim to the wedge's back edge, alpha keyed to the pull (invisible at
+  // rest, present exactly while the slice is out of the pie). The click
+  // cue reads as what it is — the 5% slice being pulled out of the fund.
+  if (pullDist > R * 1.02) {
+    const ropeA = Math.min(1, (pullDist - R * 1.02) / (R * 0.3)) * 0.85;
+    const rimX = cx + Math.cos((a0 + a1) / 2) * R * 0.96;
+    const rimY = cy + Math.sin((a0 + a1) / 2) * R * 0.96;
+    const backX = sx - Math.cos((a0 + a1) / 2) * R * 0.5;
+    const backY = sy - Math.sin((a0 + a1) / 2) * R * 0.5;
+    ctx.save();
+    ctx.globalAlpha = ropeA;
+    ctx.strokeStyle = 'rgba(234, 242, 255, 0.9)';
+    ctx.lineWidth = Math.max(2, R * 0.045);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(rimX, rimY);
+    const midX3 = (rimX + backX) / 2 + Math.sin(t / 260) * 3;
+    const midY3 = (rimY + backY) / 2 + 6;
+    ctx.quadraticCurveTo(midX3, midY3, backX, backY);
+    ctx.stroke();
+    ctx.restore();
+  }
   // the slice's glow — brightens with the pull
   const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, R * 0.7);
   sg.addColorStop(0, `rgba(65, 216, 239, ${0.2 + 0.3 * pullE})`);

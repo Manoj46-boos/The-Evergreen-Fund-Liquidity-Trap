@@ -1365,7 +1365,12 @@ export function drawFrame(
       // P9: the card number/tone read the chapter's CANONICAL identity
       // (cc.index/chapter are canonical now) and the map spans the film's
       // real chapter count, not the cut's.
-      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, CANONICAL_CHAPTER_TOTAL, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+      // REVIEW PASS (F-26 — THE CLEAN BREAK): the card's effective duration
+      // shortens 250ms — its staggered exit (content, then backdrop)
+      // completes INSIDE the card window, so the incoming scene's furniture
+      // and headline land into a clean stage instead of competing with the
+      // ghost numeral (the ~1.4s two-text-systems overlap the review timed).
+      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs - 250, cc.index + 1, cc.title, overall, CANONICAL_CHAPTER_TOTAL, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
     }
   }
 
@@ -1374,7 +1379,10 @@ export function drawFrame(
   if (chIdx >= 0) {
     const chT = t - tl.chapters[chIdx].startMs;
     const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
-    if (!inCard && chT < 5000 && chIdx > 0) {
+    // F-26 companion: the label also yields 150ms PAST the card's end —
+    // the break reads card → beat → label, never three systems at once.
+    const justAfterCard = tl.chapterCards.some((c) => t >= c.endMs && t < c.endMs + 150);
+    if (!inCard && !justAfterCard && chT < 5000 && chIdx > 0) {
       drawChapterLabel(ctx, W, tl.chapters[chIdx].title, chT);
     }
   }

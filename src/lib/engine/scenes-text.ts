@@ -9,7 +9,7 @@ import { bokehField, lightRays, softBloom, sparkles, drawK3D, drawPct, drawPct3D
 import { wrapFreeColumn, chipLabelFit, plateFit, textOverFigure } from './theme';
 import { SceneCtx, declareOnScreenHeadline, reactionStart, beatExpressionOf } from './scene-context';
 import { reactionAt } from './scene-context';
-import { expressionPose } from './scenes-host';
+import { expressionPose, walkStrike } from './scenes-host';
 import { Stickman, POSES, blendPose, take, heroTake } from './stickman';
 import { pivotTakeStart } from './pivots';
 import { HERO } from './perception';
@@ -460,6 +460,28 @@ export function bigTextScene(g: SceneCtx): void {
     return;
   }
   if (hp > 0) {
+    // REVIEW PASS (F-02 — THE AMBIGUOUS CAST): during this beat the shipped
+    // staging faded the count host IN where the % tile docks — at feed
+    // scale the fading figure + the brass tile read as "a second small
+    // figure on a podium" (and his lean onto the plate as a walking figure
+    // with a briefcase). The arrival is now UNAMBIGUOUS: the host WALKS IN
+    // from the right edge (a person entering, at full alpha, stride cycle
+    // live) and braces the docked tile from its top-right corner — one
+    // figure, one object, a hand ON its edge, never a body print ON the
+    // plate. Camera-safe anchor (1668 body edge ≤ 1880 at the 1.06 cap).
+    const wt2 = g.beatT - 900;
+    const DOCK_X2 = HOST_DOCK + 103;
+    let hx2 = DOCK_X2;
+    let walkP2: number | undefined;
+    let squash2 = 0;
+    if (wt2 > 0 && wt2 < 760) {
+      const r2 = clamp01(wt2 / 760);
+      hx2 = lerp(W - 30, DOCK_X2, easeOutCubic(r2));
+      walkP2 = r2;
+      squash2 = walkStrike(r2);
+    } else if (wt2 >= 760 && wt2 < 1060) {
+      squash2 = Math.sin((clamp01((wt2 - 760) / 300)) * Math.PI) * 0.6; // the landing settle
+    }
     const pose = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
     // v3 (panel P0-3): v2 renderer — one body style across the whole film
     // P1-1 (report): +30% (0.9 → 1.17); ground 756 → 726 (envelope bottom 768,
@@ -477,10 +499,8 @@ export function bigTextScene(g: SceneCtx): void {
     // → tip 125px, lands); the body core 1256-1404 stays 16px right of the
     // underline's full extent (wipe ends 1240). Ground 735 keeps the feet
     // band clear of the 2-row pill (top 796).
-    const sinceLand = t - 2200;
-    const squash = sinceLand >= 0 && sinceLand < 300
-      ? Math.sin((sinceLand / 300) * Math.PI)
-      : 0;
+    // (F-02: the arrival squash now rides the walk-in clock — see squash2
+    // above; the fixed t=2200 window retired with the fade-in arrival.)
     // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
     // Phase 1): "the count host gets rolled sleeves" — the counting
     // gesture is work; the sleeves roll. Driven inside drawStickmanV2
@@ -498,7 +518,7 @@ export function bigTextScene(g: SceneCtx): void {
     // palm target and the fitted rows are base-plane objects; the shipped
     // foreground differential moved the dome 300px off the geometry the
     // fit law certifies, back ONTO the row's tail).
-    drawHost(ctx, HOST_DOCK + 35, H * 0.681, 1.9, t, { pose, alpha: hp, look: -0.6, parallax: false, squash, contact: { x: HOST_DOCK, y: 632, hand: 'palm' } }, 31); // F-03 STATEMENT MASS + U-11 DOOR: the count host rises to the subject band — the right side stops reading as void
+    drawHost(ctx, hx2, H * 0.681, 1.9, t, { pose, alpha: hp, look: -0.6, parallax: false, squash: squash2, walkPhase: walkP2, contact: walkP2 === undefined ? { x: HOST_DOCK + 78, y: 618, hand: 'palm' } : undefined }, 31); // F-02: the walk-in arrival + the corner brace — one figure, one object
   }
 }
 
@@ -553,7 +573,16 @@ export function stampCardScene(g: SceneCtx): void {
   // F-23 SIGNATURE VARIETY KEY: every stamp beat carries its own sceneKey,
   // so the run index is always 0 — the variety keys on a stable hash of the
   // key itself instead (deterministic, scrub-safe, one parity per stamp).
-  const stampVar = (g.beat.scene.sceneKey as string).split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 2;
+  // REVIEW PASS (U9 — THE STAMP BUDGET): the tilted-plaque device slammed
+  // ~12 times across the film — by ch9 the grammar was predictable, "the
+  // opposite of a pattern interrupt". The variety key widens from two
+  // parities (tilt/accent) to FOUR TREATMENTS, rotating the report's own
+  // alternative set: 0 the tilted brass plaque, 1 the ice-framed plaque,
+  // 2 the INK STAMP (borderless letterpress — no plate, no frame), 3 the
+  // CHALK UNDERLINE (bare display type with a brass underline sweep).
+  // The slam grammar (squash, ring, dust) is shared — the TREATMENT
+  // rotates, the event stays.
+  const stampVar = (g.beat.scene.sceneKey as string).split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 4;
   // P1-2 + panel re-review: the stamp SLAMS — it gets the deep room (0.88)
   // P2-3: and NO bokeh — the stamp is a statement beat, typography owns
   // the frame alone.
@@ -623,7 +652,7 @@ export function stampCardScene(g: SceneCtx): void {
     if (alphaMul <= 0) return 0;
     ctx.save();
     ctx.translate(cx + dx, cy + 3 * pressP); // A-2: the plate yields under the press
-    ctx.rotate(stampVar ? 0.055 : -0.06); // F-23 SIGNATURE VARIETY: the plaque alternates its press tilt per run — twelve stamps no longer share one angle
+    ctx.rotate(stampVar % 2 ? 0.055 : -0.06); // F-23 SIGNATURE VARIETY: the plaque alternates its press tilt per run — twelve stamps no longer share one angle
     ctx.globalAlpha = ap * alphaMul;
     // P3 hero register: the stamp drops from 1.55 (was 1.4) — a bigger
     // arrival travel, the slam read.
@@ -694,7 +723,9 @@ export function stampCardScene(g: SceneCtx): void {
     // was washing the smear ink, and the solid stamp's plate already
     // provides the knockout where they overlap (panel round-2 note: "no
     // ghost offset on the lettering, only a double box edge").
-    if (!ghost) {
+    // U9: treatments 2 (ink stamp) and 3 (chalk underline) are BORDERLESS
+    // — no knockout plate, no frame; the letterform carries the beat.
+    if (!ghost && stampVar <= 1) {
       ctx.save();
       ctx.fillStyle = 'rgba(7,14,30,0.85)';
       roundRect(ctx, -tw / 2 - 44, -104, tw + 88, rowsStamp.length > 1 ? 208 : 148, 16);
@@ -703,10 +734,13 @@ export function stampCardScene(g: SceneCtx): void {
     }
     // stamp frame — VAULT NOIR: brass, alternating to the ice accent on
     // odd runs (F-23: the film's two brand accents take turns on the plaque)
-    ctx.strokeStyle = stampVar ? PALETTE.up : PALETTE.goldDisplay;
-    ctx.lineWidth = 10;
-    roundRect(ctx, -tw / 2 - 60, -110, tw + 120, rowsStamp.length > 1 ? 230 : 170, 18);
-    ctx.stroke();
+    // U9: only the plaque treatments (0/1) draw the frame.
+    if (stampVar <= 1) {
+      ctx.strokeStyle = stampVar === 1 ? PALETTE.up : PALETTE.goldDisplay;
+      ctx.lineWidth = 10;
+      roundRect(ctx, -tw / 2 - 60, -110, tw + 120, rowsStamp.length > 1 ? 230 : 170, 18);
+      ctx.stroke();
+    }
     ctx.fillStyle = PALETTE.goldDisplay;
     // v8.1 root-cause fix: the word drew LEFT-anchored at local x=0 (the
     // frame/plate geometry assumes a centred word), so the stamp started at
@@ -715,11 +749,49 @@ export function stampCardScene(g: SceneCtx): void {
     // reviews kept flagging; the knockout plate alone couldn't fix it
     // because the plate shares the same centred assumption.
     ctx.textAlign = 'center';
-    if (rowsStamp.length > 1) {
-      const lead = stampSize * 1.06;
-      rowsStamp.forEach((r2, ri) => ctx.fillText(r2, 0, -6 + ri * lead));
+    // U9 — THE TREATMENT'S INK: 0/1 the plaque's display gold (or ice); 2
+    // the ink stamp's letterpress double-pass (a 2px offset ghost at 0.3
+    // under the solid pass — the rubber-stamp impression read); 3 the bare
+    // inkDeep word with its brass underline sweeping after the slam.
+    if (stampVar === 2) {
+      const inkPass = (dx2: number, a2: number): void => {
+        ctx.globalAlpha = ap * alphaMul * a2;
+        ctx.fillStyle = rgba(PALETTE.inkDeep, 0.92);
+        if (rowsStamp.length > 1) {
+          const lead = stampSize * 1.06;
+          rowsStamp.forEach((r2, ri) => ctx.fillText(r2, dx2, -6 + ri * lead));
+        } else {
+          ctx.fillText(txt, dx2, 24);
+        }
+        ctx.globalAlpha = ap * alphaMul;
+      };
+      inkPass(2.5, 0.3);
+      inkPass(0, 1);
     } else {
-      ctx.fillText(txt, 0, 24);
+      ctx.fillStyle = stampVar === 3 ? PALETTE.inkDeep : (stampVar === 1 ? PALETTE.up : PALETTE.goldDisplay);
+      if (rowsStamp.length > 1) {
+        const lead = stampSize * 1.06;
+        rowsStamp.forEach((r2, ri) => ctx.fillText(r2, 0, -6 + ri * lead));
+      } else {
+        ctx.fillText(txt, 0, 24);
+      }
+    }
+    if (stampVar === 3 && !ghost) {
+      // the chalk underline — the brass sweep under the verdict
+      const sw2 = easeOutCubic(clamp01((t - 700) / 600));
+      if (sw2 > 0) {
+        ctx.save();
+        ctx.globalAlpha = ap * alphaMul * 0.9 * sw2;
+        ctx.strokeStyle = PALETTE.gold;
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        const uy2 = rowsStamp.length > 1 ? -6 + rowsStamp.length * stampSize * 1.06 + 26 : 58;
+        ctx.beginPath();
+        ctx.moveTo(-tw / 2 + 6, uy2);
+        ctx.lineTo(-tw / 2 + 6 + (tw - 12) * sw2, uy2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     ctx.restore();
     return tw;
@@ -745,7 +817,7 @@ export function stampCardScene(g: SceneCtx): void {
   if (cp > 0) {
     ctx.save();
     ctx.globalAlpha = cp;
-    ctx.strokeStyle = stampVar ? PALETTE.up : PALETTE.goldDisplay; // F-23: the check takes the plaque's accent
+    ctx.strokeStyle = stampVar === 1 ? PALETTE.up : PALETTE.goldDisplay; // F-23 + U9: the check takes the treatment's accent
     ctx.lineWidth = 14;
     ctx.lineCap = 'round';
     // v8.1 recheck: the check sat at cx+250 — inside the word's extent,
@@ -1041,8 +1113,40 @@ export function quoteCardScene(g: SceneCtx): void {
   setFont(ctx, 62, 700, FONT_DISPLAY);
   ctx.fillStyle = soft ? PALETTE.inkSoft : PALETTE.ink;
   let lnY = qY0;
+  // REVIEW PASS (F-20 — THE CARD ADVANCES WITH THE READ): the review's
+  // retention law for the 22-second reading card — "if the script advances,
+  // the image advances" (the Kurzgesagt rule the report quotes). The
+  // shipped fixed 420ms stagger landed ALL five lines inside the first
+  // ~2.5s, then held one layout for the remaining ~19s. Each line now
+  // lands when its own words start: the drawer walks the beat's word
+  // clock (gWordTimes/gWordTexts) matching the lines' first words IN
+  // ORDER, and falls back to an even spread across the spoken span when
+  // a line's opening word cannot be found. The card reads line-by-line
+  // with the narration — the hold stops being a static wall.
+  const lineAtArr: number[] = [];
+  {
+    const span = g.gWordTimes.length
+      ? Math.max(1200, g.gWordTimes[g.gWordTimes.length - 1] - g.gWordTimes[0])
+      : 3000;
+    let wSearch = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const first = (lines[i] ?? '').trim().split(/\s+/)[0]?.replace(/[^A-Za-z0-9]/g, '').toLowerCase() ?? '';
+      let at = -1;
+      if (first.length >= 3) {
+        for (let wj = wSearch; wj < g.wordTexts.length; wj++) {
+          const w = (g.wordTexts[wj] ?? '').replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+          if (w.startsWith(first.slice(0, 6))) { at = wj; wSearch = wj + 1; break; }
+        }
+      }
+      if (at >= 0 && g.gWordTimes[at] > 200 && g.gWordTimes[at] < g.d - 500) {
+        lineAtArr.push(Math.max(350, g.gWordTimes[at] - 80));
+      } else {
+        lineAtArr.push(350 + (i / Math.max(1, lines.length)) * span * 0.8);
+      }
+    }
+  }
   lines.forEach((ln, i) => {
-    const lp = clamp01((t - 350 - i * 420) / 650);
+    const lp = clamp01((t - lineAtArr[i]) / 650);
     if (lp <= 0) return;
     ctx.globalAlpha = ap * easeOutCubic(lp);
     wrapped[i].forEach((wl) => {
@@ -1093,19 +1197,23 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.lineTo(ruleX + (blockR - ruleX) * e, footY);
       ctx.stroke();
       // the icon stamp — the asterisk/shield glyph inside a thin ring,
-      // pinned at the eyebrow row's RIGHT end (the footnote-marker
-      // position; the first pass clipped the quote's last row).
-      // U4: the icon grows to the 220px class — the frame's residual
-      // upper-right band carries a real object, not a footnote dot.
+      // REVIEW PASS (F-08 — THE CROWDED CORNER): the shipped 220px-class
+      // stamp pinned at the eyebrow row's right end sat directly under the
+      // top-right furniture band (the chapter label for its 4.2s, then the
+      // watermark motif) — three fixed systems in one corner, and the
+      // glyph's own meaning never established. It RETURNS to the footnote
+      // position it was designed for: the foot rule's right end, at the
+      // 56px-class ring scale — a footnote mark ON the rule it footnotes,
+      // clear of every fixed-furniture system.
       const ip = clamp01((t - 620) / 400);
       if (ip > 0) {
         ctx.globalAlpha = ap * ip;
-        const ix = blockR - 120;
-        const iy = 240;
+        const ix = blockR - 60;
+        const iy = footY - 6;
         const pop = 0.6 + 0.4 * easeOutBack(ip);
         ctx.save();
         ctx.translate(ix, iy);
-        ctx.scale(pop * 3.1, pop * 3.1);
+        ctx.scale(pop * 2.2, pop * 2.2);
         ctx.strokeStyle = accent;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -1153,7 +1261,7 @@ export function quoteCardScene(g: SceneCtx): void {
     setFont(ctx, 58, 700, FONT_DISPLAY);
     let qy = qY0;
     lines.forEach((ln, i) => {
-      const lp = clamp01((t - 350 - i * 420) / 650);
+      const lp = clamp01((t - lineAtArr[i]) / 650);
       if (lp <= 0) return;
       wrapped[i].forEach((wl) => {
         registerText(`quoteRow:${i}`, textX, qy - 58, ctx.measureText(wl).width, 66);

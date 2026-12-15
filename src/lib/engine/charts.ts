@@ -11,7 +11,7 @@ import { registerRect, registerFixed, registerText } from './collision';
 // EVENTS — the engine's own shake + ring + sparkle vocabulary, fired at the
 // exact instant the data arrives. Imports are stateless (pure functions of
 // t), so scrub-safety is preserved.
-import { impactRing, microShake, sparkles } from './effects';
+import { impactRing, microShake, sparkles, dataFocus } from './effects';
 
 export interface Pt {
   x: number;
@@ -80,6 +80,15 @@ export interface LineChartOpts {
    *  hunt the y-axis for the number the VO just said. Tags ride the same
    *  reveal clock as the dot. */
   endTags?: boolean;
+  /** REVIEW PASS (F-19): tone name — fill the area BETWEEN the first two
+   *  series at a whisper of that tone. For the charts whose argument IS
+   *  the gap (the commitment ramp's parked-vs-working capital). */
+  gapFill?: string;
+  /** REVIEW PASS (U3 — THE ENDPOINT FOCUS): tone name — when set, the LAST
+   *  series' endpoint dot carries the gold data-focus brackets, drawn in
+   *  the dot's OWN coordinate space (the scene-space math can't track the
+   *  journey camera's per-beat offset). */
+  endpointFocus?: string;
   /** PANEL-9 R2 (chart credibility): x-axis time labels. A channel called
    *  THE DATA DESK shipped charts with no x-axis — every vision judge read
    *  them as "illustrative squiggles". Pass 3–5 labels (x in data units,
@@ -351,6 +360,44 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
   const reveal = settleReveal(rawReveal);
   chartDebug.reveal.push({ raw: rawReveal, settled: reveal });
 
+  // REVIEW PASS (F-19) — THE GAP FILL: the one chart whose argument IS the
+  // space between two series (the commitment ramp's "capital parked vs
+  // capital working") shipped the gap as empty air — the flat series read
+  // as a legend swatch and the ramp as a lone squiggle. When the caller
+  // opts in, the area BETWEEN the first two series fills at a whisper of
+  // the gap tone: the argument becomes a SHAPE the eye reads in one
+  // glance, before either curve is decoded. Alpha rides the draw-on's
+  // own reveal (pure f(t)); nothing draws when a second series is absent.
+  if (opts.gapFill && series.length >= 2) {
+    const pts0 = toPx(series[0], x, y, w, h, yMin, yMax);
+    const pts1 = toPx(series[1], x, y, w, h, yMin, yMax);
+    const upTo = Math.max(2, Math.floor(Math.min(pts0.length, pts1.length) * reveal));
+    ctx.save();
+    ctx.beginPath();
+    for (let gi = 0; gi < upTo; gi++) {
+      const pt = pts0[gi];
+      if (gi === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+    }
+    for (let gi = upTo - 1; gi >= 0; gi--) {
+      const pt = pts1[gi];
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = rgba(TONE(opts.gapFill).main, 0.13);
+    ctx.fill();
+    ctx.strokeStyle = rgba(TONE(opts.gapFill).main, 0.35);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the endpoints every end-tag seat consults (U8) — computed once from
+  // the FULL data domain (the tag block only fires at reveal >= 0.999,
+  // where the visible polyline's last point IS this point).
+  const endPts = series.map((sr) => {
+    const pts = toPx(sr, x, y, w, h, yMin, yMax);
+    return pts[pts.length - 1];
+  });
+
   // area under first series
   const s0 = series[0];
   // PHASE-0 (report §6, Fix 3 — RAISE DATA-INK SATURATION): the area fill
@@ -489,13 +536,30 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       }
       // U9 — THE END VALUE TAG: the number the line ENDS ON, beside its
       // own head dot (right-anchored so it never runs past the plot).
+      // REVIEW PASS U8 — THE END-TAG SEAT: the shipped seat (right-anchored
+      // ending at last.x+12, baseline last.y-16) printed the value ON its
+      // own endpoint dot — the twin charts' punchline numbers (103 / 96.5)
+      // were partially covered by the very dots they name. The tag now
+      // sits in a computed SEAT: default RIGHT of the dot (left-anchored,
+      // 16px clear), falling back to the LEFT when the plot edge would
+      // clip it; when two series' endpoints sit within 34px vertically
+      // the upper series reads ABOVE its dot and the lower one BELOW it —
+      // the twin chart's two labels can never share a seat again. Pure
+      // f(t)/f(data): scrub-safe, deterministic.
       if (opts.endTags && pop > 0.6) {
         const endV = series[si].points[series[si].points.length - 1][1];
         const tagV = Math.abs(endV - Math.round(endV)) < 0.05 ? String(Math.round(endV)) : endV.toFixed(1);
         setFont(ctx, 30, 700);
-        ctx.textAlign = 'right';
+        const tagW = ctx.measureText(tagV).width;
+        const near = endPts.some((ep, i) => i !== si && Math.abs(ep.y - last.y) < 34);
+        const amUpper = endPts.every((ep, i) => i === si || ep.y >= last.y - 1);
+        let lx8: number, ly8: number;
+        if (last.x + 16 + tagW <= x + w - 4) { ctx.textAlign = 'left'; lx8 = last.x + 16; }
+        else { ctx.textAlign = 'right'; lx8 = last.x - 16; }
+        ly8 = near ? (amUpper ? last.y - 20 : last.y + 34) : last.y - 16;
+        if (ly8 < y + 22) ly8 = last.y + 34; // the top rail yields downward
         ctx.fillStyle = strokeCol;
-        ctx.fillText(tagV, Math.min(last.x + 12, x + w - 8), last.y - 16);
+        ctx.fillText(tagV, lx8, ly8);
         ctx.textAlign = 'left';
       }
       // P4 (CHART IMPACT GRAMMAR): the pen finishing the line is an EVENT —
@@ -503,6 +567,12 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // after doneAt. Stateless (pure function of t) — scrub-safe.
       if (opts.doneAt !== undefined) {
         sparkles(ctx, last.x, last.y, t, opts.doneAt, { count: 8, gold: true, radius: 90 });
+      }
+      // REVIEW PASS U3 — THE ENDPOINT FOCUS: the last series' endpoint (the
+      // beat's punchline dot) carries the data-focus brackets in the dot's
+      // own coordinate space — pixel-perfect under any camera.
+      if (opts.endpointFocus && si === series.length - 1) {
+        dataFocus(ctx, last.x - 30, last.y - 30, 60, 60, t, TONE(opts.endpointFocus).main);
       }
     }
     void si;
@@ -1044,12 +1114,16 @@ export function barRow(
   ctx.save();
   if (shake.dx || shake.dy) ctx.translate(shake.dx, shake.dy);
   // label
+  // REVIEW PASS (F-05 — THE FEED LAW): the year-label band shipped at 34px —
+  // 4.7-6px at the 320px gate, below comfortable mobile reading (the
+  // report's own 40-60px body-text law). The row label rises to 42px —
+  // the band the eye binds to the bar before the value numeral.
   ctx.textBaseline = 'alphabetic';
-  setFont(ctx, 34, 600);
+  setFont(ctx, 42, 600);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = 'left';
-  registerRect(`barRow:${label.slice(0, 14)}`, x, y + rowH * 0.5 - 44, Math.min(ctx.measureText(label).width, w), 40);
-  ctx.fillText(label, x, y + rowH * 0.5 - 14);
+  registerRect(`barRow:${label.slice(0, 14)}`, x, y + rowH * 0.5 - 52, Math.min(ctx.measureText(label).width, w), 46);
+  ctx.fillText(label, x, y + rowH * 0.5 - 10);
   // bar track — v8: cool track at 0.3 (was warm greige 0.25)
   const by = y + rowH * 0.5 - 2;
   ctx.fillStyle = rgba(PALETTE.track, 0.30);
