@@ -195,7 +195,17 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
           startMs: now + local,
           audioDurMs: entry.durationMs,
           words: entry.words.map((w, wi) => ({
-            t: w.t, d: w.d, w: w.w,
+            t: w.t, d: w.d,
+            // E-08 FIX: the caption carries the SCRIPT'S word — with its
+            // punctuation. The TTS manifest strips punctuation, and the
+            // karaoke pill inherited the stripped tokens ("the United States
+            // the United Kingdom Japan Germany..." read as a broken render).
+            // The punctuated chunk splits 1:1 with the TTS words (the same
+            // upstream split that produced the cache keys), so the display
+            // word is the script word and the timing stays exact. The viseme
+            // estimator strips non-letters itself, so mouth shapes are
+            // unaffected.
+            w: chunkWords[wi] ?? w.w,
             clause: /[,.!?;:—–]["")\]]?$/.test(chunkWords[wi] ?? ''),
           })),
           text: '',

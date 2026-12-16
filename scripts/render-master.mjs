@@ -76,6 +76,18 @@ chunks.forEach((c) =>
 );
 
 fs.mkdirSync(MUXDIR, { recursive: true });
+// U4 (report Part 4 — THE GATES BLOCK THE RENDER): the master refuses to
+// start while the style/motion gate is red — the review shipped a film
+// with 203 open guard violations because the gates could fail but not
+// block. A red gate costs 40s here; a red master costs a Kaggle session.
+if (!arg('skip-gates')) {
+  console.log('pre-flight: style-gate …');
+  const g = spawnSync(process.execPath, [path.join(REPO, 'tools', 'style-gate.mjs')], { stdio: 'inherit', cwd: REPO });
+  if (g.status !== 0) {
+    console.error('style-gate RED — fix frames before rendering (or --skip-gates to override)');
+    process.exit(1);
+  }
+}
 const t0 = Date.now();
 for (const c of chunks) {
   if (c.index < fromChunk || c.index > toChunk) continue;

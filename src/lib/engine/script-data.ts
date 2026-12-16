@@ -504,7 +504,11 @@ export const SCRIPT: ChapterSpec[] = [
       },
       {
         vo: 'Same shelf. Different plumbing.',
-        pauseAfter: 700,
+        // E-14 FIX: the shipped 0.77s beat flashed a full statement card for
+        // under two frames at feed scale. The pause grows to 2.2s — the
+        // stamp holds readable before the chapter card; the film gets
+        // LONGER (never shorter) and the VO words are untouched.
+        pauseAfter: 2200,
         voStyle: 'reveal',
         scene: P('stampCard', 'c3-plumbing', {
           stamp: 'SAME SHELF',

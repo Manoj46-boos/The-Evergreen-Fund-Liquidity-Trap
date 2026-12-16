@@ -4,7 +4,7 @@
  */
 
 import { clamp01, easeInOutSine, easeOutBack, easeOutCubic, easeOutQuad, impactSquash, landSettle, cardEnter, slamStrike, lerp } from './easing';
-import { PALETTE, TONE, card, rgba, roundRect, setFont, paintBg, scenePlate, chapterArch, glowBlob, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, NUM } from './theme';
+import { PALETTE, TONE, card, rgba, roundRect, setFont, paintBg, scenePlate, chapterArch, glowBlob, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, NUM, STROKE } from './theme'; // E-36: STROKE joins the import
 import { bokehField, lightRays, softBloom, sparkles, drawK3D, drawPct, drawPct3D, drawPctMini, kMotifs, floatCoins, impactRing, microShake, dustBurst, camState } from './effects';
 import { wrapFreeColumn, chipLabelFit, plateFit, textOverFigure } from './theme';
 import { SceneCtx, declareOnScreenHeadline, reactionStart, beatExpressionOf } from './scene-context';
@@ -280,7 +280,7 @@ export function bigTextScene(g: SceneCtx): void {
   const pullOut = camState.scale < 0.97;
   const stmtY0 = H * (pullOut ? 0.40 : 0.26) + stmtSize * 0.42; // the first row's baseline
   const stmtBot = stmtY0 + (stmtRows.length - 1) * stmtLead;
-  const goldY = stmtBot + 86;
+  const goldY = stmtBot + 106; // E-02 FIX: the support line gains 20px — the serif descender band and the support's ascenders never share a pixel row
   const drawBlock = (dx: number, alphaMul: number): void => {
     // U-7 (VISUAL QUALITY JUDGMENT F-07 — THE PRE-LANDED FOCAL MASS): the
     // statement is 35% landed on the beat's FIRST frame and completes at
@@ -353,7 +353,11 @@ export function bigTextScene(g: SceneCtx): void {
   // AUDIT-2 / §10.4: the impact triple's visible members — ring + glow
   // (the micro-shake was applied at the top of the scene). The column
   // carries them: the events pivot on the statement's own center.
-  impactRing(ctx, COL_X + COL_W / 2, stmtY0 - stmtSize * 0.2, t, 0, 210, HERO.ringScale);
+  // E-02 FIX: the impact ring reads at the UNDERLINE RAIL, not through the
+  // type — the shipped block-centered ring swept straight across the
+  // headline and the gold support line on every statement entry (the
+  // cut004-post class). The rail band is empty; the impact keeps its event.
+  impactRing(ctx, COL_X + COL_W / 2, H * 0.60, t, 0, 210, HERO.ringScale * 0.8);
   // U8: the slam kicks up its floor dust (first time on statement frames)
   dustBurst(ctx, COL_X + COL_W / 2, H * 0.60, t, 0, 14, 200);
   if (t >= 0 && t < 66) {
@@ -1213,7 +1217,10 @@ export function quoteCardScene(g: SceneCtx): void {
       const ip = clamp01((t - 620) / 400);
       if (ip > 0) {
         ctx.globalAlpha = ap * ip;
-        const ix = blockR - 60;
+        // E-15 FIX: the footnote stamp alternates ends of the foot rule per
+        // run — the repeated quoteCard composition reads a NEW staging on
+        // the second consecutive beat instead of identical wallpaper.
+        const ix = (g.runIdx ?? 0) % 2 === 1 ? ruleX + 60 : blockR - 60;
         const iy = footY - 6;
         const pop = 0.6 + 0.4 * easeOutBack(ip);
         ctx.save();
@@ -1223,11 +1230,11 @@ export function quoteCardScene(g: SceneCtx): void {
         // as emblem-scale rather than footnote-scale).
         ctx.scale(pop * 1.7, pop * 1.7);
         ctx.strokeStyle = accent;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = STROKE.hairline; // E-36 FIX: the footnote ring joins the one-ink law (was 1.4, unregistered)
         ctx.beginPath();
         ctx.arc(0, 0, 34, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = STROKE.hairline; // E-36 FIX: was 1.8, unregistered
         ctx.lineCap = 'round';
         const icon = s.icon as string;
         if (icon === 'shield') {
@@ -2010,16 +2017,18 @@ export function endScreenScene(g: SceneCtx): void {
   }
   // U15/P2-12: NEXT WEEK at the 30px floor — its own row, 22px above the
   // title's first row (the ITER-3 overprint fix).
-  setFont(ctx, 30, 700, FONT_UI);
+  // E-33 FIX: NEXT WEEK and the next title rise to the 34px register —
+  // the end screen's most important link was the card's least legible text.
+  setFont(ctx, 34, 700, FONT_UI);
   ctx.fillStyle = PALETTE.goldDeep;
-  ctx.fillText('NEXT WEEK', nx + 24, ny + 344);
+  ctx.fillText('NEXT WEEK', nx + 24, ny + 340);
   // the next title — U-2/F-13 (VISUAL QUALITY JUDGMENT): the single-line
   // fillText overflowed the card's right edge into the presenter's band
   // (the hand-over-title occlusion on the farewell frame — F-02 evidence).
   // The title now WRAPS to two measured rows inside the card's own width
   // (plateFit law: floor held at 30, wrap, ellipsis only if >2 rows).
-  setFont(ctx, 30, 600);
-  const ntFit = plateFit(ctx, nextVideoTitle, cardW - 48, 30, 30, 600);
+  setFont(ctx, 34, 600);
+  const ntFit = plateFit(ctx, nextVideoTitle, cardW - 48, 34, 34, 600);
   setFont(ctx, ntFit.size, 600);
   ctx.fillStyle = PALETTE.ink;
   registerText('endScreen:nextTitle', nx + 24, ny + 350, cardW - 48, 32 * ntFit.rows.length);
@@ -2027,7 +2036,7 @@ export function endScreenScene(g: SceneCtx): void {
   // 12px clearance — the shipped rows spilled past the card's bottom edge
   // into the WATCH NEXT pill's band (the panel's re-review catch).
   ntFit.rows.slice(0, 2).forEach((ln, li) => {
-    ctx.fillText(ln, nx + 24, ny + 376 + li * 30);
+    ctx.fillText(ln, nx + 24, ny + 374 + li * 34);
   });
   ctx.restore();
 

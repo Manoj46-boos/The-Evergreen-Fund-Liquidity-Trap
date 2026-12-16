@@ -692,7 +692,7 @@ export function chartJourneyScene(g: SceneCtx): void {
     // envelope; 1700 is right of the plot's 1580 edge) — the shipped 430
     // planted both feet INSIDE the plot, overlapping the y-axis band and
     // splitting the data lines (the 953.8s frame class).
-    const STN_E = [240, 1700];
+    const STN_E = [240, 1600]; // E-27 FIX: the right station stops short of the plot's right boundary — the walker no longer stands over the Q4 edge band
     const hIdxE = (id?: string): number => (id ? Math.floor(hashStr(id) * STN_E.length) % STN_E.length : 1);
     const curE = hIdxE(g.sentenceId);
     const prevE = g.prevSentenceId ? hIdxE(g.prevSentenceId) : 0;
@@ -952,7 +952,7 @@ export function chartJourneyScene(g: SceneCtx): void {
     // the chip text (theme.chip's own registration).
     for (const c of chips) declareHostContact(`chip:${String(c).slice(0, 14)}`);
     // D-12: the margin stations (see the walkerXNow note above)
-    const STN = [200, 1700];
+    const STN = [200, 1600]; // E-27 FIX: same clearance on the journey walker
     const hIdx = (id?: string): number => (id ? Math.floor(hashStr(id) * STN.length) % STN.length : 1);
     const cur = hIdx(g.sentenceId);
     const prev = g.prevSentenceId ? hIdx(g.prevSentenceId) : 0;
@@ -1705,7 +1705,10 @@ export function trioConvergeScene(g: SceneCtx): void {
       ctx.globalAlpha = ap * vp;
       setFont(ctx, 34, 700);
       ctx.fillStyle = PALETTE.ink;
-      ctx.fillText(realValues[i], x + w / 2, y + h + 6);
+      // E-05 FIX: the legacy foot caption wraps to the card's own width —
+      // the shipped single centered line ran past the card's right edge
+      // into the presenter's band (the sweep's trio:sub:* class).
+      wrapText(ctx, realValues[i], w - 40, 34, 700).slice(0, 2).forEach((ln, li) => ctx.fillText(ln, x + w / 2, y + h + 6 + li * 40));
       ctx.globalAlpha = ap;
       setFont(ctx, 22 + 6, 600); // v9 (D-07): floor — "index, low→latest" caption
       ctx.fillStyle = PALETTE.inkFaint;
@@ -3519,7 +3522,7 @@ export function statCardsScene(g: SceneCtx): void {
   registerHeroObject(g.beat.scene.sceneKey ?? g.beat.scene.type, 'hero-card', hw, hh, W, H);
   ctx.save();
   ctx.translate(heroDepth.dx, heroDepth.dy);
-  const heroP0 = clamp01((t - 300) / 900);
+  const heroP0 = clamp01((g.beatP - 0.02) / 0.20); // E-07 FIX: the hero lands on the beat's own clock — the 31s hold now builds through its first fifth
   if (valuePlane === 'card') {
     card(ctx, hx0, hy0, hw, hh, { r: 34, tint: tone.main });
   } else if (valuePlane === 'room') {
@@ -3590,7 +3593,7 @@ export function statCardsScene(g: SceneCtx): void {
   ctx.save();
   ctx.translate(chipDepth.dx, chipDepth.dy);
   chips.forEach((c, i) => {
-    const cp2 = clamp01((t - 1500 - i * 550) / 700);
+    const cp2 = clamp01((g.beatP - 0.36 - i * 0.16) / 0.14); // E-07 FIX: the demoted chips land at ~40-70% of the hold — a mid-beat content arrival (the report's 55%-seam law) instead of a 3.5s build + 27s still
     if (cp2 <= 0) return;
     const ct = TONE(c.tone || 'up');
     const cx2 = 180 + i * (hw / 2);
@@ -4005,7 +4008,7 @@ export function ownerWorkerScene(g: SceneCtx): void {
         // PAYCHECK face and the 24px 'wages' label were the audit's
         // sub-floor type class on the film's own brand prop.
         const sw = 208, sh = 116;
-        const sx = 1598, sy = branchBFlat - 116; // F-12: the stub lifts onto the run's end — the discretion plate (bottom ≈ run+140) and the caption pill both clear
+        const sx = 1598, sy = branchBFlat - 152; // E-12 FIX: the stub rises 36px — the seesaw plank and the committed-offer zigzag no longer cross the PAYCHECK header band (the b029/b096 clipped-chip class)
         registerRect(`owStub:${Math.round(hx)}`, sx - 10, sy - 40, sw + 20, sh + 52);
         ctx.save();
         ctx.globalAlpha = tp;

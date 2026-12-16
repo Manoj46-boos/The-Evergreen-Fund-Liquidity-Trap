@@ -85,7 +85,13 @@ const BODY_MASS = '#7A5D10';
 // tailored suit (tee = the suit body, vest = the suit front) with a
 // steel-blue silk scarf and brass trims. Deliberately NOT the previous
 // film's gold-vest identity.
-const OUTFIT = { tee: '#2B3A5F', vest: '#3A5084', trouser: '#243058' } as const;
+// U2 (report Part 4 — THE SILHOUETTE LAW): the vest returns to THE ONE
+// OWNED COLOR. The v3 all-navy suit put the presenter's body mass within
+// ~15 luminance points of the vault background — at the 320px feed he read
+// mainly by head, scarf and hands (the review's E-26). The brass vest
+// (#B08428) restores a >=90-point luminance gap: the silhouette a viewer
+// can name in three seconds, on the film's own chosen-one-color doctrine.
+const OUTFIT = { tee: '#2B3A5F', vest: '#B08428', trouser: '#243058' } as const;
 
 /**
  * 100-JUDGE VISUAL AUDIT (U-04 — ONE COSTUME LAW): the packaging costume —

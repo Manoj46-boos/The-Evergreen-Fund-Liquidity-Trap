@@ -64,6 +64,7 @@ const CERTIFIED = new Set([
   6.5,      // registered chart emphasis
   7,        // display-scale (the 460px numeral rail)
   8,        // display-scale
+  8.5,      // E-36 FIX: registered STRUCTURE stroke — the ivory head's neck wrap, drawn entirely under the head fill (never visible ink); the lint flagged it only because the value was a bare literal
   9,        // display-scale
   10,       // display-scale (stamp frame, strike-through)
   12,       // display-scale (thumbnail poster strokes)

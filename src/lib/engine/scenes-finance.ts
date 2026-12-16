@@ -82,7 +82,7 @@ function financeHost(
     /** U8/U9 (report Part 3): the pointAt clearance verb — the arm solves
      *  onto the measured rect's edge (stickman-v2's pointAt solver); the
      *  fingertip never stands ON the glyphs it names. */
-    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number };
+    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number; enforce?: boolean }; // enforce: U1 — the solve fires only when the pose's own hand would enter the target (the gesture stays free otherwise)
     /** U16: an explicit faceScale (the reaction close-ups) wins over the
      *  feed-scale lift. */
     faceScale?: number;
@@ -305,10 +305,10 @@ function ledgerBudget(cardTop: number, cardBot: number, rows: number): number {
 function ledgerStack(
   ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   rows: Array<[string, string, 'gold' | 'up' | 'down' | 'neutral']>,
-  t: number, cardTop: number, cardBot: number, dense: boolean
+  t: number, cardTop: number, cardBot: number, dense: boolean, headPad = 0
 ): number {
   const gap = dense ? 4 : 12;
-  const head = dense ? 118 : 112; // dense: clears the colHead's num+name band with air
+  const head = (dense ? 118 : 112) + headPad; // headPad: extra clear band under the colHead (E-11: the zoom ledger's first row started too close to the card title)
   const avail = cardBot - (cardTop + head) - 16;
   const sizes = [40, 38, 36, LABEL_FLOOR, 31, 30];
   let chosen = 31;
@@ -477,7 +477,7 @@ export function statRevealScene(g: SceneCtx): void {
 
   // right-side stat stack per mode
   const rx = W * 0.46;
-  let ry = H * 0.24; // P2 CAP-SAFE: the stat stack lifts under the kicker rule so the full stack clears the caption band
+  let ry = H * 0.275; // E-01 FIX: the stack starts one clear band lower — the resolve numeral's cap (96px at ry-20) cleared the kicker baseline by only 5px, which the certified camera drift consumed; 0.275H restores a 38px clear band while the stat() cap-safe clamp still holds the tail above the caption zone
   const stat = (big: string, label: string, tone: 'up' | 'down' | 'gold' | 'neutral', p: number, bigSize = 120) => {
     // ── 100-JUDGE VISUAL AUDIT (defect D-22 — THE WIND-UP) ────────────────
     // "stat numerals … enter with no wind-up anywhere else — reveals feel
@@ -753,7 +753,7 @@ export function statRevealScene(g: SceneCtx): void {
   // 1.7s (the pulled slice shears free and flies at the viewer), in the
   // prorate beat at 2.4s (same grammar, the film's payoff moment).
   {
-    const hostRig = 1.7;                       // U3: companion rigs rise
+    const hostRig = 2.0;                       // E-04 FIX: the presenter stops being a cameo — 2.0 rig ≈ 20% frame height on the non-cold-open stat beats (the cold open already runs 2.05)
     // the host plants on the LEFT stage block (clear of the stat column at
     // rx=883 — the 806 staging plated the $1M slot); the cold open's
     // walk-through CROSSES the left third to reach it, mid-stride at 4s.
@@ -1031,6 +1031,12 @@ export function statRevealScene(g: SceneCtx): void {
       // rim point nearest his shoulder — the hand lands ON the object's
       // edge band, never inside the bowl the scene reads.
       edgeTap: coldOpen ? undefined : { x: gx - S * 0.92, y: gy + S * 0.72 },
+      // U1 (report Part 4 — CHARACTER-DATA INTERACTION): the presenter's hand
+      // answers to the object — the near arm's clearance solve fires only if
+      // the pose's own hand would enter the glyph's bbox (enforce mode
+      // preserves the C-4 rim taps). The hand points AT the brass %, never
+      // through it.
+      pointAt: coldOpen ? undefined : { x: gx - S * 0.9, y: gy - S * 1.25, w: S * 1.8, h: S * 2.5, hand: 'point', enforce: true },
     });
     // THE DESIGNED TOUCH, declared per-frame (the P2-28 doctrine — the
     // declaration matches the drawn copy): the glyph's rect joins the
@@ -1249,24 +1255,27 @@ export function wrapperMatrixScene(g: SceneCtx): void {
         ctx.save();
         ctx.globalAlpha = e;
         if (isZ) {
-          card(ctx, cxz, 254, chipW2, 54, { r: 16, glow: rgba(PALETTE.gold, 0.22) });
+          card(ctx, cxz, 252, chipW2, 62, { r: 16, glow: rgba(PALETTE.gold, 0.22) });
         } else {
           ctx.fillStyle = rgba(PALETTE.track, 0.5);
-          roundRect(ctx, cxz, 254, chipW2, 54, 16);
+          roundRect(ctx, cxz, 252, chipW2, 62, 16);
           ctx.fill();
         }
         ctx.fillStyle = isZ ? PALETTE.goldDisplay : PALETTE.inkFaint;
         ctx.beginPath();
-        ctx.arc(cxz + 30, 281, 15, 0, Math.PI * 2);
+        ctx.arc(cxz + 32, 283, 17, 0, Math.PI * 2);
         ctx.fill();
-        setFont(ctx, 24, 700, FONT_DISPLAY);
+        setFont(ctx, 26, 700, FONT_DISPLAY);
         ctx.fillStyle = 'rgba(7,14,30,0.9)';
         ctx.textAlign = 'center';
-        ctx.fillText(wr.num, cxz + 30, 288);
-        setFont(ctx, 30, 700);
+        ctx.fillText(wr.num, cxz + 32, 291);
+        // E-11 FIX: the wayfinding strip rises from 30px to the 40px body
+        // floor — at 30px the wrapper names were the chapter's finest print
+        // on its longest scene.
+        setFont(ctx, 40, 700);
         ctx.fillStyle = isZ ? PALETTE.goldInk : PALETTE.inkSoft;
         ctx.textAlign = 'left';
-        ctx.fillText(wr.short ?? wr.name, cxz + 56, 290, chipW2 - 70);
+        ctx.fillText(wr.short ?? wr.name, cxz + 62, 295, chipW2 - 80);
         ctx.textAlign = 'left';
         ctx.restore();
       });
@@ -1291,7 +1300,7 @@ export function wrapperMatrixScene(g: SceneCtx): void {
         ['WHO DECIDES', zWr.who, highlight === 'who' ? 'gold' : 'neutral'],
         ['THE CAP', zWr.cap, highlight === 'prorate' ? 'down' : 'neutral'],
         ...(guardZ ? [['THE GUARD', zWr.guard, highlight === 'safeguard' ? 'up' : 'neutral'] as [string, string, 'gold' | 'up' | 'down' | 'neutral']] : []),
-      ], t, zTop, zBot, false);
+      ], t, zTop, zBot, false, 26);
     }
     // the host — the RIGHT rail (the U3 rail law), presenting the card
     registerRect('wrapperMatrix:zoomEdge', rowRight - 8, zTop + 90, 26, 320);
@@ -1888,12 +1897,15 @@ export function flowLiquidityScene(g: SceneCtx): void {
       if (pe > 0) {
         ctx.save();
         ctx.globalAlpha = pe;
-        const qx = W * 0.795, qy = H * 0.30;
+        // E-16 FIX: the queue plate lifts out of the ring/outflow band — at
+        // H*0.30 its lower half plated the dashed arcs, the redemption ring
+        // and the host's head (the sweep's contact@1540,590 class).
+        const qx = W * 0.795, qy = H * 0.145;
         // F-10 (VISUAL QUALITY JUDGMENT — THE maxWidth SQUEEZE): the body
         // line was LABEL_FLOOR text squeezed into 230px by fillText's
         // maxWidth — visually a ~20px face (the micro-text on the rendered
         // stress frame). The plate widens and the body WRAPS at the floor.
-        const qw = 300, qh = 184;
+        const qw = 300, qh = 214;
         ctx.fillStyle = 'rgba(7,14,30,0.85)';
         roundRect(ctx, qx - qw / 2, qy, qw, qh, 18);
         ctx.fill();
@@ -1966,7 +1978,10 @@ export function prorationDemoScene(g: SceneCtx): void {
   ];
   rows.forEach((r, i) => {
     const y = H * 0.30 + i * 170;
-    const e = easeOutCubic(clamp01((t - 400 - i * 800) / 700));
+    // U5 (report Part 4 — RETENTION PACING): the build SPREADS across the
+    // beat's own clock (beatP) — the bars fill on two phases of the hold
+    // instead of landing in the first 2 seconds and sitting for 11.
+    const e = easeOutCubic(clamp01((g.beatP - (i === 0 ? 0.03 : 0.40)) / 0.22));
     if (e <= 0) return;
     ctx.save();
     ctx.globalAlpha = e;
@@ -1988,8 +2003,31 @@ export function prorationDemoScene(g: SceneCtx): void {
     ctx.fillText(r.v, bx + bw + 40, y + 56);
     ctx.restore();
   });
+  // U5: THE CAP SWEEP — a brass rule crosses the REQUESTED bar to the
+  // pro-rata mark (where the RECEIVED bar ends) while the narration names
+  // the fund-level limit; the tick reuses the scene's own denominator copy.
+  {
+    const capE = clamp01((g.beatP - 0.28) / 0.16);
+    if (capE > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, capE * 1.5);
+      const sweepX = bx + bw * 0.5 * easeOutCubic(capE);
+      ctx.strokeStyle = PALETTE.goldDisplay;
+      ctx.lineWidth = STROKE.accent;
+      ctx.beginPath();
+      ctx.moveTo(sweepX, H * 0.30 - 26);
+      ctx.lineTo(sweepX, H * 0.30 + 74 + 26);
+      ctx.stroke();
+      setFont(ctx, LABEL_FLOOR, 700);
+      ctx.fillStyle = PALETTE.goldInk;
+      ctx.textAlign = 'center';
+      ctx.fillText('THE 5% FUND CAP', Math.min(sweepX, bx + bw * 0.5), H * 0.30 - 40);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+  }
   // the denominator chip — its own band below the bars
-  const dE = easeOutCubic(clamp01((t - 1500) / 600));
+  const dE = easeOutCubic(clamp01((g.beatP - 0.62) / 0.12));
   if (dE > 0) {
     ctx.save();
     ctx.globalAlpha = dE;
@@ -2002,7 +2040,9 @@ export function prorationDemoScene(g: SceneCtx): void {
   // as a full-width band BELOW the chip: the value column and the host
   // column stay untouched)
   if (stage === 1) {
-    const e = easeOutCubic(clamp01((t - 400) / 700));
+    // U5: the remainder band lands mid-hold (its own beat's clock) instead
+    // of in the first 700ms.
+    const e = easeOutCubic(clamp01((g.beatP - 0.52) / 0.24));
     if (e > 0) {
       ctx.save();
       ctx.globalAlpha = e;
@@ -2227,12 +2267,30 @@ export function caseFilesScene(g: SceneCtx): void {
         // REVIEW PASS (F-15): the provenance stamp rides the 40px body floor
         // (was LABEL_FLOOR 34 — the panel measured the chip identical at the
         // feed; the filing date is the dossier's factual spine).
+        // E-19 FIX: the stamp NEVER plates the hero numeral. The shipped
+        // single chip was clamped to W-180-stampW; with a wide provenance
+        // string that clamp pushed it back ONTO the stat cell (the ≈30%
+        // numeral plated by "SEC FILING · OF YEAR-END NAV…" at b070). The
+        // stamp now lives in the RIGHT FLANK only: one chip when it fits,
+        // else the same measured 2-row plate the tag chips use.
         const stampSize = Math.max(TYPE_FLOOR, 40);
-        const stampW = chipWidth(ctx, stampTxt, { size: stampSize, padX: 22 });
-        const stX = Math.min(gridX + cellW + 80, W - 180 - stampW);
-        chip(ctx, stampTxt, stX, 540, {
-          bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.6), size: stampSize, iconDot: PALETTE.goldDisplay,
-        });
+        const flankX0 = gridX + cellW + 60;
+        const flankW = Math.max(240, W - 180 - flankX0);
+        const fitS = plateFit(ctx, stampTxt, flankW, stampSize, stampSize, 700);
+        const plateW2 = Math.max(...fitS.rows.map((r) => ctx.measureText(r).width)) + 44;
+        const plateH2 = fitS.rows.length * 40 + 18;
+        const stX = Math.min(flankX0, W - 180 - plateW2);
+        const stY = 540 - Math.round((plateH2 - 64) / 2);
+        ctx.fillStyle = PALETTE.chipBg;
+        roundRect(ctx, stX, stY, plateW2, plateH2, 14);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, stX, stY, plateW2, plateH2, 14);
+        ctx.stroke();
+        setFont(ctx, stampSize, 700);
+        ctx.fillStyle = PALETTE.goldInk;
+        fitS.rows.forEach((r, ri) => ctx.fillText(r, stX + 22, stY + 32 + ri * 40));
         ctx.restore();
       }
     }
@@ -2337,7 +2395,7 @@ export function caseFilesScene(g: SceneCtx): void {
       setFont(ctx, Math.max(TYPE_FLOOR, 44), 400);
       const probeW = cardRight - 60 - (cardLeft + 60 + 280 + 56);
       const lines = wrapText(ctx, st.label, probeW, 44, 400).slice(0, 2).length;
-      return Math.max(126, 26 + lines * 52 + 8 + 58 + 22); // label band + tag chip (58px) + air
+      return Math.max(148, 26 + lines * 52 + 8 + 58 + 22); // label band + tag chip (58px) + air — E-19 companion: the pitch floor rises 126→148 so a 3-stat dossier never stacks a plate onto the next numeral
     };
     // the verdict chip's band: when a verdict chip lands this beat, the
     // tag chips clamp ABOVE it (the audit frame shipped the verdict chip
@@ -2556,14 +2614,16 @@ export function navGapScene(g: SceneCtx): void {
     // the towers separate with a squash pulse (the bars strain apart).
     // The gap is something the figure DOES, not a dashed line he narrates
     // at.
-    const pullP = stage >= 5 ? easeOutCubic(clamp01((t - 1400) / 900)) : 0;
+    // U5: the haul spreads across the beat's clock — the towers rise, the
+    // gap opens and the pull lands on three phases of the hold.
+    const pullP = stage >= 5 ? easeOutCubic(clamp01((g.beatP - 0.55) / 0.28)) : 0;
     const pullX = pullP * 46;
     const nx = W * 0.30 - tw / 2 - pullX * 0.5;
     const ex = W * 0.58 - tw / 2 + pullX;
     const h100 = (H * 0.34) * 1.0;
     const h90 = (H * 0.34) * 0.9;
-    const e1 = easeOutCubic(clamp01((t - 400) / 800));
-    const e2 = easeOutCubic(clamp01((t - 1100) / 800));
+    const e1 = easeOutCubic(clamp01((g.beatP - 0.05) / 0.22));
+    const e2 = easeOutCubic(clamp01((g.beatP - 0.30) / 0.22));
     // PROGRAM D-2 (THE ANTICIPATION LAW — BARS DIP BEFORE RISING): each
     // tower COILS before it rises — during the first 22% of its raw
     // window the bar compresses 2% into its own base line (the spring
@@ -2647,7 +2707,7 @@ export function navGapScene(g: SceneCtx): void {
     ctx.globalAlpha = e2;
     // U2: the steel tower's name joins the centered-above law (same reason
     // as NAV 100 — the occluding mount is gone, the top band is free).
-    ctx.fillText('ECONOMIC 90', ex + tw / 2, baseY - h90 * e2 - 58);
+    ctx.fillText('ECONOMIC 90', ex + tw / 2, baseY - h90 * e2 - 70); // E-25 companion: the label's cap band gains 12px over the chip row
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
     // the gap band
@@ -2712,7 +2772,7 @@ export function navGapScene(g: SceneCtx): void {
     // U11/P2-18: chip 2's x derives from chip 1's MEASURED end + 24px; when
     // the row would exceed the safe width the second chip drops to its OWN
     // row rather than overlapping (~20px) as shipped.
-    const fe = easeOutCubic(clamp01((t - 1900) / 700));
+    const fe = easeOutCubic(clamp01((g.beatP - 0.86) / 0.10));
     if (fe > 0 && stage >= 5) {
       ctx.save();
       ctx.globalAlpha = fe;
@@ -2721,8 +2781,11 @@ export function navGapScene(g: SceneCtx): void {
       const c1W = chipWidth(ctx, c1Txt, { size: LABEL_FLOOR });
       const c2W = chipWidth(ctx, exitDir, { size: LABEL_FLOOR });
       const rowW = 180 + c1W + 24 + c2W;
+      // E-25 FIX: the flow-caption row lifts 18px (and its dropped row with
+      // it) — the shipped bottom edge sat 2px from the ECONOMIC 90 label's
+      // cap band, which the certified camera drift consumed every frame.
       const c2x = rowW > W - 180 ? 180 : 180 + c1W + 24;
-      const c2y = rowW > W - 180 ? 262 + 66 : 262;
+      const c2y = rowW > W - 180 ? 244 + 66 : 244;
       chip(ctx, exitDir, c2x, c2y, {
         bg: PALETTE.chipBg, fg: stage === 6 ? PALETTE.upVivid : PALETTE.downVivid,
         border: rgba(stage === 6 ? PALETTE.up : PALETTE.down, 0.7),
@@ -2787,7 +2850,9 @@ export function navGapScene(g: SceneCtx): void {
       // third card's registered bottom 732 clears the 2-row pill under
       // the certified 1.06 camera envelope.
       if (stage < r.at) return;
-      const rawE = clamp01((t - 400 - r.at * 500) / 650);
+      // U5: the governance rows spread across the beat's own clock (the
+      // shipped 1.5s build left a 12s still hold on beat c6-nav).
+      const rawE = clamp01((g.beatP - 0.05 - r.at * 0.30) / 0.22);
       const e = easeOutCubic(rawE);
       if (e <= 0) return;
       ctx.save();
@@ -3106,7 +3171,8 @@ export function bullCaseScene(g: SceneCtx): void {
   const data = BULL[side as keyof typeof BULL] ?? BULL.drawdown;
   bg(g, { strength: 0.88 });
   // 100-JUDGE VISUAL AUDIT (defect D-06): declare the ledger's words.
-  declareOnScreenHeadline('The strongest honest bull case ' + data.title + ' ' + data.rows.join(' '));
+  // E-28: the mismatch beat's stamp word joins the declared set.
+  declareOnScreenHeadline('The strongest honest bull case ' + data.title + ' ' + data.rows.join(' ') + (side === 'mismatch' ? ' — stamp: MISMATCH' : ''));
 
   setFont(ctx, 54, 600);
   ctx.fillStyle = PALETTE.ink;
@@ -3152,33 +3218,184 @@ export function bullCaseScene(g: SceneCtx): void {
   // card's right edge (x 1100), squeezed into the host's arm zone. The
   // row width now FITS the card's interior (to x 1036) with a measured
   // shrink — no row crosses the card edge, no row enters the host column.
-  const rowMaxW = ledgerW - 372 - 44;
-  const rowX = ledgerLeft + 132;
-  const tickX = ledgerLeft + 70;
-  data.rows.forEach((r, i) => {
-    const e = easeOutCubic(clamp01((t - 700 - i * 420) / 600));
-    if (e <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = e;
-    // the brass tick
-    ctx.strokeStyle = TONE(data.tone).main;
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(tickX, top + 146 + i * 74 - 10);
-    ctx.lineTo(tickX + 12, top + 146 + i * 74 + 2);
-    ctx.lineTo(tickX + 34, top + 146 + i * 74 - 18);
-    ctx.stroke();
-    setFont(ctx, Math.max(TYPE_FLOOR, 40), 400);
-    let rs2 = Math.max(TYPE_FLOOR, 40);
-    while (rs2 > 34 && ctx.measureText(r).width > rowMaxW) { // P7: honor the LABEL_FLOOR
-      rs2 -= 2;
-      setFont(ctx, rs2, 400);
+  // E-28 FIX (report Part 3 — the four-times-repeated card+checklist):
+  // the ledger's BODY now rotates with the beat's MEANING — a chapter
+  // about nuance gets staging nuance, and adjacent beats stop training
+  // "seen it" by the third pass. Four grammars, one family (the glass
+  // card, the serif header, the brass accents, the beat-synced build):
+  //   drawdown → the numbered step rail — a SEQUENCE you operate
+  //   cost     → the brass-tick checklist — the chapter's ONE checklist
+  //   fit      → three investor plinths — the gallery of profiles
+  //   mismatch → the hero verdict + the rotated stamp — the JUDGMENT
+  const layout: 'rail' | 'checklist' | 'plinths' | 'verdict' =
+    side === 'drawdown' ? 'rail'
+      : side === 'fit' ? 'plinths'
+        : side === 'mismatch' ? 'verdict'
+          : 'checklist';
+
+  if (layout === 'plinths') {
+    // ── fit: three investor plinths — the gallery read ──────────────
+    // E-28 iter-2 (render-verified on the 1232.8s frame): the label block
+    // is BOTTOM-anchored — its LAST baseline is fixed above the base
+    // rail — so a 5-line wrap can never rise into a numeral placed
+    // above it. The numeral is therefore ENGRAVED UNDER the plinth step
+    // (the gallery pedestal label), collision-proof at every framing
+    // width; the foot hairline closes the pedestal below it.
+    const size = LABEL_FLOOR; // 34 — the certified label floor
+    const colN = data.rows.length;
+    const innerL = ledgerLeft + 64;
+    const colW = (ledgerLeft + ledgerW - 64 - innerL) / colN;
+    const baseY = top + 330;
+    const lastBase = baseY - 24;
+    data.rows.forEach((r, i) => {
+      const e = easeOutCubic(clamp01((g.beatP - 0.10 - i * 0.14) / 0.16));
+      if (e <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = e;
+      const cxr = innerL + colW * (i + 0.5);
+      ctx.textAlign = 'center';
+      // the label block, centred above its plinth
+      const lines = wrapText(ctx, r, colW - 40, size, 400);
+      const pitch = Math.round(size * 1.3); // 44
+      ctx.fillStyle = PALETTE.ink;
+      lines.forEach((ln, li) => {
+        ctx.fillText(ln, cxr, lastBase - (lines.length - 1 - li) * pitch, colW - 40);
+      });
+      // the plinth — base rail, numeral engraved under the step, foot hairline
+      ctx.fillStyle = TONE(data.tone).main;
+      ctx.fillRect(cxr - (colW - 76) / 2, baseY, colW - 76, 4);
+      setFont(ctx, LABEL_FLOOR, 700, FONT_DISPLAY);
+      ctx.fillText(['I', 'II', 'III', 'IV'][i] ?? String(i + 1), cxr, baseY + 30);
+      ctx.globalAlpha = e * 0.55;
+      ctx.fillRect(cxr - (colW - 44) / 2, baseY + 42, colW - 44, 2);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    });
+  } else if (layout === 'verdict') {
+    // ── mismatch: hero verdict + the rotated stamp — the judgment ───
+    const innerW = ledgerW - 132;
+    const rowX = ledgerLeft + 132;
+    const heroLines = wrapText(ctx, data.rows[0], innerW, 44, 600);
+    const heroTop = top + 150;
+    const heroE = easeOutCubic(clamp01((g.beatP - 0.10) / 0.16));
+    if (heroE > 0) {
+      ctx.save();
+      ctx.globalAlpha = heroE;
+      // the brass side rule — the pull-quote bar
+      ctx.fillStyle = TONE(data.tone).main;
+      ctx.fillRect(rowX - 28, heroTop + 6, 5, heroLines.length * 54 - 24);
+      ctx.fillStyle = TONE(data.tone).main;
+      heroLines.forEach((ln, li) => {
+        ctx.fillText(ln, rowX, heroTop + 44 + li * 54, innerW);
+      });
+      ctx.restore();
     }
-    ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(r, rowX, top + 154 + i * 74, rowMaxW);
-    ctx.restore();
-  });
+    let yv = heroTop + heroLines.length * 54 + 26;
+    data.rows.slice(1).forEach((r, i) => {
+      const e = easeOutCubic(clamp01((g.beatP - 0.30 - i * 0.14) / 0.16));
+      if (e <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = e;
+      const lines = wrapText(ctx, r, innerW - 40, 36, 400);
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(rowX, yv - 11);
+      ctx.lineTo(rowX + 18, yv - 11);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.ink;
+      lines.forEach((ln, li) => {
+        ctx.fillText(ln, rowX + 34, yv + li * 46, innerW - 40);
+      });
+      yv += lines.length * 46 + 14;
+      ctx.restore();
+    });
+    // the stamp — the judgment lands ON the card's top-right corner
+    const sE = easeOutCubic(clamp01((t - 2100) / 420));
+    if (sE > 0) {
+      ctx.save();
+      ctx.globalAlpha = sE;
+      const pop = 1.14 - 0.14 * sE;
+      const stampTxt = 'MISMATCH';
+      setFont(ctx, 46, 700, FONT_DISPLAY);
+      const sw = ctx.measureText(stampTxt).width;
+      const shx = ledgerLeft + ledgerW - sw - 150;
+      const shy = top + 30;
+      const pivotX = shx + (sw + 60) / 2;
+      const pivotY = shy + 31;
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate(-0.10);
+      ctx.scale(pop, pop);
+      ctx.translate(-pivotX, -pivotY);
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.35);
+      roundRect(ctx, shx, shy, sw + 60, 62, 12);
+      ctx.fill();
+      ctx.strokeStyle = TONE(data.tone).main;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = TONE(data.tone).main;
+      ctx.fillText(stampTxt, shx + 30, shy + 45);
+      ctx.restore();
+    }
+  } else {
+    // ── rail (drawdown) + checklist (cost): the certified row band ──
+    const rowX = layout === 'rail' ? ledgerLeft + 150 : ledgerLeft + 132;
+    const rowMaxW = ledgerLeft + ledgerW - 44 - rowX;
+    const tickX = ledgerLeft + 70;
+    data.rows.forEach((r, i) => {
+      // the rows ride the beat's own clock (the shipped 2.4s build left
+      // the 26s bull beats static; the framing rotation rotates the
+      // STAGING — the rows rotate the BUILD through the hold).
+      const e = easeOutCubic(clamp01((g.beatP - 0.10 - i * 0.14) / 0.16));
+      if (e <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = e;
+      const rowY = top + 146 + i * 74;
+      if (layout === 'rail') {
+        // the numbered node + the connecting rail — the SEQUENCE read
+        const ny = rowY - 13;
+        ctx.fillStyle = TONE(data.tone).main;
+        ctx.beginPath();
+        ctx.arc(tickX + 8, ny, 7, 0, Math.PI * 2);
+        ctx.fill();
+        if (i < data.rows.length - 1) {
+          ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(tickX + 8, ny + 12);
+          ctx.lineTo(tickX + 8, ny + 62);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tickX + 3, ny + 56);
+          ctx.lineTo(tickX + 8, ny + 62);
+          ctx.lineTo(tickX + 13, ny + 56);
+          ctx.stroke();
+        }
+        setFont(ctx, LABEL_FLOOR, 700, FONT_DISPLAY);
+        ctx.fillStyle = TONE(data.tone).main;
+        ctx.fillText('0' + (i + 1), tickX + 26, ny + 12);
+      } else {
+        // the brass tick (the certified checklist grammar)
+        ctx.strokeStyle = TONE(data.tone).main;
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tickX, rowY - 10);
+        ctx.lineTo(tickX + 12, rowY + 2);
+        ctx.lineTo(tickX + 34, rowY - 18);
+        ctx.stroke();
+      }
+      setFont(ctx, Math.max(TYPE_FLOOR, 40), 400);
+      let rs2 = Math.max(TYPE_FLOOR, 40);
+      while (rs2 > 34 && ctx.measureText(r).width > rowMaxW) { // P7: honor the LABEL_FLOOR
+        rs2 -= 2;
+        setFont(ctx, rs2, 400);
+      }
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(r, rowX, rowY + 8, rowMaxW);
+      ctx.restore();
+    });
+  }
 
   // the verdict chip on the cost/mismatch sides — its OWN band BELOW the
   // card (the shipped slot rode the card's bottom border).
@@ -3278,8 +3495,14 @@ export function auditChecklistScene(g: SceneCtx): void {
   // progress strip, the question card owns the full reading width and the
   // question rises to the 72px register the scene already ships. Visible
   // new layout at Q3 and Q6 — the two mid-chapter fatigue seams.
+  // E-30 FIX (report Part 4 U5 — ROTATE THE SKELETON, NOT JUST THE SIDE):
+  // the audit's framings become three REAL skeletons — A rail-left (q%3==0),
+  // B HOST-FIRST (q%3==1: the examiner moves center-left at a 2.0 rig, the
+  // rail collapses to the progress strip, the card goes compact-right),
+  // C zoom (q%3==2). The mirrored A/B pair read as the same furniture at
+  // the feed; B is now a different LAYOUT.
   const framing = mode === 'question'
-    ? (q % 3 === 2 ? 2 : (q % 2 === 1 ? 1 : 0))
+    ? (q % 3 === 2 ? 2 : (q % 3 === 1 ? 3 : 0))
     : (g.runIdx ?? 0) % 3;
 
   if (mode === 'words') {
@@ -3295,7 +3518,7 @@ export function auditChecklistScene(g: SceneCtx): void {
     // spreadsheet being dealt, not eight cards fading in.
     const cols = 4, rows = 2;
     const cw = (W - 360 - (cols - 1) * 36) / cols;
-    const ch = 160;
+    const ch = 148; // E-29 companion: the dealt grid ends higher so the payoff chips own a clear band above the caption zone
     const deckX = 60, deckY = H * 0.86;
     AUDIT_QS.forEach((qa, i) => {
       const cx0 = 180 + (i % cols) * (cw + 36);
@@ -3349,7 +3572,12 @@ export function auditChecklistScene(g: SceneCtx): void {
     if (se > 0) {
       ctx.save();
       ctx.globalAlpha = se;
-      chip(ctx, 'SCREENSHOT THIS — IT FORCES THE FUTURE INTO THE DECISION', W / 2 - 520, H * 0.625, {
+      // E-29 FIX: the payoff chips lift out of the caption band — the
+      // second chip's bottom sat at 795 against CAPTION_ZONE_TOP 800: a 5px
+      // margin the certified camera drift consumed every frame (the sweep's
+      // hostV2:headlineTxt class at 1553-1556s). Both chips move one band
+      // up; the dealt grid shrinks 12px to keep its own air.
+      chip(ctx, 'SCREENSHOT THIS — IT FORCES THE FUTURE INTO THE DECISION', W / 2 - 520, H * 0.545, {
         bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.75), size: LABEL_FLOOR, iconDot: PALETTE.goldDisplay,
       });
       // U7 (review Part 3 U7 — THE HOST QUESTION): the report's own line
@@ -3359,7 +3587,7 @@ export function auditChecklistScene(g: SceneCtx): void {
       const fqE = clamp01((t - 2200) / 600);
       if (fqE > 0) {
         ctx.globalAlpha = se * fqE;
-        chip(ctx, 'WHICH ONE WOULD YOUR FUND FAIL?', W / 2 - 380, H * 0.625 + 62, {
+        chip(ctx, 'WHICH ONE WOULD YOUR FUND FAIL?', W / 2 - 380, H * 0.545 + 62, {
           bg: PALETTE.chipBg, fg: PALETTE.downVivid, border: rgba(PALETTE.down, 0.7), size: LABEL_FLOOR, iconDot: PALETTE.down,
         });
       }
@@ -3380,7 +3608,7 @@ export function auditChecklistScene(g: SceneCtx): void {
   const railX = framing === 0 ? 180 : framing === 1 ? W - 240 - 330 : 180;
   const railW = 330;
   const rowH = (CAPTION_ZONE_TOP - 100 - H * 0.30) / 8;
-  if (framing !== 2) {
+  if (framing !== 2 && framing !== 3) {
     AUDIT_QS.forEach((qa, i) => {
       const y = H * 0.30 + i * rowH;
       const active = i === q;
@@ -3418,9 +3646,11 @@ export function auditChecklistScene(g: SceneCtx): void {
       const numTxt = String(i + 1);
       ctx.fillText(numTxt, railX + 28, y + 4 + (rowH - 16) / 2);
       const numW2 = ctx.measureText(numTxt).width;
-      setFont(ctx, 28, 700);
+      // E-31 FIX: the rail keyword rises 28 → 34px (still a secondary
+      // register vs the 44px number, but clear of the sub-floor band).
+      setFont(ctx, 34, 700);
       ctx.fillStyle = active ? PALETTE.goldInk : PALETTE.inkFaint;
-      ctx.fillText(`· ${qa.w}`, railX + 40 + numW2, y + 4 + (rowH - 16) / 2 + 2, railW - 62 - numW2);
+      ctx.fillText(`· ${qa.w}`, railX + 40 + numW2, y + 4 + (rowH - 16) / 2 + 2, railW - 54 - numW2);
       ctx.textBaseline = 'alphabetic';
       ctx.restore();
     });
@@ -3458,13 +3688,13 @@ export function auditChecklistScene(g: SceneCtx): void {
     // framing C's card owns the full reading width). Framing B mirrors A's
     // proportions: the card keeps A's ~1000px reading width on the LEFT,
     // the host leans on ITS left edge from his own column.
-    const qx = framing === 0 ? railX + railW + 70 : framing === 1 ? 480 : 180; // P5 companion: the mirrored card clears the camera-safe examiner body band (280±141)
+    const qx = framing === 0 ? railX + railW + 70 : framing === 1 ? 480 : framing === 3 ? W * 0.52 : 180; // P5 companion: the mirrored card clears the camera-safe examiner body band (280±141); E-30: framing B's compact card owns the right half
     // R2 (R6 — the host rail): framings 0/2 reserve a 480px right rail for
     // the examiner — the shipped full-width card left the host's feet band
     // 18-33px past the frame's safe envelope AND grazing the card's corner
     // (the sweep's last standing class). The zoom keeps its 72px register
     // on the narrowed column; the sub wraps exactly as before.
-    const qw = framing === 2 ? W - 180 - 480 : framing === 1 ? railX - 70 - qx : W - qx - 480;
+    const qw = framing === 2 ? W - 180 - 480 : framing === 1 ? railX - 70 - qx : framing === 3 ? W - qx - 400 : W - qx - 480;
     // U5: the card's top lifts to 0.28H — every sub wraps to ≤2 rows at 44px
     // inside it and the ellipsis branch never fires.
     // REVIEW PASS U1: framing C lifts the card top to 0.335H — the compact
@@ -3484,11 +3714,12 @@ export function auditChecklistScene(g: SceneCtx): void {
     ctx.fillText(`QUESTION ${q + 1} OF 8`, qx + 48, cardTop + 48);
     // D-07 framing C: the ZOOM — the question rises to 72px on the full
     // reading width (the audit's own "screenshot moment" register)
-    setFont(ctx, framing === 2 ? 72 : 62, 700, FONT_DISPLAY);
+    const qSize3 = framing === 2 ? 72 : framing === 3 ? 56 : 62;
+    setFont(ctx, qSize3, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
-    const qLines = wrapText(ctx, qa.q, qw - 96, framing === 2 ? 72 : 62, 700);
-    qLines.forEach((ln, li) => ctx.fillText(ln, qx + 48, cardTop + 112 + li * (framing === 2 ? 82 : 72)));
-    const qLineH = framing === 2 ? 82 : 72;
+    const qLines = wrapText(ctx, qa.q, qw - 96, qSize3, 700);
+    qLines.forEach((ln, li) => ctx.fillText(ln, qx + 48, cardTop + 112 + li * (framing === 2 ? 82 : framing === 3 ? 66 : 72)));
+    const qLineH = framing === 2 ? 82 : framing === 3 ? 66 : 72;
     // U5: the compact rhythm — QUESTION 44 / question 112 / sub from 106+
     // rows+12 — guarantees the 44px sub's TWO rows inside the card at every
     // framing (the fitLines branch never fires on the eight questions).
@@ -3533,7 +3764,7 @@ export function auditChecklistScene(g: SceneCtx): void {
     // body clearance inside the frame's safe envelope — the body stays
     // beside the card (its core clear of the plate) and the palm keeps the
     // designed lean, while the right edge clears the max push.
-    const hostLeft = framing === 1;
+    const hostLeft = framing === 1 || framing === 3;
     const qRect = { x: qx, y: cardTop, w: qw, h: cardBot - cardTop };
     const edgeX = hostLeft ? qx - 4 : qx + qw - 4;
     registerRect('audit:qCardEdge', edgeX, cardTop + 120, 22, 300);
@@ -3542,7 +3773,7 @@ export function auditChecklistScene(g: SceneCtx): void {
     // frame edge (guard-verified, 1440s). Left anchors clamp to 280px,
     // mirroring the right side's 1680 clamp.
     const hostX = hostLeft ? Math.max(standClear(qRect, 'l'), 280) : Math.min(standClear(qRect, 'r'), 1680);
-  financeHost(g, hostX, H * 0.68, 1.6, {
+  financeHost(g, hostX, H * 0.68, framing === 3 ? 2.0 : 1.6, {
       seed: 13.7 + framing * 0.6,
       gesture: 'present',
       glanceBias: hostLeft ? 0.9 : -0.9,
@@ -3659,9 +3890,13 @@ export function systemMapScene(g: SceneCtx): void {
   // verb on a plate below — no label spills, no label overprints a
   // neighbour, and the verdict chip moves to the film's standard TOP chip
   // row so the lower band stays free.
-  const cx = W * 0.34;
+  // E-32 FIX: the ring widens — at R = H*0.16 the node discs' inner edges
+  // (173-62=111) sat INSIDE the hub's radius (~121): the investor discs
+  // physically overlapped the MANAGER disc. R = H*0.185 restores a real
+  // gap between hub and satellites; the diagram gains the width it needed.
+  const cx = W * 0.36;
   const cy = H * 0.50;
-  const R = H * 0.16;
+  const R = H * 0.185;
   const ringE = easeOutCubic(clamp01((t - 300) / 800));
   ctx.save();
   ctx.globalAlpha = ringE;

@@ -530,7 +530,10 @@ export function drawChapterCard(
   // with goldNumeral — one register DEEPER than goldDisplay, the strongest
   // gold in the frame per the audit's prescription — at 0.88 effective
   // alpha, still behind every element (z-order unchanged).
-  ctx.globalAlpha = aContent * 0.88 * easeOutCubic(clamp01(t / 400));
+  // E-34 FIX: the hierarchy un-inverts — the ghost numeral returns to a
+  // true GHOST register (0.88 was one step under the title's own ink: the
+  // decoration out-massed the one line the viewer must read in 1.4s).
+  ctx.globalAlpha = aContent * 0.5 * easeOutCubic(clamp01(t / 400));
   setFont(ctx, 460, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -612,13 +615,13 @@ export function drawChapterCard(
   }
   // title — v4 (audit §4.3): serif like every scene headline; one family
   // policy for scene titles kills the “brand switches voice” note
-  setFont(ctx, 62, 700, FONT_DISPLAY);
+  setFont(ctx, 72, 700, FONT_DISPLAY); // E-34 FIX: the title rises to 72px — readable at the feed in the card's 1.4s hold
   ctx.fillStyle = PALETTE.ink;
   // D-4 (100-judge dossier): fitShrink re-sets the font as it shrinks —
   // without the family it silently swapped the serif display face for the
   // UI face and every chapter title rendered in Inter (verified on frame
   // 20-chaptercard). The family now rides the shrink loop.
-  const size = fitShrink(ctx, title, W - 400, 62, FONT_DISPLAY);
+  const size = fitShrink(ctx, title, W - 400, 72, FONT_DISPLAY);
   void size;
   ctx.fillText(title, W / 2, H * 0.56);
   // progress dots — v4 (audit P1-5): the active chapter dot is enlarged

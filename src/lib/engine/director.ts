@@ -1203,7 +1203,15 @@ export function drawFrame(
   // it horizontally clear of the channel lockup; see theme.drawRoomRail.
   {
     const rf = getRoomFamily();
-    if (rf) drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
+    // E-09 FIX (the furniture diet extends to the data rooms): on data-dense
+    // scenes the room rail STANDS DOWN — the top band carried the watermark,
+    // the rail and (for 5s) the chapter label as parallel systems; premium
+    // frames reserve edges for silence, and the reading surface keeps the
+    // full width. The room architecture returns on host/statement frames.
+    const DENSE_ROOMS = new Set(['wrapperMatrix', 'caseFiles', 'flowLiquidity', 'auditChecklist',
+      'navGap', 'feeStack', 'statCards', 'barsCompare', 'chartJourney', 'aiDatacenter',
+      'prorationDemo', 'bullCase', 'systemMap', 'oddsSpread', 'trioConverge', 'splitNumbers']);
+    if (rf && !DENSE_ROOMS.has(beat.beat.scene.type)) drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
     // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
     // horizon prop and the desk surface — the fundSplit grade — land right
     // after the rail, same screen-space call site, same fixed relationship

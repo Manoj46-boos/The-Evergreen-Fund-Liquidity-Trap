@@ -1297,7 +1297,19 @@ export function hostSceneV2(g: SceneCtx): void {
       // the presenter's POINTER STAFF leans against the exhibit and the
       // hand GRIPS it — the staff's grip zone rises into the reachable
       // cone from ALL THREE blocks (85-110 rig ≤ 112).
-      pointAt: fp > 0.5
+      // E-10 FIX (report Part 3 — the leap/flail pose, 3:22-3:30): the
+      // presenting arm used to be IK-solved at the point target WHILE the
+      // host was mid-crossing — the stride plus the straightened arm is
+      // exactly the "mid-air, legs kicked, arms flung" feed read. The
+      // classical order is arrive → THEN act: while walkPhase is defined
+      // (entrance crossing, seam walk, or the D-25 walk-out) the arm rides
+      // the stride and pointAt yields; the moment the walk settles, the
+      // contact/point verbs engage with their own accent wind-up.
+      // The contact doctrine itself is untouched — the exhibit grip and
+      // the headline gate own the arm at every standing frame.
+      pointAt: walkPhase !== undefined
+        ? undefined
+        : fp > 0.5
         ? { x: exR - 24, y: 466, w: 64, h: 158, hand: 'fist' as const, strength: 1 }
         // U-2 (VISUAL QUALITY JUDGMENT F-02 — THE INNER-TARGET LAW): the
         // presenting target clamps to the column's INNER band on the host's
@@ -1313,6 +1325,15 @@ export function hostSceneV2(g: SceneCtx): void {
     // the designed desk-edge touch: the hairline rides close under the
     // headline's text block, so the text id joins the declared contact set
     // (the guard's hand-vs-text pass honors designed hand-on-text).
+    declareHostContact('hostV2:headline');
+    declareHostContact('hostV2:headlineTxt');
+  }
+  // E-39 FIX (the U19 handFar-vs-headlineTxt class): during a REACTION
+  // window the far arm's flail IS the emotional beat — the same designed
+  // hand-on-text doctrine the cold open's rope grip uses. The reaction
+  // window's contacts join the declared set, so the gate arbitrates only
+  // the honest cases (a stray gesture in calm speech).
+  if (reactionAt(g.s.sceneKey, t, g.d) > 0.04) {
     declareHostContact('hostV2:headline');
     declareHostContact('hostV2:headlineTxt');
   }

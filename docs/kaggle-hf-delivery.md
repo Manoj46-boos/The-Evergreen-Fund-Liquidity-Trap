@@ -33,6 +33,19 @@ through the production `drawFrame` + H.264 CRF 19 path (`render-clip.mjs` /
 # !cp -r /kaggle/input/evergreen-assets/.render-assets .render-assets
 ```
 
+## Cell 2b — BLOCKING gates before the render loop (U4/U7, report Part 4)
+
+The gates now BLOCK the master: render-master.mjs runs tools/style-gate.mjs
+as a pre-flight and refuses to start red. Run it here too, so a red frame
+never burns a 6-hour Kaggle session:
+
+```python
+import subprocess, sys
+r = subprocess.run(["node", "tools/style-gate.mjs"], cwd="film")
+if r.returncode != 0:
+    sys.exit("style-gate RED — fix frames before rendering")
+```
+
 ## Cell 3 — render the shipping cut with resume (chunk = chapter, skip-if-exists)
 
 `--cut first-upload` is the D-33 shipping default (4 chapter chunks). The full
@@ -62,8 +75,13 @@ once the last chunk is rendered; re-running it with all chunks present is a no-o
 ```
 
 ```python
+# U7: the HF token comes from KAGGLE SECRETS at runtime — it is never
+# written into code, notebooks or logs (add it under Add-ons → Secrets).
+from kaggle_secrets import UserSecretsClient
 from huggingface_hub import HfApi
 import os
+sec = UserSecretsClient()
+os.environ["HF_TOKEN"] = sec.get_secret("HF_TOKEN")
 api = HfApi(token=os.environ["HF_TOKEN"])
 api.upload_file(
     path_or_fileobj="master-first-upload.mp4",

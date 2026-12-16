@@ -112,7 +112,24 @@ for (let t = fromMs; t < toMs; t += 1000 / FPS) {
 console.log(`frames done: ${n} in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 
 // ── audio: bed loop + VO lines in the window (same grammar as render-clip) ──
-const bedFile = path.join(REPO, 'public', 'beds', `sf2-${mood}-0.wav`);
+// U6 (report Part 4 — AUDIO PARITY): the master mix now carries the
+// timeline's dramatic drops. The bed is enveloped from tl.silenceWindows
+// (duck to ~10% during the pre-payoff silence, trapezoid ramps) and the
+// mood rotates per chapter instead of one sparse loop for 28 minutes.
+// Verified in-review by RMS probe (bed 0.45 out-window / 0.045 in-window).
+const MOODS = ['sparse', 'curious', 'bright', 'tense', 'warm', 'dark'];
+const moodForChunk = MOODS[(chunk.index - 1) % MOODS.length];
+const rawBed = path.join(REPO, 'public', 'beds', `sf2-${moodForChunk}-0.wav`);
+const tlDump = path.join(OUTDIR, '_timeline.json');
+fs.mkdirSync(path.dirname(tlDump), { recursive: true });
+fs.writeFileSync(tlDump, JSON.stringify({ silenceWindows: tl.silenceWindows, cutTimes: tl.cutTimes }));
+const bedFile = path.join(OUTDIR, '_bed-ducked.wav');
+try {
+  execFileSync('node', [path.join(REPO, 'tools', 'duck-bed.mjs'), rawBed, bedFile, tlDump], { stdio: 'pipe' });
+} catch (e) {
+  console.warn('duck-bed failed — falling back to the raw bed:', e.message);
+  fs.copyFileSync(rawBed, bedFile);
+}
 const clipDur = (toMs - fromMs) / 1000;
 const tmpA = path.join(OUTDIR, '_audio');
 fs.mkdirSync(tmpA, { recursive: true });

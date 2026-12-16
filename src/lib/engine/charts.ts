@@ -1709,6 +1709,7 @@ export function sourceTag(
   const citeY = y;
   const bare = /^[Ss]ources?\b/.test(source.trim()) ? source.trim() : `Source: ${source}`;
   let txt = bare;
+  let twoLineSrc: { l1: string; l2: string } | null = null; // E-03: the wrapped second line
   const plateX = 110;
   const maxW = W * 0.72;
   // the prefix / body split — the prefix is the trust element
@@ -1723,13 +1724,32 @@ export function sourceTag(
     setFont(ctx, size, 400);
     tw = ctx.measureText((prefix ? prefix + '  ' : '') + body).width;
   }
+  // E-03 FIX: a citation never cuts itself off mid-word. When the row does
+  // not fit, the tag wraps to TWO lines at a word boundary (the row's own
+  // glass chip grows with it) — an ellipsis is the last resort, applied at
+  // a WORD boundary only, and every wrap/trim is logged so the render
+  // summary names any citation that still overflows.
   if (tw > maxW) {
-    let t2 = (prefix ? prefix + '  ' : '') + body;
-    while (ctx.measureText(t2).width > maxW && t2.length > 16) {
-      t2 = t2.slice(0, -2).replace(/[\s\u00b7\u2022,;:\u2014\u2013-]+$/, '') + '\u2026';
+    setFont(ctx, size, 400);
+    const words = ((prefix ? prefix + '  ' : '') + body).split(' ');
+    let l1 = '';
+    let l2 = '';
+    for (const w of words) {
+      const test2 = l2 ? l2 + ' ' + w : w;
+      if (l1 && ctx.measureText(test2).width > maxW) { l2 = test2; continue; }
+      if (!l2 && ctx.measureText(l1 ? l1 + ' ' + w : w).width <= maxW) { l1 = l1 ? l1 + ' ' + w : w; }
+      else l2 = test2;
     }
-    txt = t2;
-    tw = ctx.measureText(t2).width;
+    if (l2 && ctx.measureText(l2).width > maxW) {
+      // last resort: word-boundary ellipsis on line 2 + the render log
+      let t2 = l2;
+      while (ctx.measureText(t2 + '\u2026').width > maxW && t2.includes(' ')) t2 = t2.replace(/\s+[^\s]+$/, '');
+      l2 = t2 + '\u2026';
+      console.warn(`[sourceTag] citation wrapped + trimmed: "${l1} / ${l2}"`);
+    }
+    twoLineSrc = { l1, l2 };
+    txt = l1;
+    tw = Math.max(ctx.measureText(l1).width, l2 ? ctx.measureText(l2).width : 0);
   } else {
     txt = (prefix ? prefix + '  ' : '') + body;
   }
@@ -1739,12 +1759,16 @@ export function sourceTag(
   // as a footnote chip (a 1px brass outline on the room), present only in
   // the pause window where a pause-reader catches it.
   ctx.globalAlpha *= gateA;
+  // E-03: the two-line plate grows with the wrapped citation (the second
+  // row rides 38px under the first; the band was sized for one row — the
+  // caption pill lives center-frame, the tag left, so the growth is safe).
+  const plateH = twoLineSrc ? 84 : 46;
   ctx.strokeStyle = rgba(PALETTE.gold, 0.62);
   ctx.lineWidth = 1;
-  roundRect(ctx, plateX - 18, citeY - 34, tw + 96, 46, 23);
+  roundRect(ctx, plateX - 18, citeY - 34, tw + 96, plateH, twoLineSrc ? 16 : 23);
   ctx.stroke();
   ctx.fillStyle = 'rgba(7, 14, 30, 0.32)';
-  roundRect(ctx, plateX - 18, citeY - 34, tw + 96, 46, 23);
+  roundRect(ctx, plateX - 18, citeY - 34, tw + 96, plateH, twoLineSrc ? 16 : 23);
   ctx.fill();
   // the brass source glyph — a 10px gold dot + hairline rule, the citation's
   // own brand mark (the trust signal the grey whisper never carried)
@@ -1771,6 +1795,12 @@ export function sourceTag(
     setFont(ctx, size, 400);
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(txt, plateX + 70, citeY);
+  }
+  // E-03: the citation's second row — the words the ellipsis used to eat
+  if (twoLineSrc && twoLineSrc.l2) {
+    setFont(ctx, size, 400);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText(twoLineSrc.l2, plateX + 70, citeY + 38);
   }
   registerFixed(`sourceTag:${source.slice(0, 14)}`, plateX - 18, citeY - 34, tw + 96, 46);
   // v10 (PANEL-11): the tag is READING TEXT — a scene caption landing on it

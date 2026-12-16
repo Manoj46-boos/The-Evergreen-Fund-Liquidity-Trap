@@ -870,8 +870,16 @@ export class Stickman {
    *  same-side arm opposes the same-side leg — the analytic cycle
    *  coupled them ipsilaterally, an anatomy bug the still-frame audits
    *  never caught).
-   *  Pure function of phase — scrub-determinism preserved exactly. */
-  static walkPose(phase: number, speed = 1, armAmpOverride?: number): Pose {
+   *  Pure function of phase — scrub-determinism preserved exactly.
+   *
+   *  E-10 FIX (report Part 3 — the leap/flail pose): the 4th parameter is
+   *  an EXPLICIT lift cap. The old rule derived it from armAmpOverride<1,
+   *  which no walkIn() call site ever set — so a hero-rig walk (the
+   *  editorial host at 2.65×) kept the 17-unit swing-leg lift U5 itself
+   *  convicted: "a full 17-unit lift at a 2.4× figure reads as a HOP".
+   *  Callers that know their rig (walkIn, below) now pass the cap
+   *  directly; every existing signature keeps working unchanged. */
+  static walkPose(phase: number, speed = 1, armAmpOverride?: number, liftCapOverride?: number): Pose {
     const ph = ((phase % 1) + 1) % 1;
     // ── THE KEY TABLE ─────────────────────────────────────────────────
     // One leg's cycle: it LIFTS at 0.00 (toe-off, trailing), swings
@@ -952,7 +960,9 @@ export class Stickman {
     // leg's reach — the stance foot's own plant broke and both feet left
     // the floor (the airborne-stride frames). Half amplitude keeps the
     // key read (low at contact, tall at pass) while the plant holds.
-    const liftCap = armAmpOverride !== undefined && armAmpOverride < 1 ? 9 : 17;
+    // E-10: the caller's explicit cap wins (hero rigs pass 9); otherwise
+    // the certified rule — compact walks (armAmpOverride < 1) cap at 9.
+    const liftCap = liftCapOverride ?? (armAmpOverride !== undefined && armAmpOverride < 1 ? 9 : 17);
     const liftL = Math.min(sL.lift * S, liftCap);
     const liftR = Math.min(sR.lift * S, liftCap);
     const lLU = sL.lu, lLL = sL.ll, rLU = sR.lu, rLL = sR.ll;
@@ -1442,8 +1452,19 @@ export function walkIn(
   const phase = ((to - from) * e) / stridePx;
   let pose: Pose;
   if (walking) {
-    // U8: the arm swing damps with the rig the caller draws at
-    pose = Stickman.walkPose(phase, speed * (1 + cruiseWob));
+    // U8: the arm swing damps with the rig the caller draws at.
+    // E-10 FIX (report Part 3 — the leap/flail pose, 3:22-3:30): walkIn
+    // received rigScale but never FORWARDED it — every hero-rig walk ran
+    // the full ±47° swing (U8: "reads as FLAILING at hero scale — the
+    // fists sweep a ~430px arc") and the 17-unit leg lift (U5: "reads as
+    // a HOP"). The damping law now lives where the rig is known:
+    //   armAmp  = 1.7 · min(1, 1.8/rigScale)  → 1.155 at 2.65 (the compact
+    //             ±32° executive walk the U8 note certifies),
+    //   liftCap = 9 at rigs > 1.8 (U5's anti-hop cap), else the keyed 17.
+    // Rigs ≤ 1.8 keep the certified full register — the worker/owner walks
+    // in scenes-data (1.2/0.8) and textfx (0.55) are untouched.
+    const heroDamp = Math.min(1, 1.8 / Math.max(0.1, rigScale));
+    pose = Stickman.walkPose(phase, speed * (1 + cruiseWob), 1.7 * heroDamp, rigScale > 1.8 ? 9 : undefined);
     // PREMIUM UPGRADE M1: WALK ACCELERATION LEAN. The torso leans forward
     // during the first 22% of the walk (acceleration), returns to neutral
     // in the cruise, and leans back -4° in the last 22% (deceleration). A
