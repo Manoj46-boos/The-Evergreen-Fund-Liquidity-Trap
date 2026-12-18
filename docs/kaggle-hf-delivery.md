@@ -49,7 +49,7 @@ if r.returncode != 0:
 ## Cell 3 — render the shipping cut with resume (chunk = chapter, skip-if-exists)
 
 `--cut first-upload` is the D-33 shipping default (4 chapter chunks). The full
-28.2-minute film is `--cut full` with chunks 1..9.
+28.5-minute film is `--cut full` with chunks 1..9.
 
 U1 (report Part 3 — THE VOICEOVER ALIGNMENT GATE): Cell 3 REBUILDS the cut
 manifest before rendering and runs the alignment gate first — a stale tracked
