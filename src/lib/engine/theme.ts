@@ -1825,20 +1825,24 @@ export function drawChapterRoom(
         // brass, a track bar with the live fraction under each row
         const rowH = Math.min(wh * 0.16, 34);
         void rowH;
-        rows.slice(0, 4).forEach((r, i) => {
-          const ry = wy + wh * (0.14 + i * 0.155);
-          ctx.font = '600 ' + Math.max(17, Math.round(ww * 0.105)) + 'px Inter, sans-serif';
+        rows.slice(0, 3).forEach((r, i) => {
+          // panel iter-2: label and value STACK — at the plaque's 240px
+          // width a same-line pair collided ('REQUES$100,000'); the label
+          // rides above its value, the track bar under both
+          const ry = wy + wh * (0.10 + i * 0.27);
+          ctx.font = '600 ' + Math.max(14, Math.round(ww * 0.082)) + 'px Inter, sans-serif';
           ctx.fillStyle = ivory;
           ctx.textAlign = 'left';
           ctx.fillText(r.k, wx + ww * 0.10, ry);
+          ctx.font = '700 ' + Math.max(17, Math.round(ww * 0.105)) + 'px Inter, sans-serif';
           ctx.textAlign = 'right';
           ctx.fillStyle = rgba('#F0C75E', 0.92);
-          ctx.fillText(r.v, wx + ww * 0.90, ry);
+          ctx.fillText(r.v, wx + ww * 0.90, ry + Math.max(16, ww * 0.105));
           // the track + the live fraction
           ctx.fillStyle = rgba(PALETTE.ink, 0.30);
-          ctx.fillRect(wx + ww * 0.10, ry + 8, ww * 0.80, 4);
+          ctx.fillRect(wx + ww * 0.10, ry + Math.max(22, ww * 0.115), ww * 0.80, 4);
           ctx.fillStyle = rgba('#7FD8E8', 0.85);
-          ctx.fillRect(wx + ww * 0.10, ry + 8, ww * 0.80 * Math.max(0.04, Math.min(1, r.frac)), 4);
+          ctx.fillRect(wx + ww * 0.10, ry + Math.max(22, ww * 0.115), ww * 0.80 * Math.max(0.04, Math.min(1, r.frac)), 4);
         });
         ctx.textAlign = 'left';
       } else if (family === 'market') {

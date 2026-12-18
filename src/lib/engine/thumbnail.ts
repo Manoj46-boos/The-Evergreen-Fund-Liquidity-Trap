@@ -379,9 +379,10 @@ export function drawThumbnail(
   else if (variant === 1) {
     vaultCanvas(ctx, W, H, 0.24, 0.4);
     // the small disc behind the face — the object scale DROPS so the face
-    // scale contrast is the variant's test axis
-    brassDisc(ctx, W * 0.74, H * 0.30, H * 0.14);
-    iceSlice(ctx, W * 0.80, H * 0.30, H * 0.055, -0.5);
+    // scale contrast is the variant's test axis. Panel iter-2: the disc
+    // rises to 0.20H — its lower edge clears the punch block's first line.
+    brassDisc(ctx, W * 0.79, H * 0.20, H * 0.12);
+    iceSlice(ctx, W * 0.84, H * 0.20, H * 0.048, -0.5);
     // THE FACE: the host's head fills the left half — head radius ≈ 24% H
     // U-9 (VISUAL QUALITY JUDGMENT — THE SAFE-ZONE LAW): the badge moves to
     // the bottom-RIGHT slot (below the punch block) — the shipped bottom-left

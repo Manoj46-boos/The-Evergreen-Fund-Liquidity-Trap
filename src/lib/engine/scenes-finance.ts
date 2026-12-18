@@ -1569,9 +1569,11 @@ export function wrapperMatrixScene(g: SceneCtx): void {
     // edge beside him, vertically clear of every colHead: a short,
     // honest arm; the glance carries the focus.
     {
+      // panel iter-2: the band drops below the collapsed cards' one-liner
+      // row (top+128..+168) — the fingertip may never cross 'An EU shelf.'
       const nearEdge = framing === 0
-        ? { x: rowLeft + 2, y: top + 160, w: 24, h: 280 }
-        : { x: rowRight - 26, y: top + 160, w: 24, h: 280 };
+        ? { x: rowLeft + 2, y: top + 240, w: 24, h: 200 }
+        : { x: rowRight - 26, y: top + 240, w: 24, h: 200 };
       // U3 (review Part 2 A3 + Part 3 U3 — THE OCCLUSION LAW): the host rail
       // derives from the ROW's own rect through figureRailFor — one envelope
       // (100px × rig) outside the near edge, clamped to the frame law. The
