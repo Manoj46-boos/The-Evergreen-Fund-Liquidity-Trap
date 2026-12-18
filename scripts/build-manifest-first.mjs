@@ -35,6 +35,13 @@ const OUT = path.join(REPO, '.render-assets', 'manifest-first.json');
 // the cut's chapter order as ORIGINAL positions in SCRIPT (0-based)
 const ORIG = [0, 1, 7, 8];
 
+// U5 (report Part 3 — THE RETENTION PACING LAW): the cut re-orders ch1's
+// beats (the bigText beat swaps with the proration beat). The TTS cache is
+// TEXT-keyed per ORIGINAL (chapter, beat, sentence) — the cut's beat i must
+// read its audio from the ORIGINAL beat that now plays at cut position i.
+// cut ci 0: [0,1,2,4,3,5,...] — positions 3 and 4 swap.
+const BEAT_PERM = { 0: { 3: 4, 4: 3 } };
+
 if (fs.existsSync(OUT) && !process.argv.includes('--force')) {
   console.log('manifest-first.json exists — skip (--force to overwrite)');
   process.exit(0);
@@ -55,11 +62,17 @@ const full = JSON.parse(fs.readFileSync(path.join(REPO, '.render-assets', 'manif
 const out = { lines: {} };
 let moved = 0;
 ORIG.forEach((origCi, cutCi) => {
+  const perm = BEAT_PERM[cutCi] ?? {};
   const re = new RegExp(`^${origCi}-(\\d+)-(\\d+)$`);
   for (const [key, entry] of Object.entries(full.lines)) {
     const m = re.exec(key);
     if (m) {
-      out.lines[`${cutCi}-${m[1]}-${m[2]}`] = entry;
+      // U5: the cut's beat index maps through BEAT_PERM — the audio follows
+      // the beat that plays at this cut position (audio is text-keyed, so
+      // the swapped beat carries its own measured words and durations).
+      const origBi = perm[m[1]] !== undefined ? perm[m[1]] : Number(m[1]);
+      out.lines[`${cutCi}-${m[1]}-${m[2]}`] =
+        full.lines[`${origCi}-${origBi}-${m[2]}`] ?? entry;
       moved++;
     }
   }

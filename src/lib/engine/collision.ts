@@ -53,7 +53,7 @@ export interface CollisionViolation {
    *  scene content (statCards host over the 12.4% card, aiDatacenter host
    *  in the scrolling rack field). */
   kind: 'pill' | 'fixed' | 'edge' | 'text' | 'host' | 'cardPad' | 'hand' | 'figureType'
-    | 'handContent' | 'figureContent' | 'chipStraddle';
+    | 'handContent' | 'figureContent' | 'chipStraddle' | 'captionZone';
 }
 
 /** PHASE-0 (panel report §7-D6): the ONE bottom-padding floor for text that
@@ -81,7 +81,7 @@ interface State {
    *  plating the scene title; gasPump's caption intersecting the source
    *  tag) were content-vs-content — invisible to a pill-only guard.
    *  `screen` marks identity-transform text that never rides the camera. */
-  texts: Array<GuardRect & { id: string; screen: boolean }>;
+  texts: Array<GuardRect & { id: string; screen: boolean; band?: 'scene' | 'caption' | 'title' }>;
   pill: GuardRect | null;
   /** PANEL-10 (guard v2): fixed furniture (watermark band) in screen space. */
   fixed: Array<GuardRect & { id: string }>;
@@ -228,12 +228,20 @@ export function registerRect(
  *  count badges, kicker chips.
  *  `screen: true` for text painted in SCREEN space (identity transform,
  *  never rides the camera — e.g. the source tag): it joins the text-text
- *  check untransformed and is NOT treated as camera-riding content. */
-export function registerText(id: string, x: number, y: number, w: number, h: number, screen = false): void {
+ *  check untransformed and is NOT treated as camera-riding content.
+ *  U6 (report Part 3 — THE MEASURED-TEXT COLLISION GATE): `opts.band`
+ *  marks the text's OWN zone — a 'scene' band joins the caption-zone
+ *  containment check (scene copy under the caption pill = the F-20 class,
+ *  RED before a render is allowed to start). */
+export function registerText(
+  id: string, x: number, y: number, w: number, h: number,
+  screen = false,
+  opts: { band?: 'scene' | 'caption' | 'title' } = {}
+): void {
   const g = collisionGuard;
   if (!g.enabled || w <= 0 || h <= 0) return;
   if (x > 1920 || y > 1080 || x + w < 0 || y + h < 0) return;
-  const entry = { id, x, y, w, h, screen };
+  const entry = { id, x, y, w, h, screen, band: opts.band };
   if (!screen) g.content.push({ id, x, y, w, h });
   g.texts.push(entry);
 }
@@ -358,7 +366,7 @@ export function collectViolations(): CollisionViolation[] {
   if (!g.enabled) return [];
   type Ob = GuardRect & { id: string; kind: 'pill' | 'fixed' };
   const obstacles: Ob[] = [];
-  if (g.pill && !g.overlay) obstacles.push(g.pill as Ob);
+  if (g.pill && !g.overlay) obstacles.push({ ...(g.pill as Ob), kind: 'pill' as const });
   for (const f of g.fixed) obstacles.push({ ...f, kind: 'fixed' } as Ob);
 
   const cam = g.camera;
@@ -595,6 +603,28 @@ export function collectViolations(): CollisionViolation[] {
           h: r0.h * cam.scale,
         }
       : { x: r0.x, y: r0.y, w: r0.w, h: r0.h };
+  // ── U6 (report Part 3 — THE MEASURED-TEXT COLLISION GATE): scene-banded
+  // text under the caption pill is the F-20 class — RED immediately. The
+  // pill's rect IS the caption zone's own measure (registered by
+  // drawCaptions every frame it draws).
+  if (g.pill && !g.overlay) {
+    for (const t of texts) {
+      if (t.screen || t.band !== 'scene') continue;
+      const ts4 = toScreen(t);
+      const oxZ = Math.min(ts4.x + ts4.w, g.pill.x + g.pill.w) - Math.max(ts4.x, g.pill.x);
+      const oyZ = Math.min(ts4.y + ts4.h, g.pill.y + g.pill.h) - Math.max(ts4.y, g.pill.y);
+      if (oxZ > 0 && oyZ > 0 && Math.min(oxZ, oyZ) >= 6) {
+        out.push({
+          frame: g.frame,
+          id: t.id,
+          rect: { x: ts4.x, y: ts4.y, w: ts4.w, h: ts4.h },
+          pill: { x: g.pill.x, y: g.pill.y, w: g.pill.w, h: g.pill.h },
+          depth: Math.round(Math.min(oxZ, oyZ)),
+          kind: 'captionZone',
+        });
+      }
+    }
+  }
   for (let i = 0; i < texts.length; i++) {
     for (let j = i + 1; j < texts.length; j++) {
       const a = texts[i];

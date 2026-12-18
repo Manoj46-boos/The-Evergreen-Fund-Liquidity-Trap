@@ -100,12 +100,31 @@ function estWords(text) {
   }
   return { words: out, durMs: Math.round(t) };
 }
+// F-29 (report Part 2 — THE QA HARNESS TIMELINE): frame-dump built its own
+// estimated-timing manifest, so its timeline differed from the shipped one
+// (a probe at 1,690,000ms landed in a different beat than the master's) —
+// QA frames certified a film that is not the film, which is exactly how
+// F-19/F-20/F-21 survived the gates. The harness now consumes the MEASURED
+// manifest the masters consume (manifest-first.json for the cut,
+// manifest.json for the full script); estWords remains ONLY as the
+// per-key fallback for cache entries the manifest does not carry.
+const manifestFile = CUT === 'first'
+  ? (fs.existsSync(path.join(REPO, '.render-assets', 'manifest-first.json')) ? 'manifest-first.json' : null)
+  : (fs.existsSync(path.join(REPO, '.render-assets', 'manifest.json')) ? 'manifest.json' : null);
 const manifest = { lines: {} };
+if (manifestFile) {
+  Object.assign(manifest.lines, JSON.parse(fs.readFileSync(path.join(REPO, '.render-assets', manifestFile), 'utf8')).lines);
+} else if (CUT === 'first') {
+  console.warn('[frame-dump] manifest-first.json missing — estimated timings in use (run scripts/build-manifest-first.mjs --force)');
+}
 SCRIPT_SOURCE.forEach((chapter, ci) => {
   chapter.beats.forEach((beat, bi) => {
     splitSentences(beat.vo).forEach((text, si) => {
-      const { words, durMs } = estWords(text);
-      manifest.lines[`${ci}-${bi}-${si}`] = { key: `s-${ci}-${bi}-${si}`, durationMs: durMs, words };
+      const key = `${ci}-${bi}-${si}`;
+      if (!manifest.lines[key]) {
+        const { words, durMs } = estWords(text);
+        manifest.lines[key] = { key: `s-${ci}-${bi}-${si}`, durationMs: durMs, words };
+      }
     });
   });
 });

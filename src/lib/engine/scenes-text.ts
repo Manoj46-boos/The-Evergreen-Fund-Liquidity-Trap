@@ -1381,6 +1381,7 @@ export function quoteCardScene(g: SceneCtx): void {
     // feed, not a marker (the review's sub-1.2 "quoteCard walker").
     // 100-JUDGE VISUAL AUDIT (U-05 — THE IDLE PRESENCE FLOOR): 1.5 → 1.6 —
     // every text-scene host owns ≥ 36% of frame height (413px).
+    declareHostContact('quoteCard:quote'); // F-30 sweep: the palm ON the quote plate is the designed touch
     drawStickmanV2(ctx, 1560, H * 0.645, 1.6, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1540, y: footY - 6, hand: 'palm' }, subject: true, subjectGroup: 'statement-subject' }, 33); // U-9: the quote host joins the statement-subject union
   // U-9 RECEIPT STRIP (the S-6 statement-void fix): the beat's own numbers
   // ride under the quote as chip plates (up to three), registered into the
@@ -1885,7 +1886,13 @@ export function commentPromptScene(g: SceneCtx): void {
 // YouTube's two elements. Dashed placement hints render in the studio preview
 // only (previewMode=true) — never in the final encode.
 export function endScreenScene(g: SceneCtx): void {
-  const { ctx, W, H, t, channelName, nextVideoTitle } = g;
+  // F-32 (report Part 2 — ENGINE ROBUSTNESS): the destructure had NO
+  // default — any caller that omits nextVideoTitle printed the literal
+  // string "NEXT WEEK undefined" on the film's final card. The default is
+  // the film's own announced next episode (NEXT_VIDEO_DEFAULT), so the
+  // end screen is one caller away from nothing.
+  const { ctx, W, H, t, channelName } = g;
+  const nextVideoTitle = g.nextVideoTitle ?? 'NAV Lag Explained: Who Pays When the Mark Is Wrong (With the Math)';
   const showHints = (g as any).previewMode === true; // studio preview only
   paintBg(ctx, W, H, t, g.chapterTone);
   // P1-2 (report §12.2): the farewell lands in the gold room — the last

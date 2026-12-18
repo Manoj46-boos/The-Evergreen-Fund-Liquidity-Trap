@@ -49,10 +49,18 @@ if r.returncode != 0:
 ## Cell 3 — render the shipping cut with resume (chunk = chapter, skip-if-exists)
 
 `--cut first-upload` is the D-33 shipping default (4 chapter chunks). The full
-26–28-minute film is `--cut full` with chunks 1..9.
+28.2-minute film is `--cut full` with chunks 1..9.
+
+U1 (report Part 3 — THE VOICEOVER ALIGNMENT GATE): Cell 3 REBUILDS the cut
+manifest before rendering and runs the alignment gate first — a stale tracked
+manifest-first.json (the F-28 class: the last two beats speaking each other's
+lines) never reaches a render.
 
 ```python
 import subprocess, pathlib, time
+# U1: rebuild the cut manifest from the full manifest, then gate it.
+subprocess.run(["node", "scripts/build-manifest-first.mjs", "--force"], check=True)
+subprocess.run(["node", "tools/vo-alignment-gate.mjs", "--cut", "first-upload"], check=True)
 for ch in range(1, 5):            # first-upload cut ships as 4 chapter chunks
     out = pathlib.Path(f"download/master/chunk-{ch:02d}-*.mp4")
     if out.parent.exists() and list(out.parent.glob(f"chunk-{ch:02d}-*.mp4")):
@@ -64,8 +72,9 @@ for ch in range(1, 5):            # first-upload cut ships as 4 chapter chunks
     print(f"chunk {ch} done in {(time.time()-t0)/60:.1f} min")
 ```
 
-(`render-master.mjs` stitches the chunks losslessly with `ffmpeg concat -c copy`
-once the last chunk is rendered; re-running it with all chunks present is a no-op.)
+(`render-master.mjs` stitches the chunks losslessly and locks loudness to
+-14 LUFS at the master mux once the last chunk is rendered; re-running it with
+all chunks present is a no-op.)
 
 ## Cell 4 — upload the finished MP4 to Hugging Face
 

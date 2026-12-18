@@ -1420,7 +1420,22 @@ SCRIPT.forEach((c, ci) => { CANONICAL_CHAPTER_INDEX[c.id] = ci; });
 export const CANONICAL_CHAPTER_TOTAL = SCRIPT.length;
 
 export const FIRST_UPLOAD_CUT: ChapterSpec[] = [
-  { ...SCRIPT[0] },
+  // U5 (report Part 3 — THE RETENTION PACING LAW, cold-open re-order): the
+  // shipped cut held ONE scene type (statReveal) for the first 47.2s — one
+  // hard cut in the first 60s, under the market bar of >= 3 layouts.
+  // Swapping beats 3 and 4 moves the bigText beat to ~24.8s: the first
+  // minute now carries statReveal -> bigText -> statReveal(prorate) ->
+  // bigText -> host — three hard scene-group cuts and four distinct
+  // layouts inside 60s. DURATION-PRESERVING (the same beats, re-ordered —
+  // the film's length and the audio manifest's total are untouched).
+  {
+    ...SCRIPT[0],
+    beats: [
+      SCRIPT[0].beats[0], SCRIPT[0].beats[1], SCRIPT[0].beats[2],
+      SCRIPT[0].beats[4], SCRIPT[0].beats[3],
+      ...SCRIPT[0].beats.slice(5),
+    ],
+  },
   { ...SCRIPT[1] },
   { ...SCRIPT[7] },
   { ...SCRIPT[8] },

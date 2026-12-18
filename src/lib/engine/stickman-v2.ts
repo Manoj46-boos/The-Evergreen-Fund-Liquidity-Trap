@@ -103,6 +103,20 @@ const OUTFIT = { tee: '#2B3A5F', vest: '#B08428', trouser: '#243058' } as const;
  * square; the film figure reads as a bare stick with tie and scarf — same
  * renderer, different costume story").
  */
+/**
+ * U9 (report Part 3 — SIGNATURE CHARACTER BUILD: THE ANALYST): the three
+ * FIXED EXPRESSION MAPS, keyed by the script's own voStyle mood. calm is
+ * the default read; urgent carries the drop-out/raise beats (raised brows,
+ * wide eyes); reveal carries the payoff beats (widest eyes, warm mouth).
+ * Consumed by drawStickmanV2's face-bias block — data-driven via
+ * beatExpressionOf, never hand-animated per frame.
+ */
+export const ANALYST_FACES = {
+  calm: { smile: 0.12, eyeWide: 1.0 },
+  urgent: { smile: 0.0, eyeWide: 1.16, browRaise: 0.22 },
+  reveal: { smile: 0.3, eyeWide: 1.2, browRaise: 0.08, holdMs: 400 },
+} as const;
+
 export const HOST_COSTUME = {
   /** the host — never a cast variant in the film's own scenes */
   variant: undefined as string | undefined,
@@ -1577,7 +1591,7 @@ export function drawStickmanV2(
      * a stat card's edge (grip + lean); 'coinStack' — a coin stack balanced
      * on the near palm (the counting beats). Silhouette events, ledger-
      * governed like every other prop. */
-    prop?: 'coffee' | 'thumb' | 'holdCard' | 'coinStack';
+    prop?: 'coffee' | 'thumb' | 'holdCard' | 'coinStack' | 'queueTicket';
     /** v10.1 (panel 11 re-review): register the FULL-BODY envelope as a
      * 'host' rect for the guard's host-vs-content check. Side hosts /
      * walk hosts set this; diagram characters (ownerWorker figures, the
@@ -2084,20 +2098,27 @@ export function drawStickmanV2(
   // call site stays untouched). Pure f(pose, key).
   if (r.expression) {
     const eb = r.expression;
+    // U9 (report Part 3 — SIGNATURE CHARACTER BUILD): the Analyst's THREE
+    // FIXED EXPRESSION MAPS — calm (default), urgent (raised brows + wide
+    // eyes on the drop-out beats), reveal (wide eyes + open mouth held past
+    // the payoff keyword). Wired from the script's own voStyle/mood key via
+    // beatExpressionOf — data-driven, not hand-animated.
     if (eb === 'urgent') {
       pose.browRaise = Math.min(1, (pose.browRaise ?? 0) + 0.22);
-      pose.eyeL = Math.max(pose.eyeL ?? 1, 1.1);
-      pose.eyeR = Math.max(pose.eyeR ?? 1, 1.1);
+      pose.eyeL = Math.max(pose.eyeL ?? 1, ANALYST_FACES.urgent.eyeWide);
+      pose.eyeR = Math.max(pose.eyeR ?? 1, ANALYST_FACES.urgent.eyeWide);
     } else if (eb === 'reveal') {
       pose.smile = Math.min(1, (pose.smile ?? 0) + 0.3);
       pose.browRaise = Math.min(1, (pose.browRaise ?? 0) + 0.08);
+      pose.eyeL = Math.max(pose.eyeL ?? 1, ANALYST_FACES.reveal.eyeWide);
+      pose.eyeR = Math.max(pose.eyeR ?? 1, ANALYST_FACES.reveal.eyeWide);
     } else if (eb === 'quote') {
       // the skeptical read — one brow down-forward, a held half-smile
       pose.browAngle = (pose.browAngle ?? 0) + 9;
       pose.smile = Math.max(pose.smile ?? 0, 0.18);
       pose.eyeL = 0.82;
     } else if (eb === 'calm') {
-      pose.smile = Math.max(pose.smile ?? 0, 0.12);
+      pose.smile = Math.max(pose.smile ?? 0, ANALYST_FACES.calm.smile);
     }
   }
   // BLUEPRINT Phase 2: the two rotation terms the rig never had —
@@ -2658,6 +2679,27 @@ export function drawStickmanV2(
           ctx.arc(pinX + 8.5, pinY + 10.7, (ringR + holeR) / 2, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
+          // U9 (report Part 3 — SIGNATURE CHARACTER BUILD): the brass
+          // TIE-BAR — the Analyst's second ownable trait, visible at medium
+          // shots and above (scale >= 1.0), a small brass bar clamping the
+          // shirt placket below the pocket square. Glints on reveal beats
+          // (the expression key rides the same frame).
+          if (scale >= 1.0) {
+            const tbY = psY + 34;
+            ctx.strokeStyle = PALETTE.goldDisplay;
+            ctx.lineWidth = Math.max(3.5, 6.5 / scale);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(psX - 12, tbY);
+            ctx.lineTo(psX + 7, tbY - 4);
+            ctx.stroke();
+            ctx.strokeStyle = r.expression === 'reveal' ? 'rgba(247,239,216,0.95)' : 'rgba(247,239,216,0.55)';
+            ctx.lineWidth = Math.max(1.4, 2.2 / scale);
+            ctx.beginPath();
+            ctx.moveTo(psX - 10, tbY - 1.5);
+            ctx.lineTo(psX + 1, tbY - 3.5);
+            ctx.stroke();
+          }
       }
       }
     }
@@ -3275,6 +3317,43 @@ export function drawStickmanV2(
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+  }
+  if (r.prop === 'queueTicket') {
+    // U9 (report Part 3 — SIGNATURE CHARACTER BUILD): the Analyst's OWN
+    // prop — the pocket QUEUE TICKET he pulls out in every liquidity-window
+    // scene (wrapperMatrix / flowLiquidity / systemMap). The prop IS the
+    // film's thesis: your place in the redemption queue, held in the hand.
+    // A perforated paper stub (the queue language the proration chapter
+    // teaches), a brass number band, ink outline — ledger-governed like
+    // every prop (resolveProp gates the request; notePropDraw reports).
+    notePropDraw('queueTicket');
+    ctx.save();
+    ctx.translate(hand.ex + 8, hand.ey - 20);
+    ctx.rotate(-0.18 + Math.sin(t / 850 + seed) * 0.025);
+    ctx.fillStyle = '#F7EFD8';
+    roundRect(ctx, -5, -26, 26, 52, 4);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, -5, -26, 26, 52, 4);
+    ctx.stroke();
+    // the perforated tear-off edge
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.7);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(-5, -12);
+    ctx.lineTo(21, -12);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // the brass number band — the queue's own mark
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, -1, -7, 18, 16, 3);
+    ctx.fill();
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.8);
+    roundRect(ctx, -1, 16, 14, 4, 2);
+    ctx.fill();
+    ctx.restore();
   }
   if (r.prop === 'thumb') {
     // a short stub above the fist — reads as a raised thumb at any scale

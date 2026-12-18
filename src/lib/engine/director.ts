@@ -399,8 +399,9 @@ function cameraV2(
   wrapperFocus = -1,
   /** U-4 (F-03 — THE DWELL LAW): the beat's dwell plan (sub-cuts + streak
    *  staging flag) and its absolute clock — the camera switches state at
-   *  each 18s seam INSIDE the hold. Duration-preserving by design. */
-  dwell?: { subCount: number; stage?: 'std' | 'alt' },
+   *  each 18s seam INSIDE the hold. Duration-preserving by design.
+   *  U5b: stage rotates std/alt/desk — three framings per streak. */
+  dwell?: { subCount: number; stage?: 'std' | 'alt' | 'desk' },
   dwellBeat?: { startMs: number; endMs: number; beatIndex: number; tMs: number }
 ): void {
   const p = clamp01(gt / Math.max(1, groupDur));
@@ -609,14 +610,23 @@ function cameraV2(
   // ── U-4 (VISUAL QUALITY JUDGMENT F-03 — THE DWELL LAW, camera pass) ───────
   // Duration-preserving: the beat's startMs/endMs are NEVER touched (the
   // runtime stays exactly as scripted). What changes is the camera INSIDE
-  // a hold: a beat longer than 18s renders ceil(dur/18s) camera states —
-  // odd sub-cuts punch toward the scene's focus anchor (partial reframe,
-  // the 300ms settle keyed to the seam, released through the final 12% so
-  // the exit grammar never compounds). A 3rd+ consecutive beat of one
-  // scene type carries the 'alt' staging flag — a mirrored ±34px truck
-  // that reads as a new setup on the same layout. Benchmarks: visual
-  // change every 10-20s, pattern interrupt every 25-40s (report Part 3.1).
-  // Pure f(t, beat) — scrub-safe.
+  // a hold: a beat longer than 18s renders ceil(dur/18s) camera states.
+  // U5b (report Part 3 — THE RETENTION PACING LAW): the sub-cut is a
+  // PERCEPTIBLE EVENT, not a scale step. The old 0.06-0.10 punch read as
+  // nothing at the feed (F-08's pixel-identical frames), so:
+  //   • SCALE_STEP rises to 0.16 (the report's number) with a crisp 4-frame
+  //     push-in at each sub-cut seam (PUSH_FRAMES — the cut's own impact),
+  //   • odd sub-cuts punch toward the scene's focus anchor, even sub-cuts
+  //     hold the certified wide — wide → focal → wide → focal …
+  //   • a 3rd+ consecutive beat of one scene type carries the stage flag:
+  //     'alt' (the mirrored ±34px truck — the old reframe) and 'desk' (the
+  //     desk-level framing — the camera drops toward the desk line and eases
+  //     right: a THIRD setup, so a streak reads as three rooms, not one).
+  // F-23 (report Part 2 — SUB-CUT COLLISIONS): the punch pivot Y is clamped
+  // to 430 design px so the tightened framing never pushes the reading
+  // column's body copy under the caption band (the sweep referees).
+  // Benchmarks: visual change every 10-20s, pattern interrupt every 25-40s
+  // (report Part 3.1). Pure f(t, beat) — scrub-safe.
   {
     const dwellPlan = dwell && dwellBeat ? dwell : null;
     if (dwellPlan && dwellBeat) {
@@ -626,21 +636,46 @@ function cameraV2(
       const subLen = beatDur / dwellPlan.subCount;
       const sub = Math.min(dwellPlan.subCount - 1, Math.max(0, Math.floor((tAbs - bStart) / subLen)));
       const seam = Math.max(0, (tAbs - bStart) - sub * subLen);
+      // U5b: the sub-cut's own 4-frame push — scale snaps to the new framing
+      // with a fast settle (≈170ms = 4 frames at 24fps) instead of a slow
+      // 300ms ease that hid the state change.
+      const PUSH_FRAMES = 4;
+      const settleMs = (PUSH_FRAMES * 1000) / 24;
+      const settle = easeInOutSine(clamp01(seam / settleMs));
+      const release = sub === dwellPlan.subCount - 1
+        ? 1 - easeInOutSine(clamp01((seam - subLen * 0.88) / Math.max(1, subLen * 0.12)))
+        : 1;
+      const k = settle * release;
+      // F-23: the pivot Y clamp — anchors sit at or above 430 design px so
+      // the punch never drives card body into the caption band.
+      // U5b iter-2 (verified on the seam render): the 1.06 certified camera
+      // cap consumed the whole 0.16 scale step on stat-family scenes whose
+      // base push already rides ~1.06 — the sub-cut shipped invisible. The
+      // framing switch now SPENDS THE ENVELOPE: the scale gain is clamped to
+      // what the 1.06 cap allows and the PIVOT TRAVEL doubles (0.16 factor)
+      // — the framing change reads as a recomposition (content shifts toward
+      // the focus anchor), never as a zoom, and never leaves the envelope.
+      const rawF = DWELL_FOCUS[sceneType] ?? { px: 960, py: 430, s: 0.16 };
+      const f = { px: rawF.px, py: Math.min(rawF.py, 430), s: 0.16 }; // SCALE_STEP: the report's 0.16
       if (sub % 2 === 1) {
-        const settle = easeInOutSine(clamp01(seam / 300));
-        const release = sub === dwellPlan.subCount - 1
-          ? 1 - easeInOutSine(clamp01((seam - subLen * 0.88) / Math.max(1, subLen * 0.12)))
-          : 1;
-        const k = settle * release;
-        const f = DWELL_FOCUS[sceneType] ?? { px: 960, py: 540, s: 0.09 };
-        camScale += f.s * k;
-        camX += (W / 2 - f.px * (W / 1920)) * 0.10 * k;
-        camY += (H / 2 - f.py * (H / 1080)) * 0.10 * k;
+        const scaleGain = Math.min(f.s, Math.max(0, 1.06 - camScale));
+        camScale += scaleGain * k;
+        camX += (W / 2 - f.px * (W / 1920)) * 0.16 * k;
+        camY += (H / 2 - f.py * (H / 1080)) * 0.16 * k;
       }
+      // U5b: the streak framing rotation — 'alt' keeps the certified mirrored
+      // truck; 'desk' is the third setup: a visible vertical reframe (drop to
+      // the desk line) plus a lateral ease, released before the exit grammar.
       if (dwellPlan.stage === 'alt') {
         const inE = easeInOutSine(clamp01(gt / 400));
         const outR = 1 - easeInOutSine(clamp01((p - 0.88) / 0.12));
         camX += (dwellBeat!.beatIndex % 2 === 0 ? -34 : 34) * inE * outR;
+      } else if (dwellPlan.stage === 'desk') {
+        const inE = easeInOutSine(clamp01(gt / 400));
+        const outR = 1 - easeInOutSine(clamp01((p - 0.88) / 0.12));
+        camY += 30 * inE * outR;                       // the desk-level drop
+        camX += 26 * inE * outR;                       // the third-setup offset
+        camScale += 0.045 * inE * outR;                // a closer, lower room
       }
     }
   }

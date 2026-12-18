@@ -38,9 +38,11 @@ export interface TimelineBeat {
    *  same-type streaks get a staging-variation flag, so the screen carries a
    *  visible state change every ≤18s without touching the edit timing.
    *  subCount 1 = one continuous camera state (no change).
-   *  stage 'alt' = a 3rd+ consecutive beat of the same scene type — the
-   *  director flips its framing so the streak reads as a new setup. */
-  dwell?: { subCount: number; stage?: 'std' | 'alt' };
+   *  U5b (report Part 3 — THE RETENTION PACING LAW): the staging flag grew
+   *  into a THREE-way framing rotation — 'std' (the certified wide), 'alt'
+   *  (the mirrored reframe) and 'desk' (the desk-level lower framing) — so
+   *  a same-type streak reads as THREE setups, never one flat block. */
+  dwell?: { subCount: number; stage?: 'std' | 'alt' | 'desk' };
 }
 
 export interface Timeline {
@@ -110,10 +112,16 @@ export function dwellLaw(beats: TimelineBeat[]): void {
     const subCount = Math.max(1, Math.ceil(dur / DWELL_MAX_LAYOUT_MS));
     if (type === streakType) streak++;
     else { streakType = type; streak = 1; }
-    b.dwell = {
-      subCount,
-      stage: streak > DWELL_MAX_STREAK ? 'alt' : 'std',
-    };
+    // U5b (report Part 3 — THE RETENTION PACING LAW): long same-type streaks
+    // rotate THREE framings, not two — std / alt / desk cycle on the streak
+    // index, so the audit chapter (nine consecutive auditChecklist beats)
+    // plays as three distinct setups instead of one flat block. Every beat
+    // keeps its certified duration (startMs/endMs untouched).
+    const stage: 'std' | 'alt' | 'desk' =
+      streak > DWELL_MAX_STREAK
+        ? streak % 3 === 0 ? 'alt' : streak % 3 === 1 ? 'desk' : 'std'
+        : 'std';
+    b.dwell = { subCount, stage };
   }
 }
 

@@ -118,3 +118,4 @@ novelty-report.json
 .master-frames/
 # M1: the generated first-upload cut manifest ships with the repo
 !.render-assets/manifest-first.json
+.tts-build/

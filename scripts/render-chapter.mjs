@@ -168,6 +168,9 @@ execFileSync(
 );
 
 // ── encode the chunk: H.264 CRF 18-20 (the audit's band), 24 fps, yuv420p ──
+// U7 (report Part 3 — THE LOUDNESS LOCK): the chunk mux normalizes to the
+// platform's target (-14 LUFS / -1.5 dBTP) so episode-to-episode loudness
+// stops depending on script content.
 fs.mkdirSync(MUXDIR, { recursive: true });
 const out = path.join(MUXDIR, `chunk-${String(chunk.index).padStart(2, '0')}-${chunk.chapterId}.mp4`);
 execFileSync(
@@ -175,7 +178,8 @@ execFileSync(
   ['-y', '-framerate', String(FPS), '-i', path.join(OUTDIR, 'f-%05d.png'),
    '-i', mixed, '-vf', 'scale=1920:1080:flags=lanczos',
    '-c:v', 'libx264', '-preset', 'medium', '-crf', String(CRF),
-   '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', out],
+   '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
+   '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-shortest', out],
   { stdio: 'pipe', cwd: REPO }
 );
 console.log(`chunk written: ${out} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`);

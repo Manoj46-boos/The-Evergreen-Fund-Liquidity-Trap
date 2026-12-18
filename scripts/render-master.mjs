@@ -81,6 +81,21 @@ fs.mkdirSync(MUXDIR, { recursive: true });
 // with 203 open guard violations because the gates could fail but not
 // block. A red gate costs 40s here; a red master costs a Kaggle session.
 if (!arg('skip-gates')) {
+  // U1 (report Part 3 — THE VOICEOVER ALIGNMENT GATE): the master's FIRST
+  // pre-flight. A cut whose beats speak each other's lines (the F-28 class:
+  // a stale tracked manifest binding cut positions to old audio) never
+  // reaches a render — a red gate costs 40s here, a trust-destroying master
+  // costs a channel's credibility.
+  console.log('pre-flight: vo-alignment-gate …');
+  const vg = spawnSync(
+    process.execPath,
+    [path.join(REPO, 'tools', 'vo-alignment-gate.mjs'), '--cut', CUT === 'first-upload' ? 'first-upload' : 'full'],
+    { stdio: 'inherit', cwd: REPO }
+  );
+  if (vg.status !== 0) {
+    console.error('vo-alignment-gate RED — rebuild the cut manifest (scripts/build-manifest-first.mjs --force) or re-measure TTS (scripts/precache-tts.mjs) before rendering (or --skip-gates to override)');
+    process.exit(1);
+  }
   console.log('pre-flight: style-gate …');
   const g = spawnSync(process.execPath, [path.join(REPO, 'tools', 'style-gate.mjs')], { stdio: 'inherit', cwd: REPO });
   if (g.status !== 0) {
@@ -134,9 +149,29 @@ for (const p of parts) {
 }
 fs.writeFileSync(listFile, parts.map((p) => `file '${p}'`).join('\n'));
 const master = path.join(MUXDIR, `the-evergreen-fund-liquidity-trap-1080p-${cutTag}.mp4`);
-execFileSync(
-  'ffmpeg',
-  ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', master],
-  { stdio: 'pipe', cwd: REPO }
-);
-console.log(`MASTER written: ${master} (${(fs.statSync(master).size / 1e6).toFixed(1)} MB) — lossless concat of ${parts.length} chapter chunks`);
+// U7 (report Part 3 — THE LOUDNESS LOCK): the master mux normalizes to the
+// platform's target (-14 LUFS integrated, -1.5 dBTP) so episode-to-episode
+// loudness stops depending on script content. Video copies losslessly; the
+// audio re-encodes AAC 192k through the loudnorm two-measure pass.
+const hasAudio = (() => {
+  try {
+    const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', parts[0]], { stdio: 'pipe', cwd: REPO });
+    return probe.toString().includes('audio');
+  } catch { return false; }
+})();
+if (hasAudio) {
+  execFileSync(
+    'ffmpeg',
+    ['-y', '-f', 'concat', '-safe', '0', '-i', listFile,
+     '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', master],
+    { stdio: 'pipe', cwd: REPO }
+  );
+  console.log(`MASTER written: ${master} (${(fs.statSync(master).size / 1e6).toFixed(1)} MB) — lossless concat of ${parts.length} chapter chunks, loudness locked to -14 LUFS`);
+} else {
+  execFileSync(
+    'ffmpeg',
+    ['-y', '-f', 'concat', '-safe', '0', '-i', listFile, '-c', 'copy', master],
+    { stdio: 'pipe', cwd: REPO }
+  );
+  console.log(`MASTER written: ${master} (${(fs.statSync(master).size / 1e6).toFixed(1)} MB) — lossless concat of ${parts.length} chapter chunks (NO AUDIO STREAM — F-26 class: run the audio stage before upload)`);
+}

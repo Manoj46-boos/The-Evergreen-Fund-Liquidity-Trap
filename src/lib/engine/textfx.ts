@@ -79,401 +79,324 @@ export function drawCaptions(
   style: CaptionStyle
 ): void {
   if (style.mode === 'off' || !lines.length) return;
-  let active: CaptionLine | null = null;
-  for (const l of lines) {
-    if (tMs >= l.start - 120 && tMs <= l.end + 260) active = l;
+
+  // ── U5c (report Part 3 — HARD TEXT CUTS): the 120ms-in / 260ms-out alpha
+  // cross-fade handed TWO captions legible at once for ~0.38s (F-09). The
+  // handoff is now a 250ms DIRECTIONAL WIPE: the outgoing pill's clip
+  // shrinks left-anchored while the incoming pill's clip grows from the
+  // same edge — at no instant are two texts readable at partial alpha.
+  // Data values hard-cut by the same law (scene drawers, unchanged).
+  const WIPE_MS = 250;
+
+  let activeIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (tMs >= l.start - 120 && tMs <= l.end) activeIdx = i;
   }
-  if (!active) return;
-
-  const words = active.words;
-  const maxRows = Math.max(1, Math.min(2, style.maxRows ?? 2));
-  const maxWords = Math.max(3, style.maxWords ?? 8);
-  // v8: 40→46px, 600→700 weight. The vision panel measured the caption as
-  // the smallest reading text on a phone in landscape — the majority view
-  // for finance explainers. 46px/1080 = 4.26% of frame height, inside
-  // YouTube's own caption register; the extra weight survives the platform
-  // transcode at 480p.
-  const fontSize = 46;
-  const maxW = Math.min(W - 460, W * 0.66); // hard cap: 66% of frame
-  setFont(ctx, fontSize, 700, FONT_UI);
-  const spaceW = ctx.measureText(' ').width;
-
-  // spoken position
-  let lastSpoken = -1;
-  for (let i = 0; i < words.length; i++) {
-    if (tMs >= words[i].t) lastSpoken = i;
+  let outIdx = -1;
+  if (activeIdx >= 0) {
+    const prev = lines[activeIdx - 1];
+    if (prev && tMs >= prev.end && tMs - prev.end < WIPE_MS) outIdx = activeIdx - 1;
+  } else {
+    // in a sentence gap: the just-ended line may still be wiping out
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (tMs > l.end && tMs - l.end < WIPE_MS) outIdx = i;
+    }
+    if (outIdx < 0) return;
   }
 
-  // ── v9 window: word-capped, sliding, 2 words of spoken context back ──
-  // R2-FLAW-F7 companion: when the 1-row class cannot FIT its window (long
-  // words at real-TTS pacing), the window SLIDES FORWARD first — the
-  // already-spoken context words yield before any tail word is lost (a
-  // word only ever disappears off the LEFT edge, the natural karaoke
-  // direction). The 2-row split stays the last resort.
-  const len = words.length;
-  let winStart = len <= maxWords ? 0 : Math.max(0, Math.min(lastSpoken - 2, len - maxWords));
-  let winEnd = Math.min(len, winStart + maxWords);
-  const winFits = (): boolean => {
-    const ws = words.slice(winStart, winEnd);
-    return ws.reduce((n, wd) => n + ctx.measureText(wd.w).width + spaceW, 0) - (ws.length ? spaceW : 0) <= maxW;
-  };
-  if (maxRows === 1 && !winFits()) {
-    while (winStart < Math.max(0, lastSpoken - 1) && !winFits()) {
-      winStart += 1;
+  /** Draw ONE caption line with an optional directional wipe clip.
+   *  wipe: null = draw full; 'in' = clip grows W*p from the left edge;
+   *  'out' = clip shrinks to W*(1-p) from the left edge. */
+  const renderLine = (line: CaptionLine, wipe: 'in' | 'out' | null, wp: number): void => {
+    const words = line.words;
+    const maxRows = Math.max(1, Math.min(2, style.maxRows ?? 2));
+    const maxWords = Math.max(3, style.maxWords ?? 8);
+    const fontSize = 46;
+    const maxW = Math.min(W - 460, W * 0.66);
+    setFont(ctx, fontSize, 700, FONT_UI);
+    const spaceW = ctx.measureText(' ').width;
+
+    let lastSpoken = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (tMs >= words[i].t) lastSpoken = i;
+    }
+
+    const len = words.length;
+    let winStart = len <= maxWords ? 0 : Math.max(0, Math.min(lastSpoken - 2, len - maxWords));
+    let winEnd = Math.min(len, winStart + maxWords);
+    const winFits = (): boolean => {
+      const ws = words.slice(winStart, winEnd);
+      return ws.reduce((n, wd) => n + ctx.measureText(wd.w).width + spaceW, 0) - (ws.length ? spaceW : 0) <= maxW;
+    };
+    if (maxRows === 1 && !winFits()) {
+      while (winStart < Math.max(0, lastSpoken - 1) && !winFits()) {
+        winStart += 1;
+        winEnd = Math.min(len, winStart + maxWords);
+      }
+    }
+    if (lastSpoken >= 0 && winEnd <= lastSpoken) {
+      winStart = Math.max(0, lastSpoken - 1);
       winEnd = Math.min(len, winStart + maxWords);
     }
-  }
-  // never strand a fully-spoken window behind (early window keeps moving)
-  if (lastSpoken >= 0 && winEnd <= lastSpoken) {
-    winStart = Math.max(0, lastSpoken - 1);
-    winEnd = Math.min(len, winStart + maxWords);
-  }
-  const continued = winStart > 0;
-  // ── U8/U11 (review Part 3 — THE CAPTION LAW: clause-complete windows) ─────
-  // The shipped window sliced at the word COUNT — a window could END mid-
-  // clause, and the trailing mark then announced a fragment the narration
-  // was still speaking ("…over the next …"). The window's tail re-
-  // anchors to the LAST clause edge inside the window budget: a window
-  // ends where the sentence breathes, and only a window with no clause
-  // inside it keeps the word-count tail. Words past the anchor are not
-  // lost — the window slides forward one word at a time, so the tail
-  // re-enters as the window advances (the karaoke direction).
-  // U11 raises the snap eagerness: the anchor now accepts a clause edge
-  // that leaves FOUR words of context (was six), so long sentences break
-  // at their commas more often — the ellipsis mark only survives on
-  // genuinely long clauses, the report's own pass condition.
-  {
-    // the clause flags ride the words — computed at build time from the
-    // punctuated script chunks (the TTS manifest strips punctuation).
-    const anchored = (() => {
-      for (let k = winEnd; k > winStart + 4; k--) {
-        if (words[k - 1]?.clause) return k;
-      }
-      return -1;
-    })();
-    if (anchored > winStart + 4) {
-      winEnd = anchored;
-    } else {
-      // U11 iter-2 — EXTEND to the next clause edge: a window whose budget
-      // holds no clause edge may not cut at a dangling article — the tail
-      // grows forward until the sentence breathes (max +5 words, width
-      // re-checked below by the 1-row slide)
-      for (let k = winEnd; k < Math.min(len, winEnd + 5); k++) {
-        winEnd = k + 1;
-        if (words[k]?.clause) break;
+    const continued = winStart > 0;
+    {
+      const anchored = (() => {
+        for (let k = winEnd; k > winStart + 4; k--) {
+          if (words[k - 1]?.clause) return k;
+        }
+        return -1;
+      })();
+      if (anchored > winStart + 4) {
+        winEnd = anchored;
+      } else {
+        for (let k = winEnd; k < Math.min(len, winEnd + 5); k++) {
+          winEnd = k + 1;
+          if (words[k]?.clause) break;
+        }
       }
     }
-  }
-  // P0-6 (audit Table 2 — "kill the truncation read"): the ellipsis
-  // CHARACTER is gone — three panels read it as "caption cut mid-sentence
-  // looks like a rendering bug". Continuation now announces itself with
-  // the DESIGNED mark (drawContMark below): drawn chevrons, brand-quiet —
-  // a deliberate device, not a font truncating a string.
-  // R2-FLAW-F7 (the report's R7): the mark's width reserve had been set to
-  // ZERO — the "designed continuation mark" was a dead code path and
-  // mid-sentence windows read as fragments with no continuation cue. The
-  // chevrons return at their designed width.
-  const MARK_W = 30; // R2: the designed chevron pair returns (F7)
-  const ellW = continued ? MARK_W : 0;
-  // trails starts from the window math and is RE-AFFIRMED after any
-  // display-side tail drop below ("never drop clause tails"): a clause
-  // tail that goes unrendered for width still announces continuation.
-  let trails = winEnd < len;
-  let trlW = trails ? MARK_W : 0;
-  let winWords = words.slice(winStart, winEnd);
+    const MARK_W = 30;
+    const ellW = continued ? MARK_W : 0;
+    let trails = winEnd < len;
+    let trlW = trails ? MARK_W : 0;
+    const winWords = words.slice(winStart, winEnd);
 
-  const measure = (ws: CaptionWord[]): number =>
-    ws.reduce((n, wd) => n + ctx.measureText(wd.w).width + spaceW, 0) - (ws.length ? spaceW : 0);
+    const measure = (ws: CaptionWord[]): number =>
+      ws.reduce((n, wd) => n + ctx.measureText(wd.w).width + spaceW, 0) - (ws.length ? spaceW : 0);
 
-  // ── rows: break on clause boundaries near the width midpoint ──
-  let rows: CaptionWord[][] = [];
-  if (maxRows === 1 && measure(winWords) + ellW + trlW <= maxW) {
-    rows = [winWords];
-  } else if (maxRows === 1) {
-    // R2-FLAW-F7 (the report's R7 — NEVER DROP A WORD): the 1-row class
-    // dropped unspoken overflow words — a fragment-then-jump read. A
-    // window that cannot fit ONE row keeps every spoken word and splits
-    // into the 2-row clause-break path below (the pill grows one band;
-    // the host-scene grounds were certified with 96px of pill clearance).
-    const total = measure(winWords);
-    if (total + ellW + trlW <= maxW) {
+    let rows: CaptionWord[][] = [];
+    if (maxRows === 1 && measure(winWords) + ellW + trlW <= maxW) {
       rows = [winWords];
-    } else {
-      // candidate breaks: after clause-ending punctuation
-      const breaks: number[] = [];
-      winWords.forEach((wd, i) => {
-        if (i < winWords.length - 1 && /[,;:.!?—–”)%]$/.test(wd.w)) breaks.push(i + 1);
-      });
-      let best = -1;
-      let bestScore = Infinity;
-      for (const b of breaks) {
-        const w1 = measure(winWords.slice(0, b));
-        const w2 = total - w1 - spaceW;
-        if (w1 + ellW <= maxW && w2 + trlW <= maxW) {
-          const score = Math.abs(w1 - total / 2);
-          if (score < bestScore) { bestScore = score; best = b; }
-        }
-      }
-      if (best > 0) {
-        let b = best;
-        while (winWords.length - b === 1 && b > 1) {
-          const w1 = measure(winWords.slice(0, b - 1));
-          const w2 = total - w1 - spaceW;
-          if (w1 + ellW <= maxW && w2 + trlW <= maxW) b -= 1; else break;
-        }
-        rows = [winWords.slice(0, b), winWords.slice(b)];
+    } else if (maxRows === 1) {
+      const total = measure(winWords);
+      if (total + ellW + trlW <= maxW) {
+        rows = [winWords];
       } else {
-        // width fallback (the greedy break) — no word is dropped here
-        // either: rows carry the whole window
-        const r0: CaptionWord[] = [];
-        const r1: CaptionWord[] = [];
-        let cur = 0;
-        for (const wd of winWords) {
-          const ww = ctx.measureText(wd.w).width;
-          if (cur === 0 && measure(r0) + ellW + ww > maxW && r0.length > 0) cur = 1;
-          (cur === 0 ? r0 : r1).push(wd);
-        }
-        rows = [r0, r1].filter((r) => r.length);
-      }
-    }
-  } else {
-    const total = measure(winWords);
-    if (total + ellW + trlW <= maxW) {
-      rows = [winWords];
-    } else {
-      // candidate breaks: after clause-ending punctuation
-      const breaks: number[] = [];
-      winWords.forEach((wd, i) => {
-        if (i < winWords.length - 1 && /[,;:.!?—–”)%]$/.test(wd.w)) breaks.push(i + 1);
-      });
-      let best = -1;
-      let bestScore = Infinity;
-      for (const b of breaks) {
-        const w1 = measure(winWords.slice(0, b));
-        const w2 = total - w1 - spaceW;
-        // PANEL-10: row 1 of a 2-row split never carries the trailing mark
-        // (it continues INSIDE the same pill), so only row 0's ellW counts
-        // in the break fit; row 1 needs room for its own trlW.
-        if (w1 + ellW <= maxW && w2 + trlW <= maxW) {
-          const score = Math.abs(w1 - total / 2);
-          if (score < bestScore) { bestScore = score; best = b; }
-        }
-      }
-      if (best > 0) {
-        // 100-JUDGE VISUAL AUDIT (U-08 — KILL TWO-LINE ORPHAN WRAPS): a
-        // second row carrying ONE word is the orphan tell ("...available
-        // repurchase amount / the"). When the best clause break leaves a
-        // single-word tail, the break walks back until the tail carries
-        // two words or the first row overflows — the pill prefers a fuller
-        // second line over a stranded article.
-        let b = best;
-        while (winWords.length - b === 1 && b > 1) {
-          const w1 = measure(winWords.slice(0, b - 1));
+        const breaks: number[] = [];
+        winWords.forEach((wd, i) => {
+          if (i < winWords.length - 1 && /[,;:.!?—–”)%]$/.test(wd.w)) breaks.push(i + 1);
+        });
+        let best = -1;
+        let bestScore = Infinity;
+        for (const b of breaks) {
+          const w1 = measure(winWords.slice(0, b));
           const w2 = total - w1 - spaceW;
-          if (w1 + ellW <= maxW && w2 + trlW <= maxW) b -= 1; else break;
-        }
-        rows = [winWords.slice(0, b), winWords.slice(b)];
-      } else {
-        // width fallback (the v2 greedy break, now with a graceful tail drop)
-        const r0: CaptionWord[] = [];
-        const r1: CaptionWord[] = [];
-        let rw = ellW;
-        let cur = 0;
-        let placed = 0; // P0-6: words actually placed (vs silently lost)
-        for (const wd of winWords) {
-          const ww = ctx.measureText(wd.w).width;
-          if (rw + ww > maxW && (cur === 0 ? r0.length : r1.length) > 0) {
-            if (cur === 1) break;
-            cur = 1;
+          if (w1 + ellW <= maxW && w2 + trlW <= maxW) {
+            const score = Math.abs(w1 - total / 2);
+            if (score < bestScore) { bestScore = score; best = b; }
           }
-          (cur === 0 ? r0 : r1).push(wd);
-          placed++;
-          rw = (cur === 0 ? measure(r0) : measure(r1)) + (cur === 0 ? ellW : 0);
         }
-        // P0-6 ("never drop clause tails"): if the greedy break ran out of
-        // room, the unplaced tail still announces continuation.
-        if (placed < winWords.length) trails = true;
-        rows = [r0, r1].filter((r) => r.length);
+        if (best > 0) {
+          let b = best;
+          while (winWords.length - b === 1 && b > 1) {
+            const w1 = measure(winWords.slice(0, b - 1));
+            const w2 = total - w1 - spaceW;
+            if (w1 + ellW <= maxW && w2 + trlW <= maxW) b -= 1; else break;
+          }
+          rows = [winWords.slice(0, b), winWords.slice(b)];
+        } else {
+          const r0: CaptionWord[] = [];
+          const r1: CaptionWord[] = [];
+          let cur = 0;
+          for (const wd of winWords) {
+            const ww = ctx.measureText(wd.w).width;
+            if (cur === 0 && measure(r0) + ellW + ww > maxW && r0.length > 0) cur = 1;
+            (cur === 0 ? r0 : r1).push(wd);
+          }
+          rows = [r0, r1].filter((r) => r.length);
+        }
       }
-    }
-  }
-  if (!rows.length) return;
-  // P0-6: trlW final — the mark may have been earned by a tail drop after
-  // the initial fit; the pill's width accounts for it here.
-  trlW = trails ? MARK_W : 0;
-
-  // PHASE-0 (panel report §7-D2 — the caption-vs-headline dedup): when the
-  // on-screen headline (declared by the scene drawer this same frame)
-  // already carries the words this window is about to print, the pill
-  // STANDS DOWN. Duplicated copy was flagged in every host-scene audit as
-  // the "AI template" tell; the serif headline is the premium element and
-  // the caption returns the moment the narration moves past it. Pure
-  // function of (tMs, declared text) — scrub-safe, no timing change.
-  // Gated behind style.dedup: only the 16:9 path opts in (see CaptionStyle).
-  if (style.dedup && captionDuplicatesHeadline(rows.flat().map((wd) => wd.w))) return;
-
-  const rowH = fontSize + 22;
-  const totalH = rows.length * rowH + 24;
-  // U8 (A10 companion — THE PILL YIELDS TO DECLARED FOOT CHIPS): scenes
-  // register their bottom chips in the guard ledger this frame (theme.chip
-  // registers every chip it draws). A chip whose band intersects the
-  // caption pill's own band lifts the pill 14px clear — the fixed-band
-  // collision the 171.5s frame shipped (the "500 institutional investors"
-  // chip under the pill's top edge) dies here, for every scene, by law.
-  let baseY = style.baseY ?? H - 128; // clear of the 8px progress bar + safe margin
-  {
-    const pillTop = baseY - totalH + 4;
-    const pillBot = baseY + 14;
-    for (const r of guardRects()) {
-      if (!r.id.startsWith('chip:')) continue;
-      const b = r.y + r.h;
-      if (r.x < W * 0.82 && b > pillTop - 12 && r.y < pillBot) {
-        baseY = Math.min(baseY, r.y - 14);
-        break;
-      }
-    }
-  }
-  // PANEL-10: first row carries the leading mark, last row the trailing one
-  // (a single row can carry both).
-  const widest = Math.max(
-    ...rows.map((r, i) => measure(r) + (i === 0 ? ellW : 0) + (i === rows.length - 1 ? trlW : 0))
-  );
-
-  // pill — fully opaque plate (scene text under it must occlude cleanly,
-  // not ghost through), one hairline border, gold brand tab on the left
-  // v9 (report P0-1): the pill rect feeds the collision guard so the harness
-  // can assert scene content never sits under it.
-  // v10 (panel TYPE-3): de-SaaS'd — radius 30→18 (broadcast plate, not app
-  // bubble), a whisper drop shadow so the plate lifts off the scene, and
-  // the teal tab becomes a gold-anchored two-tone mark (gold base + teal
-  // active tip) that ties to the gold karaoke sweep.
-  // AUDIT-2 / §10.5 (report Phase 4): captions DISSOLVE — the pill eases in
-  // over 120ms and dissolves out over the 260ms past the line's end. The
-  // hard vanish read on hold-frames as a dropped element ("burned-in
-  // captions that are truncated look like render errors"); a dissolve
-  // reads as a held breath. Pure function of tMs — scrub-safe.
-  const fadeIn = clamp01((tMs - (active.start - 120)) / 120);
-  const fadeOut = 1 - clamp01((tMs - active.end) / 260);
-  const fade = Math.min(fadeIn, fadeOut);
-  // P5 (100-judge audit §13 — THE CAPTION PILL MOVES): the only element on
-  // screen for all 35,000 frames entered with alpha only. The pill now
-  // slides up 14px on the engine's own soft spring (200/24 — ~7% overshoot)
-  // and settles; the exit keeps its dissolve. Pure function of tMs —
-  // scrub-safe.
-  const enterMs = tMs - (active.start - 120);
-  const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
-  const enterDy = (1 - enterE) * 14;
-  registerPill(W / 2 - widest / 2 - 34, baseY - totalH + 4, widest + 68, totalH);
-  ctx.save();
-  const px = W / 2 - widest / 2 - 34;
-  const py = baseY - totalH + 4;
-  ctx.globalAlpha = fade;
-  ctx.translate(0, enterDy);
-  // PHASE-0 (panel report §7-D4 — ONE LIGHT): the pill's whisper shadow
-  // used to fall (+1, +4) — LOWER-RIGHT, the one shadow in the film that
-  // contradicted the upper-right key light, on the element that appears in
-  // the most frames. It now falls (−4, 0), the exact vector every figure's
-  // ground shadow obeys.
-  // VAULT NOIR v3 — the caption pill is a floating dark-glass slab: the
-  // only element that must be readable over EVERY scene, so it owns a
-  // deep, near-opaque navy glass with a steel hairline and the film's
-  // brass voice mark.
-  ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
-  roundRect(ctx, px - 4, py + 2, widest + 68, totalH, 18);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(7,14,30,0.82)';
-  roundRect(ctx, px, py, widest + 68, totalH, 18);
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = rgba('#7E9AD0', 0.45);
-  roundRect(ctx, px, py, widest + 68, totalH, 18);
-  ctx.stroke();
-  // the top-light — the glass signature
-  ctx.strokeStyle = rgba('#CFE3FF', 0.4);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(px + 16, py + 1.5);
-  ctx.lineTo(px + widest + 52, py + 1.5);
-  ctx.stroke();
-  // the voice mark — brass base bar + ice-cyan active tip
-  ctx.fillStyle = PALETTE.gold;
-  roundRect(ctx, px + 3, py + 24, 7, Math.max(10, totalH - 48), 3.5);
-  ctx.fill();
-  ctx.fillStyle = PALETTE.upVivid;
-  roundRect(ctx, px + 3, py + 24, 7, Math.max(10, (totalH - 48) * 0.42), 3.5);
-  ctx.fill();
-  ctx.restore();
-
-  // words — spoken = ink, upcoming = 85% ink (PANEL-9 R1), active = sweep;
-  // PHASE 2: continuation carries in the karaoke underline alone — the
-  // edge chevrons are retired (they read as media-player chrome).
-  // P5: the active word PUNCHES — a 6% scale bell over the word's first
-  // 260ms with a gold fill (goldInk, the AA-safe register), then hands back
-  // to ink as the teal sweep carries the duration.
-  ctx.save();
-  ctx.globalAlpha = fade;
-  ctx.translate(0, enterDy);
-  ctx.textBaseline = 'middle';
-  setFont(ctx, fontSize, 700, FONT_UI);
-  // R2-FLAW-F7 (the report's R7): the DESIGNED CONTINUATION MARK — a
-  // brand-quiet double chevron on the leading edge of a window that
-  // continues a sentence, and on the trailing edge of a window the
-  // narration runs past. Drawn geometry, never a font ellipsis.
-  // U-8 (VISUAL QUALITY JUDGMENT F-09 — THE CONTINUATION MARK): the blue
-  // chevron pair rode every mid-sentence window's edge and read as stray
-  // media-player chrome (the fragment "…and apply a »" on the rendered
-  // host beats). Three quiet ink-soft DOTS carry continuation instead —
-  // the same width reservation, a mark that reads as ellipsis, not chrome.
-  const drawContMark = (x: number, y: number, dir: 1 | -1, a: number) => {
-    ctx.save();
-    ctx.globalAlpha = a * 0.75;
-    ctx.fillStyle = rgba('#A9BCE0', 0.9);
-    for (const o of [0, 8, 16]) {
-      ctx.beginPath();
-      ctx.arc(x + o * dir, y, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  };
-  rows.forEach((row, ri) => {
-    const last = ri === rows.length - 1;
-    const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
-    let x = W / 2 - rowW / 2;
-    const y = py + 22 + ri * rowH + fontSize / 2;
-    if (ri === 0 && continued) drawContMark(x + 4, y, 1, fade);
-    for (const w of row) {
-      const spoken = tMs >= w.t;
-      const activeW = spoken && tMs <= w.t + w.d + 90;
-      // PANEL-9 R1: 0.85 blends to ≈4.8:1 on white (WCAG AA) for pre-read
-      // text; the spoken state stays ink at ≈9.6:1.
-      const since = tMs - w.t;
-      const punch = activeW && since >= 0 && since < 260;
-      if (punch) {
-        // the punch: scale the word about its own center, gold fill
-        const k = 1 + 0.06 * Math.sin(clamp01(since / 260) * Math.PI);
-        const ww = ctx.measureText(w.w).width;
-        ctx.save();
-        ctx.translate(x + ww / 2, y);
-        ctx.scale(k, k);
-        ctx.fillStyle = PALETTE.goldInk;
-        ctx.fillText(w.w, -ww / 2, 0);
-        ctx.restore();
+    } else {
+      const total = measure(winWords);
+      if (total + ellW + trlW <= maxW) {
+        rows = [winWords];
       } else {
-        ctx.fillStyle = spoken ? PALETTE.ink : rgba('#A9BCE0', 0.85);
-        ctx.fillText(w.w, x, y);
+        const breaks: number[] = [];
+        winWords.forEach((wd, i) => {
+          if (i < winWords.length - 1 && /[,;:.!?—–”)%]$/.test(wd.w)) breaks.push(i + 1);
+        });
+        let best = -1;
+        let bestScore = Infinity;
+        for (const b of breaks) {
+          const w1 = measure(winWords.slice(0, b));
+          const w2 = total - w1 - spaceW;
+          if (w1 + ellW <= maxW && w2 + trlW <= maxW) {
+            const score = Math.abs(w1 - total / 2);
+            if (score < bestScore) { bestScore = score; best = b; }
+          }
+        }
+        if (best > 0) {
+          let b = best;
+          while (winWords.length - b === 1 && b > 1) {
+            const w1 = measure(winWords.slice(0, b - 1));
+            const w2 = total - w1 - spaceW;
+            if (w1 + ellW <= maxW && w2 + trlW <= maxW) b -= 1; else break;
+          }
+          rows = [winWords.slice(0, b), winWords.slice(b)];
+        } else {
+          const r0: CaptionWord[] = [];
+          const r1: CaptionWord[] = [];
+          let rw = ellW;
+          let cur = 0;
+          let placed = 0;
+          for (const wd of winWords) {
+            const ww = ctx.measureText(wd.w).width;
+            if (rw + ww > maxW && (cur === 0 ? r0.length : r1.length) > 0) {
+              if (cur === 1) break;
+              cur = 1;
+            }
+            (cur === 0 ? r0 : r1).push(wd);
+            placed++;
+            rw = (cur === 0 ? measure(r0) : measure(r1)) + (cur === 0 ? ellW : 0);
+          }
+          if (placed < winWords.length) trails = true;
+          rows = [r0, r1].filter((r) => r.length);
+        }
       }
-      if (style.mode === 'karaoke' && activeW) {
-        const ww = ctx.measureText(w.w).width;
-        const sweep = clamp01((tMs - w.t) / Math.max(w.d, 80));
-        ctx.fillStyle = PALETTE.up;                       // v5: teal karaoke sweep
-        roundRect(ctx, x - 2, y + fontSize * 0.6, (ww + 4) * easeOutQuad(sweep), 8, 4);
+    }
+    if (!rows.length) return;
+    trlW = trails ? MARK_W : 0;
+
+    // PHASE-0 dedup — only the INCOMING line yields to a declared headline
+    if (wipe !== 'out' && style.dedup && captionDuplicatesHeadline(rows.flat().map((wd) => wd.w))) return;
+
+    const rowH = fontSize + 22;
+    const totalH = rows.length * rowH + 24;
+    let baseY = style.baseY ?? H - 128;
+    {
+      const pillTop = baseY - totalH + 4;
+      const pillBot = baseY + 14;
+      for (const r of guardRects()) {
+        if (!r.id.startsWith('chip:')) continue;
+        const b = r.y + r.h;
+        if (r.x < W * 0.82 && b > pillTop - 12 && r.y < pillBot) {
+          baseY = Math.min(baseY, r.y - 14);
+          break;
+        }
+      }
+    }
+    const widest = Math.max(
+      ...rows.map((r, i) => measure(r) + (i === 0 ? ellW : 0) + (i === rows.length - 1 ? trlW : 0))
+    );
+
+    // U5c: the entrance keeps its designed spring slide (motion, not a fade);
+    // the alpha cross-fade is gone — the wipe owns the handoff.
+    const enterMs = tMs - (line.start - 120);
+    const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
+    const enterDy = (1 - enterE) * 14;
+    const pillX = W / 2 - widest / 2 - 34;
+    const pillY = baseY - totalH + 4;
+    registerPill(pillX, pillY, widest + 68, totalH);
+    ctx.save();
+    if (wipe === 'in') {
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * wp), H);
+      ctx.clip();
+    } else if (wipe === 'out') {
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * (1 - wp)), H);
+      ctx.clip();
+    }
+    ctx.translate(0, enterDy);
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
+    roundRect(ctx, pillX - 4, pillY + 2, widest + 68, totalH, 18);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(7,14,30,0.82)';
+    roundRect(ctx, pillX, pillY, widest + 68, totalH, 18);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba('#7E9AD0', 0.45);
+    roundRect(ctx, pillX, pillY, widest + 68, totalH, 18);
+    ctx.stroke();
+    ctx.strokeStyle = rgba('#CFE3FF', 0.4);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pillX + 16, pillY + 1.5);
+    ctx.lineTo(pillX + widest + 52, pillY + 1.5);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, pillX + 3, pillY + 24, 7, Math.max(10, totalH - 48), 3.5);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.upVivid;
+    roundRect(ctx, pillX + 3, pillY + 24, 7, Math.max(10, (totalH - 48) * 0.42), 3.5);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    if (wipe === 'in') {
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * wp), H);
+      ctx.clip();
+    } else if (wipe === 'out') {
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * (1 - wp)), H);
+      ctx.clip();
+    }
+    ctx.translate(0, enterDy);
+    ctx.textBaseline = 'middle';
+    setFont(ctx, fontSize, 700, FONT_UI);
+    const drawContMark = (x: number, y: number, dir: 1 | -1, a: number) => {
+      ctx.save();
+      ctx.globalAlpha = a * 0.75;
+      ctx.fillStyle = rgba('#A9BCE0', 0.9);
+      for (const o of [0, 8, 16]) {
+        ctx.beginPath();
+        ctx.arc(x + o * dir, y, 2.4, 0, Math.PI * 2);
         ctx.fill();
       }
-      x += ctx.measureText(w.w).width + spaceW;
-    }
-    if (last && trails) drawContMark(x + 4, y, 1, fade);
-  });
-  ctx.restore();
+      ctx.restore();
+    };
+    rows.forEach((row, ri) => {
+      const last = ri === rows.length - 1;
+      const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
+      let x = W / 2 - rowW / 2;
+      const y = pillY + 22 + ri * rowH + fontSize / 2;
+      if (ri === 0 && continued) drawContMark(x + 4, y, 1, 1);
+      for (const w of row) {
+        const spoken = tMs >= w.t;
+        const activeW = spoken && tMs <= w.t + w.d + 90;
+        const since = tMs - w.t;
+        const punch = activeW && since >= 0 && since < 260;
+        if (punch) {
+          const k = 1 + 0.06 * Math.sin(clamp01(since / 260) * Math.PI);
+          const ww = ctx.measureText(w.w).width;
+          ctx.save();
+          ctx.translate(x + ww / 2, y);
+          ctx.scale(k, k);
+          ctx.fillStyle = PALETTE.goldInk;
+          ctx.fillText(w.w, -ww / 2, 0);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = spoken ? PALETTE.ink : rgba('#A9BCE0', 0.85);
+          ctx.fillText(w.w, x, y);
+        }
+        if (style.mode === 'karaoke' && activeW) {
+          const ww = ctx.measureText(w.w).width;
+          const sweep = clamp01((tMs - w.t) / Math.max(w.d, 80));
+          ctx.fillStyle = PALETTE.up;
+          roundRect(ctx, x - 2, y + fontSize * 0.6, (ww + 4) * easeOutQuad(sweep), 8, 4);
+          ctx.fill();
+        }
+        x += ctx.measureText(w.w).width + spaceW;
+      }
+      if (last && trails) drawContMark(x + 4, y, 1, 1);
+    });
+    ctx.restore();
+  };
+
+  // U5c: the handoff — outgoing wipes out while the incoming wipes in; the
+  // two clips tile the frame and never legibly overlap.
+  if (outIdx >= 0) {
+    const p = clamp01((tMs - lines[outIdx].end) / WIPE_MS);
+    if (p < 1) renderLine(lines[outIdx], 'out', p);
+  }
+  if (activeIdx >= 0) {
+    const line = lines[activeIdx];
+    const p = clamp01((tMs - (line.start - 120)) / WIPE_MS);
+    renderLine(line, p < 1 ? 'in' : null, p);
+  }
 }
 
 /** Chapter card — the 0.9s premium transition between sections. */

@@ -15,6 +15,9 @@ import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard
 import { Stickman, POSES, blendPose, accentPulse, take, walkIn, accentFire } from './stickman';
 import { drawStickmanV2, drawHost, talkAt } from './stickman-v2';
 import { walkStrike, walkPush } from './scenes-host';
+// U2 (report Part 3 — THE AMBIENT LIFE LAYER): the data scenes' side hosts
+// (hostSmall) join the same never-static law as financeHost's presenter.
+import { ambienceAt } from './ambient';
 import { registerRect, registerText, declareHostContact, declareHostVerb } from './collision';
 // PHASE 1 (100-Judge audit Table 6): the prop ledger + the scale law are
 // resolved at draw time; the harness asserts both registries per frame.
@@ -314,8 +317,14 @@ function hostSmall(
   // U-04 — ONE COSTUME LAW: the side hosts render through drawHost too —
   // the wrapper re-asserts the film costume for every host that does not
   // pass an explicit register (the side hosts' scarf:false stays theirs).
+  // U2 (report Part 3 — THE AMBIENT LIFE LAYER): the side host joins the
+  // never-static law — breath scales the rig about the ground contact, the
+  // blink rides the rig's lid clock, the micro-sway translates the staging.
+  // Deterministic, seed-varied, frame-stable (F-13/F-15).
+  const ambS = ambienceAt(g.t, seed);
+  pose = { ...pose, blinkT: Math.max(pose.blinkT ?? 0, ambS.blink) };
   drawHost(
-    g.ctx, x, groundY2, scale, g.t,
+    g.ctx, x + ambS.swayX, groundY2 + ambS.swayY, scale * (1 + ambS.breath), g.t,
     {
       // P2-4 (audit Table 4 — depth with intent): the side hosts now
       // ENTER WITH THE WHIP — alpha ramps from t=160 (was 500), so the
@@ -2993,7 +3002,13 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // rows with a VENT GRILLE hairline pair in each unit and a PER-UNIT LED
     // DOT ROW (gold + teal, deterministic phases). Detail density scales
     // with depth (far racks fewer, coarser units — never blurrier ones).
-    const slats = Math.max(3, Math.round(rh / (26 + 18 * (1 - depth))));
+    // F-18 (report Part 2 — THE WEAK ENVIRONMENT): the mid-corridor racks
+    // still read as the film's flattest boxes — the unit detail (seams,
+    // grilles, LEDs) cut in below their size. The detail floors drop so
+    // EVERY rack carries the hardware language at its depth: unit seams
+    // from the first row, vent grilles on any rack above 26px, LED rows
+    // on any rack above 22px — no slab left bare.
+    const slats = Math.max(4, Math.round(rh / (26 + 18 * (1 - depth))));
     const uH = rh / slats;
     ctx.lineWidth = 1.2;
     for (let u = 0; u < slats; u++) {
@@ -3006,7 +3021,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
       ctx.stroke();
       // the vent grille — three short hairlines right of center (the
       // drawn detail that says "hardware", not "slab")
-      if (u < slats - 1 && rw > 34) {
+      if (u < slats - 1 && rw > 26) {
         ctx.strokeStyle = rgba('#FFFFFF', 0.07 + 0.08 * depth);
         for (let v = 0; v < 3; v++) {
           const vy = uy + uH * (0.3 + v * 0.18);
@@ -3017,7 +3032,7 @@ export function aiDatacenterScene(g: SceneCtx): void {
         }
       }
       // the per-unit LED row — deterministic on/off, gold every third
-      if (rw > 26) {
+      if (rw > 22) {
         const nL = Math.max(2, Math.min(5, Math.round(rw / 30)));
         for (let L = 0; L < nL; L++) {
           if (Math.sin(t / (170 + u * 90) + idx * 3 + (u * nL + L) * 1.7) < 0.1) continue;
@@ -3554,7 +3569,12 @@ export function statCardsScene(g: SceneCtx): void {
     ctx.fillStyle =
       valuePlane === 'room' ? PALETTE.ink : tone.main;
     ctx.textAlign = 'left';
-    ctx.fillText(hero.big, hx0 + 72, hy0 + 232);
+    // F-04 (report Part 2 — ORNAMENT-ON-TYPE COLLISIONS): the tag pill's
+    // band and the hero numeral's cap band shared the card's top — the
+    // "fair-value requirements" pill kissed/crossed GOVERNED's letterforms
+    // under the camera envelope. The numeral's baseline drops 20px, giving
+    // the pill a clear band of >= 30px above every glyph top.
+    ctx.fillText(hero.big, hx0 + 72, hy0 + 252);
     // the label — READ text at the floor (40), one wrap, max 2 lines
     // 100-JUDGE PANEL REPORT (defect D5 — THE TRUNCATED HERO LABEL): the
     // wrap width was hw−900 = 250px inside a 1150px card — "total U.S.
@@ -3566,14 +3586,14 @@ export function statCardsScene(g: SceneCtx): void {
     setFont(ctx, 40, 600);
     ctx.fillStyle = valuePlane === 'room' ? PALETTE.ink : PALETTE.inkSoft;
     const labelLines = wrapText(ctx, String(hero.label ?? ''), hw - 140, 40, 600).slice(0, 2);
-    labelLines.forEach((ln, j) => ctx.fillText(ln, hx0 + 72, hy0 + 306 + j * 48));
+    labelLines.forEach((ln, j) => ctx.fillText(ln, hx0 + 72, hy0 + 300 + j * 48)); // F-30: the label box keeps 17px off the card's bottom pad
     // the tag — U-16/F-06 (VISUAL QUALITY JUDGMENT): the retired WHITE-pill
     // kicker class ships NO MORE — the tag routes through the navy-glass
     // kickerChip (the U-16 law's one plate: brass hairline, goldInk text,
     // AA on navy). The white pill was the brightest mass on these frames
     // and washed out at feed scale exactly on the payoff beats.
     if (hero.tag) {
-      const tagY = hy0 + 40;
+      const tagY = hy0 + 36;
       setFont(ctx, 36, 700);
       const tagW = kickerChip(ctx, String(hero.tag), hx0 + hw - 40 - chipWidth(ctx, String(hero.tag), { size: 36, padX: 30 }), tagY, { size: 34 });
       void tagW;
@@ -3600,7 +3620,19 @@ export function statCardsScene(g: SceneCtx): void {
     const cy2 = hy0 + hh + 34;
     ctx.save();
     ctx.globalAlpha = cp2;
-    registerRect(`statCards:chip${i}`, cx2, cy2, hw / 2 - 40, 84);
+    // F-10/U8 (report Part 3): the evidence chip's label ships COMPLETE —
+    // three 30px wrap rows before any designed cut; the pill grows 84 → 104
+    // when the third row is needed. "500 institutional investors and …"
+    // truncations retire.
+    setFont(ctx, 30, 600);
+    setFont(ctx, 62, 700);
+    const bw0 = ctx.measureText(c.big).width;
+    setFont(ctx, 30, 600);
+    const shortF = String(c.label ?? '').split(' · ')[0];
+    const maxLW0 = cx2 + (hw / 2 - 40) - 24 - (cx2 + 34 + bw0 + 22);
+    const gl0 = maxLW0 > 140 ? chipLabelFit(ctx, shortF, maxLW0, 30, 600, 3) : [''];
+    const pillH = gl0.length > 2 ? 104 : 84;
+    registerRect(`statCards:chip${i}`, cx2, cy2, hw / 2 - 40, pillH);
     // 4.3: the demoted chips ride their chapter's plane too — cream pill
     // ('card'), tone slab ('room'), or a bare ledger entry ('desk'). Same
     // rect in all three.
@@ -3610,17 +3642,17 @@ export function statCardsScene(g: SceneCtx): void {
       // pixel audit's white-mass outlier). Navy glass + the tone border
       // keeps the register (the same material the cards use).
       ctx.fillStyle = PALETTE.card;
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 42);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, pillH, Math.min(42, pillH / 2));
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(ct.main, 0.5);
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 42);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, pillH, Math.min(42, pillH / 2));
       ctx.stroke();
     } else if (valuePlane === 'room') {
       // the room slab, one register down (theme.toneRoom's mix) and sharp —
       // unmistakably NOT a pill
       ctx.fillStyle = roomFill(String(c.tone || 'up'));
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 3);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, pillH, 3);
       ctx.fill();
       // 100-JUDGE VISUAL AUDIT (Fix 2 — THE GHOST CHIP): the bare room slab
       // on the toned plate measured near-invisible, so the demoted numeral
@@ -3628,7 +3660,7 @@ export function statCardsScene(g: SceneCtx): void {
       // rule anchor the chip: a deliberate entry, not a stray number.
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(PALETTE.ink, 0.28);
-      roundRect(ctx, cx2, cy2, hw / 2 - 40, 84, 3);
+      roundRect(ctx, cx2, cy2, hw / 2 - 40, pillH, 3);
       ctx.stroke();
       ctx.fillStyle = PALETTE.gold;
       roundRect(ctx, cx2 + 30, cy2 + 16, 44 * easeOutCubic(cp2), 5, 2.5);
@@ -3642,27 +3674,23 @@ export function statCardsScene(g: SceneCtx): void {
       valuePlane === 'room' ? PALETTE.ink : ct.main;
     const bw = ctx.measureText(c.big).width;
     ctx.fillText(c.big, cx2 + 34, cy2 + 58);
-    // the chip's label — measured, wrapped to 2 rows inside the 84px pill
+    // the chip's label — measured, wrapped rows inside the pill
     // (the v10.1 single-line draw ran long labels past the chip's right
     // edge INTO the next chip: "S&P 500 net profit m…" plated "12.4%",
     // vision-verified on the statCards sit-back frame). Same measured
-    // grammar as the fundSplit chips: wrap at LABEL_FLOOR, max 2 rows,
-    // baselines y+40/y+70; a label that cannot fit two rows inside the
-    // column yields (the VO carries the full text).
-    setFont(ctx, 34, 600);
+    // grammar as the fundSplit chips: wrap at 30px, up to 3 rows, a label
+    // that cannot fit yields (the VO carries the full text).
+    setFont(ctx, 30, 600);
     ctx.fillStyle = valuePlane === 'room' ? PALETTE.ink : PALETTE.inkSoft;
     const short = String(c.label ?? '').split(' · ')[0];
     const maxLW = cx2 + (hw / 2 - 40) - 24 - (cx2 + 34 + bw + 22);
     if (maxLW > 140) {
-      // U6/P2-17: the label wraps to two measured rows; a residual cut is
-      // ANNOUNCED with a designed ellipsis on the second row — the silent
-      // slice(0, 2) word-drop is retired (the BEFORE frame shipped
-      // "upfront placement fee, at" with "most" silently gone).
-      const gl = chipLabelFit(ctx, short, maxLW, 34);
+      const gl = gl0;
       const baseY = gl.length > 1 ? cy2 + 40 : cy2 + 54;
       gl.forEach((ln, li) => {
         ctx.fillText(ln, cx2 + 34 + bw + 22, baseY + li * 30);
       });
+      registerText(`statChip${i}`, cx2 + 34 + bw + 22, baseY - 24, maxLW, gl.length * 30 + 10); // U6
     }
     ctx.restore();
   });
@@ -3893,7 +3921,12 @@ export function ownerWorkerScene(g: SceneCtx): void {
       // on the rendered two-shot). A standing worried idle keeps the story
       // (stuck on the sagged run) and the FACE (brow angles in, eyes on
       // the rise he is excluded from — the gaze line the panel asked for).
-      : { ...POSES.idle, headYaw: -9, browAngle: 12, browRaise: 0.25, smile: -0.05 };
+      // F-06/U4 (VISUAL QUALITY JUDGMENT — THE DECODABLE FOCAL POINT): the
+      // worker now POINTS AT the pay stub his run ends in — the hand ON the
+      // film's own physical object makes "pre-committed schedule → this
+      // paycheck" decodable from the drawing alone (muted-feed read), the
+      // contact-verb law the report prescribes for abstract scenes.
+      : { ...POSES.pointR, headYaw: -4, browAngle: 12, browRaise: 0.25, smile: -0.05 };
     if (side === 'left') {
       const mp = clamp01((g.sceneT - 1600) / 800);
       if (mp > 0) {

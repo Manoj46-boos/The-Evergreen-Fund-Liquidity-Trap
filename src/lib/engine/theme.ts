@@ -593,13 +593,16 @@ export function chipLabelFit(
   label: string,
   maxW: number,
   size = 34,
-  weight: 300 | 400 | 600 | 700 = 600
+  weight: 300 | 400 | 600 | 700 = 600,
+  /** U8/F-10 (report Part 3): wrap-row budget before the ellipsis — the
+   *  stat chips pass 3 so evidence labels ship COMPLETE (no mid-fact cut). */
+  maxRows = 2
 ): string[] {
   setFont(ctx, size, weight);
   const rows = wrapWordsIn(ctx, label, maxW, size, weight, FONT_UI);
-  if (rows.length <= 2) return rows;
+  if (rows.length <= maxRows) return rows;
   // U-3 (F-04): word-boundary tail — never slice inside a word
-  let s = rows[1];
+  let s = rows[maxRows - 1];
   const words2 = s.split(' ');
   s = '';
   for (const w of words2) {
@@ -607,7 +610,7 @@ export function chipLabelFit(
     if (ctx.measureText(test + '…').width > maxW) break;
     s = test;
   }
-  return [rows[0], s ? s + '…' : '…'];
+  return [...rows.slice(0, maxRows - 1), s ? s + '…' : '…'];
 }
 
 /**
@@ -640,49 +643,52 @@ export function chipWidth(
 // announces itself; nothing ever leaves the plate without one.
 export function plateFit(
   ctx: CanvasRenderingContext2D, text: string, maxW: number,
-  size: number, floor = LABEL_FLOOR, weight: 300 | 400 | 600 | 700 = 600
+  size: number, floor = LABEL_FLOOR, weight: 300 | 400 | 600 | 700 = 600,
+  /** U8 (report Part 3 — FEED-SCALE BODY FLOORS): wrap-row budget before
+   *  the designed ellipsis. Default 2 keeps every existing caller's
+   *  geometry; the case-file tags pass 3 — the report's own prescription:
+   *  a chip WRAPS instead of truncating ("SEC FILING" must survive). */
+  maxRows = 2
 ): { rows: string[]; size: number; truncated: boolean } {
   setFont(ctx, size, weight);
   if (ctx.measureText(text).width <= maxW) return { rows: [text], size, truncated: false };
   let s = size;
   while (s > floor && ctx.measureText(text).width > maxW) { s -= 2; setFont(ctx, s, weight); }
   if (ctx.measureText(text).width <= maxW) return { rows: [text], size: s, truncated: false };
-  // hard wrap to 2 rows; only then a designed ellipsis on row 2
+  // hard wrap to maxRows rows; only then a designed ellipsis on the last row
   const words = text.split(' ');
-  let r0 = '', r1 = '', row = 0;
+  const rowsAcc: string[] = [''];
   for (const w of words) {
-    const test = row === 0 ? (r0 ? r0 + ' ' + w : w) : (r1 ? r1 + ' ' + w : w);
-    if (ctx.measureText(test).width > maxW && (row === 0 ? r0 : r1)) {
-      if (row === 1) { // still too long: ellipsize on the second row
-        // U-3 (VISUAL QUALITY JUDGMENT F-04 — WORD-BOUNDARY TRUNCATION): the
-        // ellipsis may land on a WORD boundary only. The shipped char-slice
-        // cut INSIDE words ("A regulato…" on the matrix's collapsed columns) —
-        // the classic template tell. If not even one word fits the plate,
-        // the first row truncates at ITS last word boundary instead.
+    const rI = rowsAcc.length - 1;
+    const test = rowsAcc[rI] ? rowsAcc[rI] + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && rowsAcc[rI]) {
+      if (rowsAcc.length >= maxRows) {
+        // still too long: ellipsize on the last row (word-boundary law)
         setFont(ctx, s, weight);
-        const words2 = r1.split(' ');
+        const words2 = rowsAcc[rI].split(' ');
         let t2 = '';
         for (const w of words2) {
-          const test = t2 ? t2 + ' ' + w : w;
-          if (ctx.measureText(test + '…').width > maxW) break;
-          t2 = test;
+          const test2 = t2 ? t2 + ' ' + w : w;
+          if (ctx.measureText(test2 + '…').width > maxW) break;
+          t2 = test2;
         }
         if (!t2) {
-          const words0 = r0.split(' ');
+          const words0 = rowsAcc[0].split(' ');
           let t0 = '';
           for (const w of words0) {
-            const test = t0 ? t0 + ' ' + w : w;
-            if (ctx.measureText(test + '…').width > maxW) break;
-            t0 = test;
+            const test0 = t0 ? t0 + ' ' + w : w;
+            if (ctx.measureText(test0 + '…').width > maxW) break;
+            t0 = test0;
           }
           return { rows: [t0 ? t0 + '…' : '…'], size: s, truncated: true };
         }
-        return { rows: [r0, t2 + '…'], size: s, truncated: true };
+        rowsAcc[rI] = t2 + '…';
+        return { rows: rowsAcc.slice(), size: s, truncated: true };
       }
-      row = 1; r1 = w;
-    } else { if (row === 0) r0 = test; else r1 = test; }
+      rowsAcc.push(w);
+    } else { rowsAcc[rI] = test; }
   }
-  return { rows: [r0, r1].filter(Boolean), size: s, truncated: false };
+  return { rows: rowsAcc.filter(Boolean), size: s, truncated: false };
 }
 
 // ── U-2 (VISUAL QUALITY JUDGMENT F-02 — THE TEXT-OVER-FIGURE LAW) ────────────
@@ -1024,7 +1030,11 @@ export function scenePlate(
     if ((tone === 'up' || tone === 'down') && opts.arch !== 'cases') {
       // THE TERMINAL PANE — top-right: a glowing glass window with a live
       // price rail; the room's light source.
-      const wx = W * 0.775, wy = H * 0.10, ww = W * 0.085, wh = H * 0.20;
+      // F-24 (report Part 2 — RIGHT-EDGE FURNITURE): the pane's right edge
+      // clamps inside the certified camera envelope (drift 52px + the punch
+      // band) so the LIVE TAPE class can never crop mid-glyph at the frame
+      // edge under any certified camera state.
+      const wx = Math.min(W * 0.775, W - 84 - W * 0.085), wy = H * 0.10, ww = W * 0.085, wh = H * 0.20;
       ctx.save();
       const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
       wg.addColorStop(0, rgba(tone === 'down' ? PALETTE.down : PALETTE.up, 0.30));
@@ -1789,7 +1799,9 @@ export function drawChapterRoom(
   // own word (the same law the terminal pane joined) — the "five empty
   // gray text lines" read the audit named is the unlabeled plaque class.
   {
-    const wx = W * 0.815, wy = H * 0.315, ww = W * 0.125, wh = H * 0.27;
+    // F-24 companion: the room plaque's right flank clamps inside the same
+    // camera-safe band (84px = the certified worst-case edge travel).
+    const wx = Math.min(W * 0.815, W - 84 - W * 0.125), wy = H * 0.315, ww = W * 0.125, wh = H * 0.27;
     ctx.fillStyle = deep;
     ctx.beginPath();
     ctx.roundRect(wx, wy, ww, wh, 10);

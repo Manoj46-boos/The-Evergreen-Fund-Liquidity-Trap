@@ -291,6 +291,10 @@ export const PROP_LEDGER: Record<string, string[]> = {
   // dotGrid counting beat) — silhouette events, ledger-governed.
   holdCard: ['statCards'],
   coinStack: ['dotGrid'],
+  // U9 (report Part 3 — SIGNATURE CHARACTER BUILD): the Analyst's pocket
+  // QUEUE TICKET — his own prop, pulled out in every liquidity-window
+  // scene (the prop IS the film's thesis: your place in the queue).
+  queueTicket: ['wrapperMatrix', 'flowLiquidity', 'systemMap'],
 };
 
 export interface PropUsage {
