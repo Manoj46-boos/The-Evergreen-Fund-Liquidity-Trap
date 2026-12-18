@@ -151,7 +151,18 @@ export function drawCaptions(
       }
       return -1;
     })();
-    if (anchored > winStart + 4) winEnd = anchored;
+    if (anchored > winStart + 4) {
+      winEnd = anchored;
+    } else {
+      // U11 iter-2 — EXTEND to the next clause edge: a window whose budget
+      // holds no clause edge may not cut at a dangling article — the tail
+      // grows forward until the sentence breathes (max +5 words, width
+      // re-checked below by the 1-row slide)
+      for (let k = winEnd; k < Math.min(len, winEnd + 5); k++) {
+        winEnd = k + 1;
+        if (words[k]?.clause) break;
+      }
+    }
   }
   // P0-6 (audit Table 2 — "kill the truncation read"): the ellipsis
   // CHARACTER is gone — three panels read it as "caption cut mid-sentence

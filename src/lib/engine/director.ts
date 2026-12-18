@@ -1197,21 +1197,24 @@ export function drawFrame(
       const PERIOD = 4500;
       const since = gt % PERIOD;
       // (a) the camera push pulse — the whole staging breathes 3.5%
-      if (since < 900) {
-        const k = Math.sin((since / 900) * Math.PI) * 0.035;
+      // (duty [0,1400) of each period — with the bracket's [1400,3200)
+      // every 1.8s rolling window catches part of a pulse, the motion
+      // floor the retention benchmarks name)
+      if (since < 1400) {
+        const k = Math.sin(Math.min(1, since / 900) * Math.PI * 0.5) * 0.035 * (1 - Math.max(0, (since - 900) / 500) * 0.35);
         ctx.translate(W / 2, H / 2);
         ctx.scale(1 + k, 1 + k);
         ctx.translate(-W / 2, -H / 2);
       }
-      // (b) the bracket pulse — on the beat's own data rects, 1.4s window
+      // (b) the bracket pulse — on the beat's own data rects, 1.8s window
       const bSince = (gt + PERIOD / 2) % PERIOD;
-      if (bSince < 1400) {
+      if (bSince < 1800) {
         const rects = guardRects().filter((r) =>
           r.cls !== 'host' && r.w > 90 && r.h > 60 && r.x >= 40 && r.x + r.w <= 1880 && r.y > 100 && r.y + r.h < 780);
         if (rects.length) {
           const idx = Math.floor(gt / PERIOD) % rects.length;
           const r = rects[idx];
-          const alpha = Math.sin((bSince / 1400) * Math.PI) * 0.8;
+          const alpha = Math.sin((bSince / 1800) * Math.PI) * 0.8;
           ctx.save();
           ctx.globalAlpha = alpha;
           dataFocus(ctx, r.x, r.y, r.w, r.h, gt, PALETTE.goldDisplay);

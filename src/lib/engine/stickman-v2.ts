@@ -2529,13 +2529,16 @@ export function drawStickmanV2(
       vestGrad.addColorStop(0.55, OUTFIT.vest);
       vestGrad.addColorStop(1, hexLerp(OUTFIT.vest, '#050912', 0.34));
       ctx.fillStyle = vestGrad;
+      // the mass covers the FULL front (0.06 -> 0.98) — the panel's
+      // "torn scraps with navy gaps" verdict was the tee showing above the
+      // chest panel; ONE continuous gold body, no islands
       ctx.beginPath();
-      ctx.moveTo(rX(0.44, wW * 0.92), rY(0.44, wW * 0.92));
-      ctx.quadraticCurveTo(rX(0.60, wW * 0.98), rY(0.60, wW * 0.98), rX(0.78, wC * 0.88), rY(0.78, wC * 0.88));
+      ctx.moveTo(rX(0.06, wW * 0.98), rY(0.06, wW * 0.98));
+      ctx.quadraticCurveTo(rX(0.55, wW), rY(0.55, wW), rX(0.78, wC * 0.88), rY(0.78, wC * 0.88));
       ctx.quadraticCurveTo(rX(0.92, wC * 0.86), rY(0.92, wC * 0.86), rX(0.99, wS * 0.86), rY(0.99, wS * 0.86));
       ctx.lineTo(lX(0.99, wS * 0.86), lY(0.99, wS * 0.86));
       ctx.quadraticCurveTo(lX(0.92, wC * 0.86), lY(0.92, wC * 0.86), lX(0.78, wC * 0.88), lY(0.78, wC * 0.88));
-      ctx.quadraticCurveTo(lX(0.60, wW * 0.98), lY(0.60, wW * 0.98), lX(0.44, wW * 0.92), lY(0.44, wW * 0.92));
+      ctx.quadraticCurveTo(lX(0.55, wW), lY(0.55, wW), lX(0.06, wW * 0.98), lY(0.06, wW * 0.98));
       ctx.closePath();
       ctx.fill();
       // ONE mass, ONE ink outline — the tailored contour (stroked inside
@@ -2552,11 +2555,11 @@ export function drawStickmanV2(
       const btnX = (rX(0.60, 0) + lX(0.60, 0)) / 2;
       const btnY = rY(0.66, 0);
       ctx.beginPath();
-      ctx.moveTo(btnX - 4, rY(0.47, 0));
+      ctx.moveTo(btnX - 4, rY(0.14, 0));
       ctx.quadraticCurveTo(rX(0.52, wW * 0.24), rY(0.55, 0), btnX - 2, btnY);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(btnX + 4, rY(0.47, 0));
+      ctx.moveTo(btnX + 4, rY(0.14, 0));
       ctx.quadraticCurveTo(lX(0.52, wW * 0.24), rY(0.55, 0), btnX + 2, btnY);
       ctx.stroke();
       // the brass lapel edge — one hairline down the mass's near edge
@@ -2571,7 +2574,7 @@ export function drawStickmanV2(
       // it as a small triangle between the lapel lines, above the button)
       ctx.fillStyle = hexLerp(OUTFIT.tee, '#9FC0E8', 0.42);
       ctx.beginPath();
-      ctx.moveTo(btnX - wW * 0.10, rY(0.47, 0));
+      ctx.moveTo(btnX - wW * 0.10, rY(0.16, 0));
       ctx.lineTo(btnX, btnY);
       ctx.lineTo(btnX + wW * 0.10, rY(0.47, 0));
       ctx.closePath();

@@ -406,7 +406,10 @@ export function drawThumbnail(
       }, 7);
       ctx.restore();
     }
-    punchBlock(ctx, W, H, v.punch, Math.round(W * 0.545), H * 0.56, W - 45 - Math.round(W * 0.545));
+    // U8a iter-2 (panel): the punch rises to 0.44H — 'TRAP' clears the
+    // badge plate's top edge (the safe-frame clamp alone left the two
+    // blocks sharing the lower-right zone)
+    punchBlock(ctx, W, H, v.punch, Math.round(W * 0.545), H * 0.44, W - 45 - Math.round(W * 0.545));
     badgeBlock(ctx, W, H, v.badge, 36, H - 205 - 42, 'right');
   }
   // ── v2 — THE BEFORE/AFTER (D-31) ────────────────────────────────────────

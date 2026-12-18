@@ -1352,12 +1352,22 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       // the ledger — the U2 stack law at the reading width: the largest
       // shared size whose every row fits COMPLETELY (words never cut);
       // the wide card's rows land at the top of the ladder.
+      // U10 (the zoom branch joins): the ledger stack yields the card's
+      // foot band and the gate queue plays under it — the same treatment
+      // the focus-mode card carries (no queue on guard beats).
+      const queueZ = !guardZ;
       ledgerStack(ctx, rowLeft + 34, 0, rowRight - rowLeft - 68, [
         ['THE PROMISE', zWr.promise, zWr.tone],
         ['WHO DECIDES', zWr.who, highlight === 'who' ? 'gold' : 'neutral'],
         ['THE CAP', zWr.cap, highlight === 'prorate' ? 'down' : 'neutral'],
         ...(guardZ ? [['THE GUARD', zWr.guard, highlight === 'safeguard' ? 'up' : 'neutral'] as [string, string, 'gold' | 'up' | 'down' | 'neutral']] : []),
-      ], t, zTop, zBot, false, 26);
+      ], t, zTop, queueZ ? zBot - 186 : zBot, false, 26);
+      if (queueZ) {
+        const kindZ = (zWr.short === 'INTERVAL' ? 'interval'
+          : zWr.short === 'TENDER' ? 'tender'
+          : zWr.short === 'BDC' ? 'bdc' : 'eltif') as 'interval' | 'tender' | 'bdc' | 'eltif';
+        drawGateQueue(ctx, { x: rowLeft + 34, y: zBot - 34, w: rowRight - rowLeft - 68, h: 24 }, kindZ, t, g.beatP, 17);
+      }
     }
     // the host — the RIGHT rail (the U3 rail law), presenting the card
     registerRect('wrapperMatrix:zoomEdge', rowRight - 8, zTop + 90, 26, 320);
@@ -1469,20 +1479,22 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       // uniform slot truncating the safeguard beat's tails).
       const rowsPlanned = guardWillLand ? 4 : 3;
       void rowsPlanned;
+      // U10 iter-2 (panel): the ledger stack YIELDS the card's foot band
+      // when the gate queue draws — the count line and the dots own
+      // bot-150..bot-40, the rows end above them; on guard beats (THE
+      // GUARD row lands) the queue stands down for that beat.
+      const queueOn = !guardWillLand;
       ledgerStack(ctx, x + 34, 0, cw - 68, [
         ['THE PROMISE', wr.promise, wr.tone],
         ['WHO DECIDES', wr.who, highlight === 'who' ? 'gold' : 'neutral'],
         ['THE CAP', wr.cap, highlight === 'prorate' ? 'down' : 'neutral'],
         ...(guardWillLand ? [['THE GUARD', wr.guard, highlight === 'safeguard' ? 'up' : 'neutral'] as [string, string, 'gold' | 'up' | 'down' | 'neutral']] : []),
-      ], t, top, bot, guardWillLand);
-      // U10 — THE QUEUE AT THE GATE: the active wrapper's exit behavior,
-      // played by the investor dots at the card's foot band (below the
-      // ledger stack, above the card's bottom edge).
-      {
+      ], t, top, queueOn ? bot - 186 : bot, guardWillLand);
+      if (queueOn) {
         const kind = (wr.short === 'INTERVAL' ? 'interval'
           : wr.short === 'TENDER' ? 'tender'
           : wr.short === 'BDC' ? 'bdc' : 'eltif') as 'interval' | 'tender' | 'bdc' | 'eltif';
-        drawGateQueue(ctx, { x: x + 34, y: bot - 132, w: cw - 68, h: 92 }, kind, t, g.beatP, 11 + i * 7);
+        drawGateQueue(ctx, { x: x + 34, y: bot - 34, w: cw - 68, h: 24 }, kind, t, g.beatP, 11 + i * 7);
       }
       // the "same shelf, different plumbing" reminder on the contrast beat
       // R2-FLAW-F24: the reminder moves to the SCENE's top chip band (the
