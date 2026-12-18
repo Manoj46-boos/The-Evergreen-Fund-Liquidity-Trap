@@ -126,7 +126,13 @@ export const POSES: Record<string, Pose> = {
   // with the plain mitten (the splay-fan palm is retired).
   pointR: { ...base(), rAU: 78, rAL: 96, lAU: -8, lAL: -6, headTilt: -3, lean: 3, lLU: -8, rLU: 9, rLL: 5, rHand: 'point' },
   pointL: { ...base(), lAU: -78, lAL: -96, rAU: 8, rAL: 6, headTilt: 3, lean: -2, lLU: -7, rLU: 9, rLL: 5, lHand: 'point' },
-  present: { ...base(), lAU: -26, lAL: -32, rAU: 54, rAL: 76, smile: 0.5, lean: 2, lLU: -8, rLU: 9, rLL: 6 }, // PHASE-1: the mitten presents
+  // AD-2/U3 (review Part 2+3 — THE ASYMMETRIC PRESENTER): the presenting
+  // key was a near-symmetric two-arm spread — the "marionette shrug" the
+  // audit convicted at the audit/quote beats. A presenter holds the
+  // gesture with ONE arm; the other stays low and relaxed. Re-keyed: the
+  // near arm carries the presentation (palm out, elbow soft), the far arm
+  // hangs at the hip line. Premium presenters pose specifically.
+  present: { ...base(), lAU: -12, lAL: -16, rAU: 54, rAL: 76, smile: 0.5, lean: 2, lLU: -8, rLU: 9, rLL: 6 }, // PHASE-1: the mitten presents · AD-2 asymmetric re-key
   think: { ...base(), rAU: 14, rAL: 150, lAU: -14, lAL: -10, headTilt: 5, browRaise: 0.35 },
   shrug: { ...base(), lAU: -66, lAL: -132, rAU: 68, rAL: 128, headTilt: 6, browRaise: 0.6, smile: 0.15 },
   wave: { ...base(), rAU: 104, rAL: 152, lAU: -8, lAL: -6, smile: 0.7, browRaise: 0.4 },
@@ -723,6 +729,12 @@ export class Stickman {
           const sb = Math.sin(Math.PI * clamp01(sbT / 260));
           pose = { ...pose, blinkT: Math.max(pose.blinkT ?? 0, sb) };
         }
+        // CR-2 (review Part 2 — THE IDLE ELBOW LAW): the sentence pool's
+        // spring blends can land the presenting arms in the inverted Z-fold
+        // (elbow above the shoulder, hand hanging below the elbow). The
+        // presenting vocabulary never authors that shape deliberately — the
+        // clamp fires only on the broken geometry.
+        pose = fixIdleElbows(pose);
       } else {
         // legacy fallback (no sentence data — e.g. the shorts cutter):
         // the PANEL-12 spring cycle among the three open poses
@@ -786,7 +798,7 @@ export class Stickman {
           lAL: settle.lAL + 14,
         };
         const target = state === 1 ? shifted : state === 2 ? glanced : state === 3 ? reanchored : settle;
-        pose = blendPose(settle, target, easeS);
+        pose = fixIdleElbows(blendPose(settle, target, easeS));
         // PROGRAM C-3 (100-JUDGE VISUAL AUDIT — HEAD FOLLOW-THROUGH): the
         // delayed-lean capture (leanDelayed) lags the torso's lean 105ms;
         // the GLANCE YAW now runs on the same law. The glance window is
@@ -897,17 +909,22 @@ export class Stickman {
       // PUSH / toe-off — the trailing leg extends, body drives forward
       // B11: the push toe 22 -> 12 — the pointed-toe kick read as a
       // goose-step; 12 keeps the roll-through without the ballet foot.
-      { at: 0.00, lu: -24, ll: -30, lift: 2,  toe: 12,  root: 0,  lean: 5,  chin: 1 },
+      // U2 (review Part 3 — THE WALK REBUILD): the stride amplitude rises
+      // to the report's keyed read — the thigh sweep widens (push -24 →
+      // -28, contact 27 → 31, reach 25 → 29) so the four extremes differ
+      // by a full visible stance at every rig the film stages, and the
+      // swing knee drives to the report's 25°-class pass (-44 → -48).
+      { at: 0.00, lu: -28, ll: -32, lift: 2,  toe: 12,  root: 0,  lean: 5,  chin: 1 },
       // knee-high swing — the caricatured pass of the SWING leg
       // (AUDIT-ROUND-3 iter-2: -46 → -50, the knee drives harder)
-      // B11: the knee drives -44 (was -50) and the ankle flexes toe-UP
+      // B11: the knee drives -48 (was -44) and the ankle flexes toe-UP
       // (-16) — the swing leg leads with the HEEL like a walked step, not
       // the pointed-toe kick the audit named the goose-step.
-      { at: 0.10, lu: -6,  ll: -44, lift: 15, toe: -16, root: -2, lean: 4,  chin: 0 },
+      { at: 0.10, lu: -6,  ll: -48, lift: 15, toe: -16, root: -2, lean: 4,  chin: 0 },
       // mid-swing — the thigh sweeps forward, the foot clears the ground
-      { at: 0.25, lu: 12,  ll: -30, lift: 17, toe: -10, root: -3, lean: 3,  chin: 0 },
+      { at: 0.25, lu: 14,  ll: -32, lift: 17, toe: -10, root: -3, lean: 3,  chin: 0 },
       // REACH — the leg extends, the heel presents ahead
-      { at: 0.40, lu: 25,  ll: -6,  lift: 4,  toe: -14, root: 2,  lean: 4,  chin: -2 },
+      { at: 0.40, lu: 29,  ll: -6,  lift: 4,  toe: -14, root: 2,  lean: 4,  chin: -2 },
       // CONTACT — the lunge: leg extended ahead, heel strikes, body LOW,
       // the chin tucks INTO the plant
       // P1 (Verdict report — MOTION RE-REGISTRATION): the vertical extremes
@@ -915,7 +932,7 @@ export class Stickman {
       // beats differ in head height by >= 4% of the figure at the 320 twin —
       // the verdict's acceptance test. The ground anchor keeps the planted
       // foot ON the line (rootY stays the stance leg's reach).
-      { at: 0.50, lu: 27,  ll: 2,   lift: 0,  toe: -14, root: 12, lean: 5,  chin: -4 },
+      { at: 0.50, lu: 31,  ll: 2,   lift: 0,  toe: -14, root: 12, lean: 5,  chin: -4 },
       // DOWN — the absorb: weight lands, the knee flexes, pelvis LOWEST
       { at: 0.60, lu: 18,  ll: -18, lift: 0,  toe: -4,  root: 18, lean: 4,  chin: -2 },
       // P1 — THE 2-FRAME HOLD ON THE DOWN KEY: a duplicate DOWN at 0.645
@@ -976,7 +993,13 @@ export class Stickman {
     // U5: the pelvis anchors to the PLANT (the taller reach = the leg on
     // the ground); the keyed root rides at half amplitude (see above).
     const plant = Math.max(reachL, reachR);
-    const rootY = (U + L) - plant + sL.root * S * 0.5;
+    // U2 (review Part 3 — THE 5% BOB AT 2× LEG FREQUENCY): the body's
+    // center of mass dips TWICE per stride (once per step), not once — the
+    // 2× term the walk grammar prescribes. Rides ON TOP of the keyed root
+    // (which carries the contact-down/pass-up extremes); this is the
+    // per-step bounce every walked step has. Pure f(phase) — scrub-safe.
+    const bob2x = -0.05 * Math.abs(Math.cos(ph * Math.PI * 2)) * (U + L);
+    const rootY = (U + L) - plant + sL.root * S * 0.5 + bob2x * 0.35;
     // CONTRALATERAL arms — the same-side arm OPPOSES the same-side leg
     // (the analytic cycle coupled them ipsilaterally: an anatomy bug).
     // P1 (Verdict report — ARMS ANSWER THE LEGS): swing amplitude rises to
@@ -996,7 +1019,10 @@ export class Stickman {
     // min(1, 1.8/scale) (0.68 at 2.65 — the compact ±32° executive walk);
     // rigs ≤ 1.8 keep the certified 1.7 full swing. Foot-plant math is
     // untouched — the stride is distance-keyed.
-    const armAmp = armAmpOverride ?? 1.7;
+    // U2 (review Part 3): the contralateral ARM LEAD rises with the stride
+    // (1.7 → 1.85 at rigs ≤ 1.8) so f1 vs f3 read as OPPOSITE arm leads at
+    // the probe strip — the arms answer the legs, visibly.
+    const armAmp = armAmpOverride ?? 1.85;
     const lAUw = -lLU * armAmp - 7;
     const rAUw = -rLU * armAmp + 7;
     const swingL = liftL / (17 * Math.max(0.3, S) || 1); // 0..1 within the stride
@@ -1406,6 +1432,34 @@ function walkEase(p: number): number {
   return 1 - vMax * (1 - B) * sInt(m);
 }
 
+/**
+ * U3/CR-2 (review Part 2+3 — THE IDLE ELBOW LAW): the geometric sanity
+ * clamp for PRESENTING/idle arms. The broken-arm read is a specific
+ * geometry — the ELBOW above the shoulder line while the HAND hangs BELOW
+ * the elbow (an inverted Z-fold). Legit poses never produce it; the idle
+ * vocabulary's IK-blends did. The clamp rotates the upper arm down to
+ * just-below-horizontal so the elbow lands under the shoulder; the
+ * forearm keeps its angle. Explicit CONTACT/verb poses are never routed
+ * through this (their reach geometry is authored). Pure f(pose).
+ */
+export function fixIdleElbows(pose: Pose): Pose {
+  const U = 54, L = 50; // the v2 rig's arm segment lengths
+  const fix = (aU: number, aL: number): number => {
+    const ey = Math.cos(aU * D2R) * U;
+    const hy = ey + Math.cos(aL * D2R) * L;
+    // elbow above the shoulder AND the hand hanging below the elbow —
+    // the one geometry that reads as a broken arm
+    if (ey < -4 && hy > ey + 8) {
+      return aU < 0 ? -78 : 78; // upper arm drops to just-below-horizontal
+    }
+    return aU;
+  };
+  const rAU2 = fix(pose.rAU, pose.rAL);
+  const lAU2 = fix(pose.lAU, pose.lAL);
+  if (rAU2 === pose.rAU && lAU2 === pose.lAU) return pose;
+  return { ...pose, rAU: rAU2, lAU: lAU2 };
+}
+
 export function walkIn(
   t: number,
   from: number,
@@ -1490,7 +1544,7 @@ export function walkIn(
       // the settle cascade itself: cycle → arrival over the last 60%,
       // then the weight-shift terms ride on top of the blended pose.
       const kb = clamp01((p - 0.86) / 0.14);
-      const settled = blendPose(pose, arrive, kk);
+      const settled = fixIdleElbows(blendPose(pose, arrive, kk));
       const dragT = clamp01((p - 0.80) / 0.18); // the trailing-foot drag window
       pose = {
         ...settled,
@@ -1508,7 +1562,7 @@ export function walkIn(
       };
     }
   } else {
-    pose = arrive ?? Stickman.poseAt(t - dur, { gesture: 'idle', speaking: false });
+    pose = arrive ?? fixIdleElbows(Stickman.poseAt(t - dur, { gesture: 'idle', speaking: false }));
   }
   return { x, pose, walking, phase };
 }

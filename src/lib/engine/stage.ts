@@ -35,7 +35,7 @@
  * no per-frame randomness.
  */
 
-import { rgba, PALETTE, roundRect } from './theme';
+import { rgba, PALETTE, roundRect, stageCamState } from './theme';
 import { hash01, clamp01 } from './easing';
 import { frameContext, type FrameFamily } from './composition';
 
@@ -99,6 +99,23 @@ export function drawStageWorld(
   const ink = PALETTE.inkDeep;   // porcelain light — the architecture GLOWS
   const deep = PALETTE.shadow;   // vault black-blue — the floor RECEDES
 
+  // BP-2 (review Part 2 — THE PARALLAX LAW): the stage's DEEP layers move
+  // SLOWER than the content the camera rides — the wall band at 0.15×,
+  // the floor grid at 0.5×, the desk edge at 0.88× of the camera's own
+  // displacement. Inside the camera transform every layer moved in
+  // lockstep (the "flat diorama" read); the differential offsets below
+  // turn pushes into a CAMERA through depth. Pure f(stageCam) — a
+  // snapshot the director sets once per frame; scrub-safe.
+  {
+    const cam = stageCamState();
+    const cs = Math.max(0.2, cam.scale);
+    const camDx = cam.dx / cs;   // design-space camera translation
+    const camDy = cam.dy / cs;
+    var wallPx = -camDx * 0.85, wallPy = -camDy * 0.30;   // wall at 0.15×
+    var floorPx = -camDx * 0.50, floorPy = -camDy * 0.18; // floor at 0.5×
+    var edgePx = -camDx * 0.12;                           // desk at 0.88×
+  }
+
   // ── 1. THE FLOOR PLANE ────────────────────────────────────────────────
   // the floor drops into shadow below the horizon — the presenter STANDS
   // IN the night; the frame gains a horizon (the deepest depth cue a 2D
@@ -116,17 +133,17 @@ export function drawStageWorld(
   g.addColorStop(0.45, rgba(PALETTE.gold, 0.10));
   g.addColorStop(1, rgba(PALETTE.gold, 0));
   ctx.fillStyle = g;
-  ctx.fillRect(0, horizonY - H * 0.016, W, H * 0.02);
+  ctx.fillRect(floorPx, horizonY - H * 0.016 + floorPy, W, H * 0.02);
   g = ctx.createLinearGradient(0, horizonY - H * 0.006, 0, horizonY + H * 0.008);
   g.addColorStop(0, rgba(ink, 0));
   g.addColorStop(0.6, rgba(ink, 0.16));
   g.addColorStop(1, rgba(ink, 0));
   ctx.fillStyle = g;
-  ctx.fillRect(0, horizonY - H * 0.006, W, H * 0.014);
+  ctx.fillRect(floorPx, horizonY - H * 0.006 + floorPy, W, H * 0.014);
   // perspective floor lines — GLOWING hairlines converging to the vanishing
   // point under the frame centre (the glass-floor grid)
-  const vpx = W * 0.5;
-  const vpy = horizonY;
+  const vpx = W * 0.5 + floorPx;
+  const vpy = horizonY + floorPy;
   ctx.strokeStyle = rgba(ink, 0.075);
   ctx.lineWidth = Math.max(3, W * 0.0022);
   for (let i = 0; i < st.floorLines; i++) {
@@ -147,7 +164,7 @@ export function drawStageWorld(
   for (let i = 0; i < st.mullions; i++) {
     const u = hash01(i * 13.7 + 3);
     const wBand = W * (0.05 + hash01(i * 5.1 + 29) * 0.035);
-    const x = W * (0.10 + u * 0.80) - wBand / 2;
+    const x = W * (0.10 + u * 0.80) - wBand / 2 + wallPx;
     // a gentle vertical gradient: the band fades in from its top and out
     // at its foot — it reads as light falling between mullions
     const a = st.mullionAlpha * (0.75 + hash01(i * 3.3) * 0.5);
@@ -158,10 +175,10 @@ export function drawStageWorld(
     g.addColorStop(0.85, rgba(ink, a * 0.5));
     g.addColorStop(1, rgba(ink, 0));
     ctx.fillStyle = g;
-    ctx.fillRect(x, bandTop, wBand, bandBottom - bandTop);
+    ctx.fillRect(x, bandTop + wallPy, wBand, bandBottom - bandTop);
     // the mullion's brass edge — one hairline on the lit side of each band
     ctx.fillStyle = rgba(PALETTE.gold, 0.10);
-    ctx.fillRect(x + wBand - 2, bandTop + (bandBottom - bandTop) * 0.2, 2, (bandBottom - bandTop) * 0.55);
+    ctx.fillRect(x + wBand - 2, bandTop + (bandBottom - bandTop) * 0.2 + wallPy, 2, (bandBottom - bandTop) * 0.55);
   }
 
   // ── 3. THE DESK EDGE ──────────────────────────────────────────
@@ -170,7 +187,7 @@ export function drawStageWorld(
   g.addColorStop(0, rgba(deep, 0));
   g.addColorStop(1, rgba(deep, 0.42));
   ctx.fillStyle = g;
-  ctx.fillRect(0, H - H * 0.075, W, H * 0.075);
+  ctx.fillRect(edgePx, H - H * 0.075, W, H * 0.075);
 
   // ── 4. THE FAMILY SET PIECES (U-06 — THE SET IS FURNITURE, NOT VOID) ──
   // every family owns ONE desk set piece on the stage's left foot — the

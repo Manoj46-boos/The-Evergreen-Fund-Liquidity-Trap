@@ -582,6 +582,10 @@ function drawHost(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
       wordTexts: g.wordTexts,
       wordTimes: g.wordTimes,
       beatT: g.beatT,
+      // CD-2 (review Part 2 — THE FACE ANSWERS THE BEAT): the main host's
+      // face bias keys on the beat's vocal direction, like the finance
+      // hosts — the skeptical quote squint, the alarmed urgent brows.
+      expression: beatExpressionOf(g.beat),
     },
     11
   );
@@ -1122,7 +1126,12 @@ export function hostSceneV2(g: SceneCtx): void {
   // the character has not reached is a prop nobody holds.
   const fp = clamp01((g.sceneT - Math.max(1100, entrance === 'walk' ? walkDurMs : 1100)) / 500);
   const ex0 = colL;
-  const ey0 = 604;
+  // CE-3 (review Part 2 — BREATHING ROOM AT THE TWO ATTENTION ZONES): the
+  // exhibit slot rises 604 → 588 — the desk card's bottom gains ≥28px of
+  // clear air above the caption band (the shipped ~8px "nearly kisses"
+  // gap at the redemption-desk beats). Same slot width; the easel's
+  // certified clearances re-verify in the guard sweep.
+  const ey0 = 588;
   // exR arbitrates on the ARM: the real limb is 112 rig units (58+54) —
   // the far block's shoulder is ~297 scene px from any palm point at the
   // card's working height, so the card's right edge lands at 0.51W (the
@@ -1260,6 +1269,9 @@ export function hostSceneV2(g: SceneCtx): void {
         + (g.speaking ? launchPulse(g.beatT, g.wordTimes) : 0)),
       // 100-JUDGE AUDIT (Part 8.2): the viseme wiring on the editorial host.
       wordTexts: g.wordTexts, wordTimes: g.wordTimes, beatT: g.beatT,
+      // CD-2: the editorial host's face bias rides the beat's vocal
+      // direction like every other host door.
+      expression: beatExpressionOf(g.beat),
       // 100-JUDGE PANEL / PHASE 2 item 2 — THE COVERAGE-CRIME FIX (report
       // §6 Phase 2: "the pointing hand physically covers the word 'news' of
       // its own headline — the gesture destroys its own target"). The
@@ -1707,19 +1719,23 @@ export function hostSceneV2(g: SceneCtx): void {
       }
     });
     } else {
-    // variant 3 — THE HOUSEHOLD FIELD: the film's 500-household motif,
-    // compact — the market half vs the mood half (the splitNumbers
-    // labels, the film's own recurring population read).
+    // variant 3 — THE FIELD (U7, review Part 3 — THE SCRIPT'S OWN
+    // VOCABULARY): the dot field carries the thesis trio the script
+    // SPEAKS in c1-thesis — wrapper / portfolio / behaviour — three
+    // labeled thirds. The previous film's 'market half / mood half'
+    // chips shipped copy this film never says (the off-script-prop
+    // conviction); the build-time vocabulary gate (tools/gate-check.mjs)
+    // keeps every prop string inside the script's own words.
     const fx0 = ex0;
     const fy0 = ey0;
     const fw = ew;
     const fh = eh;
-    const halfW = (fw - 96) / 2;
-    const colsD = 14;
+    const thirdW = (fw - 96) / 3;
+    const colsD = 9;
     const rowsD = 4;
-    const pit = Math.min(halfW / colsD, (fh - 56) / rowsD);
-    [['the market half', PALETTE.up, 0], ['the mood half', PALETTE.down, 1]].forEach(([lab, col, half]) => {
-      const hx0 = fx0 + 36 + (half as number) * (halfW + 24);
+    const pit = Math.min(thirdW / colsD, (fh - 56) / rowsD);
+    [['wrapper', PALETTE.goldInk], ['portfolio', PALETTE.upVivid], ['behaviour', PALETTE.downVivid]].forEach(([lab, col], half) => {
+      const hx0 = fx0 + 36 + half * (thirdW + 12);
       for (let i = 0; i < colsD * rowsD; i++) {
         const cx2 = hx0 + (i % colsD) * pit;
         const cy2 = fy0 + 52 + Math.floor(i / colsD) * pit;
@@ -1733,8 +1749,7 @@ export function hostSceneV2(g: SceneCtx): void {
       ctx.textAlign = 'left';
       ctx.fillText(lab as string, hx0, fy0 + 34);
     });
-    // (no corner label — the two labeled halves ARE the read; a third
-    // string fought the half labels at the feed scale)
+    // (no corner label — the three labeled thirds ARE the read)
     }
     ctx.restore();
   }

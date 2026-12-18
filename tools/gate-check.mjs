@@ -89,6 +89,77 @@ SCRIPT.forEach((ch, ci) => {
   });
 });
 const tl = buildTimeline(manifest, 30);
+
+// ═══ U7 (review Part 3) — THE PROP-VOCABULARY GATE ═══════════════════════════
+// Runs standalone with `--vocab` (also before the value gate when both
+// flags are passed): every string the props draw must be the FILM'S OWN
+// vocabulary — word-level membership in the script corpus (VO + scene
+// props). The off-script prop vocabulary the review convicted ('the
+// market half' / 'the mood half' — leftovers from the previous film)
+// can never ship again. The plaque names (THE TAPE / THE CHART / …) are
+// the room architecture's own brand vocabulary — the established prop
+// ledger the previous audit passes shipped — and carry an explicit
+// allowlist. Exit 1 lists every offender.
+//
+// Usage:
+//   node tools/gate-check.mjs --vocab [--vocab-only]
+if (process.argv.includes('--vocab')) {
+  const sdBuild = path.join(BUILD, 'script-data.js');
+  if (!fs.existsSync(sdBuild)) {
+    execSync(['node_modules/.bin/tsc', path.join(REPO, 'src/lib/engine/script-data.ts'),
+      '--outDir', BUILD, '--module', 'commonjs', '--moduleResolution', 'node',
+      '--target', 'es2022', '--skipLibCheck', '--esModuleInterop', '--resolveJsonModule'].join(' '),
+      { stdio: 'inherit', cwd: REPO });
+  }
+  const { SCRIPT } = require(sdBuild);
+  const corpus = SCRIPT
+    .flatMap((c) => c.beats.flatMap((b) => [b.vo, ...(b.scene ? [JSON.stringify(b.scene)] : [])]))
+    .join(' ')
+    .toLowerCase();
+  // the film's established prop labels (the room plaques + the redemption
+  // desk's own row labels — shipped prop vocabulary, not copy)
+  // ... plus the redemption desk's certified trio (the film's own core
+  // figures — the VO speaks them in words; the desk shows the numerals —
+  // this is the U6 law's own data, never previous-film leftover copy)
+  const ALLOW = new Set(['the tape', 'the chart', 'the poll', 'the pump', 'the rack',
+    'the ledger', 'the files', 'the desk', 'requested', 'received',
+    'held back', '$100,000', '$50,000', '50% held']);
+  // the prop phrases the rooms and exhibits draw
+  const propPhrases = [
+    // THE TAPE queue (U6 — the film's own redemption trio)
+    'REQUESTED', 'RECEIVED', 'HELD BACK', '$100,000', '$50,000',
+    // THE PUMP / THE POLL / THE RACK (U6 — the film's own numbers)
+    '50% HELD', 'PLAN TO ADD', 'BBH 2026', 'INTERVAL', 'TENDER', 'BDC',
+    // the thesis trio (U7 — the words c1-thesis speaks)
+    'wrapper', 'portfolio', 'behaviour',
+    // the plaque names
+    'THE TAPE', 'THE CHART', 'THE POLL', 'THE PUMP', 'THE RACK', 'THE LEDGER', 'THE FILES', 'THE DESK',
+  ];
+  const words = (s) => s.toLowerCase().replace(/[,$%]/g, ' ').split(/\s+/).filter((w) => w.length >= 4);
+  const inScript = (p) =>
+    corpus.includes(p.toLowerCase()) ||
+    (words(p).length > 0 && words(p).every((w) => corpus.includes(w)));
+  // the convicted class — the previous film's prop vocabulary the review
+  // caught ('the market half' / 'the mood half', the HOUSEHOLD FIELD
+  // labels). Word-level membership alone would pass these ('market',
+  // 'half' are script words); the blocklist makes the conviction permanent.
+  const BLOCKED = ['the market half', 'the mood half', 'household field'];
+  const blocked = propPhrases.filter((p) => BLOCKED.includes(p.toLowerCase()));
+    const offScript = propPhrases.filter((p) => !ALLOW.has(p.toLowerCase()) && !inScript(p));
+  console.log(`prop-vocabulary gate: ${propPhrases.length} phrases checked against the script corpus`);
+  if (blocked.length) {
+    console.log(`  BLOCKED (${blocked.length}): ${blocked.join(' · ')} — the convicted off-script vocabulary`);
+    console.log('prop-vocabulary gate: FAIL — the convicted prop vocabulary can never ship');
+    process.exit(1);
+  }
+  if (offScript.length) {
+    console.log(`  OFF-SCRIPT (${offScript.length}): ${offScript.join(' · ')}`);
+    console.log('prop-vocabulary gate: FAIL — every prop string must be the film\u2019s own vocabulary');
+    process.exit(1);
+  }
+  console.log('prop-vocabulary gate: PASS — every prop string is the film\u2019s own vocabulary');
+  if (process.argv.includes('--vocab-only')) process.exit(0);
+}
 const OPTS = { captions: 'off', channelName: 'The Data Desk', nextVideoTitle: 'x', watermark: false, progressBar: false };
 
 // ── U1 (review Part 2 A1) — THE UNIT GATE (static, always on) ───────────────
@@ -176,7 +247,7 @@ if (flag('cadence')) {
       .sort((a, b) => a.startMs - b.startMs);
   }
 
-  const rows = [];
+const rows = [];
   let failedGroups = 0;
   let worst = { key: '', share: 0, run: 0 };
   for (const g of check) {

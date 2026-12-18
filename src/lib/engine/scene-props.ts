@@ -280,6 +280,10 @@ export const PROP_LEDGER: Record<string, string[]> = {
   briefcase: ['ownerWorker', 'aiDatacenter', 'gasPump', 'endScreen'],
   // the worker's domed lunchbox — the owner/worker pair and its cameos
   lunchbox: ['ownerWorker', 'gasPump'],
+  // CD-3 (review Part 2 — THE MANAGER IS A PERSON): the manager's contract
+  // clipboard — the counterparty's distinguishing prop, drawn at the
+  // systemMap hub (the entity that owns the window holds the contract)
+  clipboard: ['systemMap'],
   // the prof's coffee — channel-intro and talk-to-camera stagings
   coffee: ['channelIntro', 'host', 'commentPrompt', 'divergeK'],
   // P2 (Verdict report — CARRIED-PROP VERBS): the host holds a stat card's

@@ -166,7 +166,11 @@ export const SCRIPT: ChapterSpec[] = [
             // default printed "+299%" / "+337%" under a VO that says "337
             // launches" — a unit falsification on a finance channel's second
             // data scene. The label now names the count verbatim.
-            { label: '2016–2022', value: 299, tone: 'muted', note: 'seven years', valueLabel: '299 launches' },
+            // QC-2 (review Part 2 — THE SOFTENED CLAIM): the Preqin launch
+            // figures are not carried by the film's bundled sources — the
+            // on-screen wording marks them as the tracker's REPORTED counts
+            // (the '~' read) with the Preqin attribution on the source line.
+            { label: '2016–2022', value: 299, tone: 'muted', note: 'seven years', valueLabel: '~299 launches' },
             // REVIEW PASS (U5 — THE HERO NUMBER, fixes F-03): the caption and
             // the VO name "a record 123 evergreen fund launches in 2025"
             // while the bars showed 299/337 — the beat's own headline number
@@ -174,7 +178,7 @@ export const SCRIPT: ChapterSpec[] = [
             // the 2023-2025 row carries the spoken number as a gold chip —
             // barsCompareScene renders it as the NUM.chip (56px) plate above
             // the row, so the eye binds the spoken figure to the frame.
-            { label: '2023–2025', value: 337, tone: 'up', note: 'three years · record run', valueLabel: '337 launches', heroTag: '123 in 2025 alone' },
+            { label: '2023–2025', value: 337, tone: 'up', note: 'three years · record run', valueLabel: '~337 launches', heroTag: '~123 in 2025 alone' },
           ],
           title: 'Evergreen fund launches',
           source: 'Source: Preqin · evergreen private-capital funds · data as of February 2026',
@@ -222,7 +226,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('statCards', 'c2-bbh', {
           cards: [
-            { big: '500', label: 'institutional investors and advisers surveyed · US, UK, Japan, Germany, Switzerland', tag: 'five markets', tone: 'gold' },
+            { big: '500', label: 'institutional investors and advisers surveyed', tag: 'five markets', tone: 'gold' },
             { big: '84%', label: 'plan to increase private-market investments over the next two years', tag: 'preferred structure: evergreen', tone: 'up' },
           ],
           source: 'Source: BBH 2026 institutional investor survey',

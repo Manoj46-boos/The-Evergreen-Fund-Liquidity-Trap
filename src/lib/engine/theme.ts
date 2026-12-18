@@ -1426,6 +1426,20 @@ export function getRoomFamily(): string | null { return roomFamily; }
 let washChapter = -1;
 export function setWashChapter(i: number): void { washChapter = i; }
 
+// BP-2 (review Part 2 — THE PARALLAX LAW): the camera publishes its
+// current state to the stage so the DEEP layers can move SLOWER than the
+// content — a wall that shifts at 0.15×, floor lines at 0.5×, the desk
+// edge at 0.88× — the differential that turns a zoom into a CAMERA.
+// Set once per frame by the director's camera block (same pattern as
+// setRoomFamily / setWashChapter). Scrub-safe: a pure snapshot.
+let stageCam = { dx: 0, dy: 0, scale: 1 };
+export function setStageCam(dx: number, dy: number, scale: number): void {
+  stageCam = { dx, dy, scale };
+}
+export function stageCamState(): { dx: number; dy: number; scale: number } {
+  return stageCam;
+}
+
 /** PHASE 4: the chapter index -> its room-architecture family. The film's
  *  nine chapters map to eight families; close/end keep the clean stage
  *  (their frames are full-bleed compositions that own the wall already). */
@@ -1650,20 +1664,29 @@ export function paintBg(
         : chapterTone === 'down'
           ? 0.032
           : 0.036;
-  glowBlob(ctx, W * 0.82, H * 0.16 + driftY(t), W * 0.5, wash, strength + 0.004 * pulse);
-  glowBlob(ctx, W * 0.1, H * 0.9, W * 0.42, wash, strength * 0.62 + 0.003 * (1 - pulse));
+  // ART-4 (review Part 2 — THE ACT KEY): the film re-lights BY ACT while
+  // staying ONE navy world (the B4 freeze holds — bgTop/bgBottom locked,
+  // the accent washes stay at their 3-4% band). The ONE key light's
+  // level travels the story: setup ch1-2 full, the trap/cases acts ch4-5
+  // drop ~8-12% (the weight lands), the data chapters breathe back, the
+  // payoff act ch8-9 lifts warm — a lighting journey the viewer feels
+  // instead of the 28-minute flat key. Deterministic per chapter.
+  const ACT_KEY = [1.0, 1.05, 0.96, 0.90, 0.88, 0.94, 1.0, 1.08, 1.05];
+  const actK = washChapter >= 0 ? ACT_KEY[Math.min(washChapter, ACT_KEY.length - 1)] : 1;
+  glowBlob(ctx, W * 0.82, H * 0.16 + driftY(t), W * 0.5, wash, (strength + 0.004 * pulse) * actK);
+  glowBlob(ctx, W * 0.1, H * 0.9, W * 0.42, wash, strength * 0.62 * actK + 0.003 * (1 - pulse));
   // THE KEY LIGHT — one warm brass gradient from the upper-left; the same
   // one-light rule every shadow in the film answers.
   {
     const key = ctx.createLinearGradient(0, 0, W * 0.55, H * 0.8);
-    key.addColorStop(0, rgba(PALETTE.gold, 0.075));
+    key.addColorStop(0, rgba(PALETTE.gold, 0.075 * actK));
     key.addColorStop(1, rgba(PALETTE.gold, 0));
     ctx.fillStyle = key;
     ctx.fillRect(-96, -96, W + 192, H + 192);
   }
   // THE ATMOSPHERE — a cold ice bloom low-center (the vault's glass floor
   // reflecting the room), beneath the vignette + grain.
-  glowBlob(ctx, W * 0.5, H * 0.72, W * 0.34, PALETTE.up, 0.05 + 0.008 * pulse);
+  glowBlob(ctx, W * 0.5, H * 0.72, W * 0.34, PALETTE.up, (0.05 + 0.008 * pulse) * (0.9 + 0.1 * actK));
   // the stage world — the vault floor plane + architecture band
   drawStageWorld(ctx, W, H, t, walkPhase);
 }
@@ -1695,11 +1718,30 @@ export function inkStroke(
  *       material gradient and a front-edge line, full width.
  *  Pure f(W, H); background plane; never registered with the guard (the
  *  figures and cards plate OVER it by design). */
+export interface ChapterRoomData {
+  /** THE TAPE — the redemption queue rows (k/v/frac from the film's own
+   *  numbers). Empty/absent = the panel COLLAPSES (no blank glass). */
+  rows?: Array<{ k: string; v: string; frac: number }>;
+  /** THE PUMP — the needle's position 0..1 + its read-out word. */
+  gauge?: { frac: number; label: string };
+  /** THE POLL — labeled fraction bars (the survey's own numbers). */
+  bars?: Array<{ k: string; frac: number; note?: string }>;
+  /** THE RACK — the unit labels. */
+  rack?: string[];
+  /** THE FILES — the case tags (the film's own case names). */
+  cases?: string[];
+}
+
 export function drawChapterRoom(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
-  family: string
+  family: string,
+  /** U6 (review Part 3 — THE FILM'S OWN DATA IN THE PROPS): the beat's
+   *  committed read for the room's plaque. Undefined = every data plaque
+   *  draws COLLAPSED (label only) — an empty prop is the one thing the
+   *  room never ships. */
+  data?: ChapterRoomData
 ): void {
   const deep = rgba(PALETTE.ink, 0.16);
   const deep2 = rgba(PALETTE.ink, 0.10);
@@ -1770,17 +1812,58 @@ export function drawChapterRoom(
     ctx.textAlign = 'center';
     ctx.fillText(PLAQUE_LBL[family] ?? 'THE DESK', cx, wy + wh - 14);
     ctx.textAlign = 'left';
-    if (family === 'market') {
-      // the ticker plaque — 4 price rows with live dots
-      for (let i = 0; i < 4; i++) {
-        const ry = wy + wh * (0.18 + i * 0.16);
-        ctx.beginPath();
-        ctx.moveTo(wx + ww * 0.12, ry);
-        ctx.lineTo(wx + ww * 0.78, ry);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(wx + ww * 0.86, ry, 5, 0, Math.PI * 2);
-        ctx.fill();
+    // U6 — the plaque's content classes: every family renders the FILM'S
+    // OWN committed data (rows / gauge / bars / rack labels); when the
+    // beat carries none, the plaque draws COLLAPSED — plate + label only,
+    // detail dimmed — never four blank lines pretending to be a tape.
+    const hasData = (d: ChapterRoomData | undefined, key: keyof ChapterRoomData): boolean =>
+      !!d && Array.isArray(d[key]) ? (d[key] as unknown[]).length > 0 : !!d?.[key];
+    if (family === 'market' || family === 'ticker') {
+      const rows = data?.rows;
+      if (rows && rows.length) {
+        // U6 — THE LIVE QUEUE: k at left, the film's value at right in
+        // brass, a track bar with the live fraction under each row
+        const rowH = Math.min(wh * 0.16, 34);
+        void rowH;
+        rows.slice(0, 4).forEach((r, i) => {
+          const ry = wy + wh * (0.14 + i * 0.155);
+          ctx.font = '600 ' + Math.max(17, Math.round(ww * 0.105)) + 'px Inter, sans-serif';
+          ctx.fillStyle = ivory;
+          ctx.textAlign = 'left';
+          ctx.fillText(r.k, wx + ww * 0.10, ry);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = rgba('#F0C75E', 0.92);
+          ctx.fillText(r.v, wx + ww * 0.90, ry);
+          // the track + the live fraction
+          ctx.fillStyle = rgba(PALETTE.ink, 0.30);
+          ctx.fillRect(wx + ww * 0.10, ry + 8, ww * 0.80, 4);
+          ctx.fillStyle = rgba('#7FD8E8', 0.85);
+          ctx.fillRect(wx + ww * 0.10, ry + 8, ww * 0.80 * Math.max(0.04, Math.min(1, r.frac)), 4);
+        });
+        ctx.textAlign = 'left';
+      } else if (family === 'market') {
+        // COLLAPSED — the queue has no beat data: quiet ruled card, no
+        // blank rows (the audit's empty-prop tell stays retired)
+        ctx.strokeStyle = rgba(PALETTE.ink, 0.14);
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const ry = wy + wh * (0.24 + i * 0.16);
+          ctx.beginPath();
+          ctx.moveTo(wx + ww * 0.14, ry);
+          ctx.lineTo(wx + ww * 0.86, ry);
+          ctx.stroke();
+        }
+      } else {
+        for (let i = 0; i < 4; i++) {
+          const ry = wy + wh * (0.18 + i * 0.16);
+          ctx.beginPath();
+          ctx.moveTo(wx + ww * 0.12, ry);
+          ctx.lineTo(wx + ww * 0.78, ry);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(wx + ww * 0.86, ry, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     } else if (family === 'charts') {
       // the plotted curve plaque — axes + one drawn line
@@ -1797,8 +1880,9 @@ export function drawChapterRoom(
       });
       ctx.lineWidth = 4;
       ctx.stroke();
-    } else if (family === 'survey') {
-      // the pinboard — three tilted cards on rails
+    } else if (family === 'survey' && !hasData(data, 'bars')) {
+      // the pinboard COLLAPSED (no beat data) — three tilted blank cards
+      // on rails, the survey's quiet furniture read
       for (let i = 0; i < 3; i++) {
         const cxx = wx + ww * (0.26 + i * 0.24);
         const tilt = (i - 1) * 0.12;
@@ -1832,10 +1916,22 @@ export function drawChapterRoom(
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(cx, cy + wh * 0.06);
-      ctx.lineTo(cx + Math.cos(Math.PI * 1.7) * wh * 0.2, cy + wh * 0.06 + Math.sin(Math.PI * 1.7) * wh * 0.2);
+      // U6 — the needle sits at the beat's committed pressure (the film's
+      // own redemption-hold fraction), with its read-out word under the hub
+      const gFrac = data?.gauge ? Math.max(0, Math.min(1, data.gauge.frac)) : 0.5;
+      const gAng = Math.PI * (1.7 + gFrac * 0.55); // sweep across the dial's face
+      ctx.lineTo(cx + Math.cos(gAng) * wh * 0.2, cy + wh * 0.06 + Math.sin(gAng) * wh * 0.2);
       ctx.stroke();
+      if (data?.gauge?.label) {
+        ctx.font = '700 ' + Math.max(16, Math.round(ww * 0.095)) + 'px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = rgba('#F0C75E', 0.9);
+        ctx.fillText(data.gauge.label, cx, cy + wh * 0.40);
+        ctx.textAlign = 'left';
+      }
     } else if (family === 'data') {
-      // the rack column — 3 units + LED dots
+      // the rack column — 3 units + LED dots + the film's own unit labels
+      const rackLabels = data?.rack;
       for (let i = 0; i < 3; i++) {
         const uy = wy + wh * (0.14 + i * 0.28);
         ctx.strokeStyle = rgba(PALETTE.ink, 0.30);
@@ -1849,7 +1945,53 @@ export function drawChapterRoom(
           ctx.arc(wx + ww * (0.2 + k * 0.09), uy + wh * 0.10, 3.2, 0, Math.PI * 2);
           ctx.fill();
         }
+        if (rackLabels && rackLabels[i]) {
+          ctx.font = '600 ' + Math.max(15, Math.round(ww * 0.088)) + 'px Inter, sans-serif';
+          ctx.fillStyle = ivory;
+          ctx.fillText(rackLabels[i], wx + ww * 0.44, uy + wh * 0.13);
+        }
         ctx.fillStyle = ivory;
+      }
+    } else if (family === 'cases' && data?.cases?.length) {
+      // U6 — THE FILES: the film's own case tags as brass chips (the
+      // dossier wall names its cases; never blank filing rows)
+      data.cases.slice(0, 3).forEach((tag, i) => {
+        const ty = wy + wh * (0.20 + i * 0.19);
+        ctx.font = '700 ' + Math.max(15, Math.round(ww * 0.088)) + 'px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(tag).width + 18;
+        ctx.fillStyle = rgba(PALETTE.ink, 0.24);
+        ctx.beginPath();
+        ctx.roundRect(cx - tw / 2, ty - 15, tw, 26, 13);
+        ctx.fill();
+        ctx.strokeStyle = rgba('#F0C75E', 0.75);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = rgba('#F0C75E', 0.95);
+        ctx.fillText(tag, cx, ty + 3);
+        ctx.textAlign = 'left';
+      });
+    } else if (family === 'survey' && hasData(data, 'bars')) {
+      // U6 — THE POLL'S OWN READ: labeled fraction bars (the survey's
+      // committed numbers), one bar per entry, the note word at the foot
+      const bars = data!.bars!;
+      bars.slice(0, 3).forEach((b, i) => {
+        const by = wy + wh * (0.20 + i * 0.20);
+        ctx.font = '600 ' + Math.max(15, Math.round(ww * 0.085)) + 'px Inter, sans-serif';
+        ctx.fillStyle = ivory;
+        ctx.textAlign = 'left';
+        ctx.fillText(b.k, wx + ww * 0.10, by);
+        ctx.fillStyle = rgba(PALETTE.ink, 0.30);
+        ctx.fillRect(wx + ww * 0.10, by + 7, ww * 0.80, 5);
+        ctx.fillStyle = rgba('#7FD8E8', 0.85);
+        ctx.fillRect(wx + ww * 0.10, by + 7, ww * 0.80 * Math.max(0.04, Math.min(1, b.frac)), 5);
+      });
+      if (bars[0]?.note) {
+        ctx.font = '700 ' + Math.max(14, Math.round(ww * 0.078)) + 'px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = rgba('#F0C75E', 0.85);
+        ctx.fillText(bars[0].note, cx, wy + wh * 0.78);
+        ctx.textAlign = 'left';
       }
     } else if (family === 'debt') {
       // the ledger plaque — descending columns

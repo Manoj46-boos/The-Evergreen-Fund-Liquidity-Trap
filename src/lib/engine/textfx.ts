@@ -129,25 +129,29 @@ export function drawCaptions(
     winEnd = Math.min(len, winStart + maxWords);
   }
   const continued = winStart > 0;
-  // ── U8 (review Part 2 A10 + Part 3 U8 — CLAUSE-ANCHORED WINDOWS) ──────────
+  // ── U8/U11 (review Part 3 — THE CAPTION LAW: clause-complete windows) ─────
   // The shipped window sliced at the word COUNT — a window could END mid-
   // clause, and the trailing mark then announced a fragment the narration
-  // was still speaking ("…over the next …"). The window's tail now re-
+  // was still speaking ("…over the next …"). The window's tail re-
   // anchors to the LAST clause edge inside the window budget: a window
   // ends where the sentence breathes, and only a window with no clause
   // inside it keeps the word-count tail. Words past the anchor are not
   // lost — the window slides forward one word at a time, so the tail
   // re-enters as the window advances (the karaoke direction).
+  // U11 raises the snap eagerness: the anchor now accepts a clause edge
+  // that leaves FOUR words of context (was six), so long sentences break
+  // at their commas more often — the ellipsis mark only survives on
+  // genuinely long clauses, the report's own pass condition.
   {
     // the clause flags ride the words — computed at build time from the
     // punctuated script chunks (the TTS manifest strips punctuation).
     const anchored = (() => {
-      for (let k = winEnd; k > winStart + 6; k--) {
+      for (let k = winEnd; k > winStart + 4; k--) {
         if (words[k - 1]?.clause) return k;
       }
       return -1;
     })();
-    if (anchored > winStart + 6) winEnd = anchored;
+    if (anchored > winStart + 4) winEnd = anchored;
   }
   // P0-6 (audit Table 2 — "kill the truncation read"): the ellipsis
   // CHARACTER is gone — three panels read it as "caption cut mid-sentence
@@ -472,7 +476,12 @@ export function drawChapterCard(
   title: string,
   progress: number, // overall video progress 0..1
   totalChapters = 10, // v2 (PATCH 8): dots match the real chapter count
-  tone: 'up' | 'down' | 'gold' | 'neutral' = 'up' // P1-2: the incoming chapter's room
+  tone: 'up' | 'down' | 'gold' | 'neutral' = 'up', // P1-2: the incoming chapter's room
+  /** AD-4 (review Part 2 — ONE TRANSITION GRAMMAR, NINE TIMES): the act's
+   *  transition energy — 'struck' (the iris + full numeral + accent, the
+   *  reveal grammar) or 'quiet' (no strike, ghost numeral at whisper,
+   *  no accent — the reflection chapters' crossfade). */
+  grammar: 'struck' | 'quiet' = 'struck'
 ): void {
   const p = clamp01(t / Math.min(dur, 500));
   // REVIEW PASS (F-26 — THE CLEAN BREAK): the shipped card held full alpha
@@ -533,8 +542,8 @@ export function drawChapterCard(
   // E-34 FIX: the hierarchy un-inverts — the ghost numeral returns to a
   // true GHOST register (0.88 was one step under the title's own ink: the
   // decoration out-massed the one line the viewer must read in 1.4s).
-  ctx.globalAlpha = aContent * 0.5 * easeOutCubic(clamp01(t / 400));
-  setFont(ctx, 460, 700, FONT_DISPLAY);
+  ctx.globalAlpha = aContent * (grammar === 'quiet' ? 0.18 : 0.5) * easeOutCubic(clamp01(t / 400));
+  setFont(ctx, grammar === 'quiet' ? 380 : 460, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = PALETTE.goldNumeral;
@@ -550,7 +559,9 @@ export function drawChapterCard(
   // own complement accent (the designed per-chapter object — gold K,
   // coral gauge, teal bars) lands in that band at its declared register:
   // brand ink, not atmosphere, breaking the loading-screen read.
-  chapterAccent(ctx, W, H, t, tone);
+  // AD-4: the QUIET grammar declines the accent strike — the reflection
+  // chapters' cards stay a poster, not a slam.
+  if (grammar === 'struck') chapterAccent(ctx, W, H, t, tone);
   // PHONE-GATE (the 27% empty band, frame 20): the card's bottom zone
   // carried no full-width committed ink after the B19 atmosphere cut.
   // The fix is data-true, not decoration: the CHAPTER MAP — the film's

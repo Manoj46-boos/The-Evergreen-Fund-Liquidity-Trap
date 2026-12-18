@@ -61,7 +61,7 @@ const RAIL_SAFE_RIGHT = 940;
  *  P1-4 (report): + 'bars' (barsCompare) and 'journey' (chartJourney) —
  *  the two data-scene families the report called out, both reusing the
  *  long-form's own chart renderers at 9:16 geometry. */
-export type NativeMode = 'k' | 'text' | 'stats' | 'paradox' | 'gauge' | 'pump' | 'bars' | 'journey';
+export type NativeMode = 'k' | 'text' | 'stats' | 'paradox' | 'gauge' | 'pump' | 'bars' | 'journey' | 'reveal' | 'host';
 
 export interface ShortSpec {
   /** timeline ms where the short starts */
@@ -1091,6 +1091,13 @@ const NATIVE_SCENE_TYPES: Record<NativeMode, string> = {
   pump: 'gasPump',
   bars: 'barsCompare',
   journey: 'chartJourney',
+  // U8b (review Part 3 — NATIVE VERTICAL, NOT LETTERBOXED FILM): the two
+  // scene families the six Short spans most often play PAST their opening
+  // moment — the cold open's statReveal and the host scenes — gain their
+  // own 9:16 stagings, so the Short never falls back to the pasted 16:9
+  // frame with its dead navy bands.
+  reveal: 'statReveal',
+  host: 'host',
 };
 
 const NATIVE_DRAWERS: Record<NativeMode, (ctx: CanvasRenderingContext2D, W: number, H: number, tl: Timeline, tMs: number) => void> = {
@@ -1102,7 +1109,90 @@ const NATIVE_DRAWERS: Record<NativeMode, (ctx: CanvasRenderingContext2D, W: numb
   pump: drawNativeVerticalPump,
   bars: drawNativeVerticalBars,
   journey: drawNativeVerticalJourney,
+  reveal: drawNativeVerticalReveal,
+  host: drawNativeVerticalHost,
 };
+
+/**
+ * U8b (review Part 3 — NATIVE VERTICAL, NOT LETTERBOXED FILM) — the
+ * report's stat layout at 9:16: one big stat in the TOP third, the brass
+ * % as the vertical ANCHOR at the golden line, the host LARGE at the
+ * golden line, the caption pill's band in the bottom third (the captions
+ * machinery draws it — this drawer stages the hero band only). Reuses
+ * drawStickmanV2 and the film's own 3-D % glyph at rig scale.
+ */
+function drawNativeVerticalReveal(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  tl: Timeline,
+  tMs: number
+): void {
+  bokehField(ctx, W, H, tMs, { intensity: 0.85, seed: 311, gold: 0.5 });
+  const beat = beatAt(tl, tMs);
+  const s = (beat?.beat.scene ?? {}) as Record<string, unknown>;
+  const mode = String(s.mode ?? 'setup');
+  // the film's OWN cold-open figures (never invented): the mode's stat
+  const STAT: Record<string, string> = {
+    setup: '$1,000,000', offer: '$50,000', limit: '5% / quarter',
+    prorate: '50% paid', misread: '100 vs 90', exit: '$50,000',
+  };
+  const stat = STAT[mode] ?? '5%';
+  const LABEL: Record<string, string> = {
+    setup: 'in a semi-liquid fund', offer: 'your exit — before fees',
+    limit: 'the quarterly window', prorate: 'the pro-rata rule',
+    misread: 'NAV vs real value', exit: 'the 5% answer',
+  };
+  const rel = beat ? Math.max(0, tMs - beat.startMs) : 0;
+  // the stat — the TOP-THIRD anchor sits BELOW the Short's own title band
+  // (the spec title owns 0.04-0.12H; the stat lands at 0.26H, still inside
+  // the report's top third, and clear of the glyph + the host's head)
+  const ap = clamp01((rel - 120) / 500);
+  if (ap > 0) {
+    ctx.save();
+    ctx.globalAlpha = ap;
+    ctx.textAlign = 'center';
+    let stSize = 148;
+    setFont(ctx, stSize, 700, FONT_DISPLAY);
+    const w0 = ctx.measureText(stat).width;
+    if (w0 > W - 96) stSize = Math.max(84, Math.floor((stSize * (W - 96)) / w0));
+    setFont(ctx, stSize, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.fillText(stat, W / 2, H * 0.255);
+    setFont(ctx, 40, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(LABEL[mode] ?? '', W / 2, H * 0.305);
+    ctx.restore();
+  }
+  // the brass % — the vertical anchor at the golden line (behind the host)
+  drawPct3D(ctx, W * 0.30, H * 0.56, H * 0.042, 1, tMs, true, 0, 0, -1);
+  // the host — LARGE at the golden line, presenting at the glyph
+  {
+    const speaking = tl.voIntervals.some((v) => tMs >= v.start - 150 && tMs <= v.end + 250);
+    const pose = Stickman.poseAt(tMs, { gesture: 'heroPresent', speaking, sentenceId: 'short-reveal', prevSentenceId: 'short-reveal', sentenceT: Math.min(rel, 420), wordTimes: [] });
+    drawStickmanV2(ctx, W * 0.615, HOST_GROUND, HOST_SCALE_SHORTS * 0.86, tMs, { pose, alpha: 1, look: -0.55, faceScale: 1.15, talk: speaking ? talkAt(rel, []) : 0 }, 41);
+  }
+}
+
+/** U8b — the HOST moment at 9:16: same law (host large at the golden
+ *  line, % anchor, stat band free for the caption machinery). */
+function drawNativeVerticalHost(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  tl: Timeline,
+  tMs: number
+): void {
+  bokehField(ctx, W, H, tMs, { intensity: 0.85, seed: 411, gold: 0.5 });
+  const beat = beatAt(tl, tMs);
+  const rel = beat ? Math.max(0, tMs - beat.startMs) : 0;
+  drawPct3D(ctx, W * 0.30, H * 0.56, H * 0.042, 1, tMs, true, 0, 0, -1);
+  {
+    const speaking = tl.voIntervals.some((v) => tMs >= v.start - 150 && tMs <= v.end + 250);
+    const pose = Stickman.poseAt(tMs, { gesture: 'present', speaking, sentenceId: 'short-host', prevSentenceId: 'short-host', sentenceT: Math.min(rel, 420), wordTimes: [] });
+    drawStickmanV2(ctx, W * 0.615, HOST_GROUND, HOST_SCALE_SHORTS * 0.86, tMs, { pose, alpha: 1, look: -0.55, faceScale: 1.15, talk: speaking ? talkAt(rel, []) : 0 }, 41);
+  }
+}
 
 /** PANEL-9 R7i (mid-short crop clipping): reverse map scene type → native
  *  mode. A Short spans 50s of timeline — after its opening moment ends the

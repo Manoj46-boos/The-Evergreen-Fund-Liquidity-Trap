@@ -31,6 +31,7 @@ import { Stickman, POSES, blendPose, walkIn, accentFire } from './stickman';
 import { drawStickmanV2, drawHost, talkAt } from './stickman-v2';
 import { walkStrike, expressionPose, expressionBodyOf } from './scenes-host';
 import { registerRect, registerText, declareHostContact, declareHostVerb, figureRailFor } from './collision';
+import { resolveProp } from './scene-props';
 import { registerFigure } from './scale-law';
 import { registerHeroObject } from './composition';
 import { beatExpressionOf } from './scene-context';
@@ -201,6 +202,11 @@ function financeHost(
     hostBody: opts.hostBody === true,
     wordTexts: g.wordTexts, wordTimes: g.gWordTimes, beatT: g.beatT,
     contact: opts.contact ?? tapContact,
+    // CD-2 (review Part 2 — THE FACE ANSWERS THE BEAT): the beat's vocal
+    // direction key reaches the RIG's face bias — the skeptical quote
+    // squint, the alarmed urgent brows, the pleased reveal warmth apply
+    // ON TOP of the pose-level expression map.
+    expression: beatExpressionOf(g.beat),
     // U16 (report Part 3 — THE SIGNATURE HOST AT FEED SCALE): every finance
     // host passes the face-scale lift so the glasses/eyes read at 320px.
     // An explicit caller faceScale (the reaction close-ups) wins.
@@ -1136,6 +1142,57 @@ const GATES_ROWS = [
   { k: 'A SUSPENSION', v: 'a different event again — the program itself stops', tone: 'down' as const },
 ];
 
+/**
+ * U10 (review Part 3 — THE QUEUE AT THE GATE): the chapter-3 metaphor
+ * injection. While a wrapper is the active card, a small queue of investor
+ * dots attempts to exit through that wrapper's gate slot — interval: 5 of
+ * every 100 dots pass per periodic window; tender: the dots WAIT for the
+ * board (the gate opens once, on the beat's approval point); BDC: the
+ * gate opens on approval; ELTIF: the dots wait for the monthly window.
+ * Reuses the prorationDemo dot language, so chapter 4's plumbing lesson is
+ * pre-taught visually. Pure f(t, beatP) — scrub-safe.
+ */
+function drawGateQueue(
+  ctx: CanvasRenderingContext2D,
+  rect: { x: number; y: number; w: number; h: number },
+  kind: 'interval' | 'tender' | 'bdc' | 'eltif',
+  tMs: number,
+  beatP: number,
+  seed = 11
+): void {
+  const n = 24;
+  const passRate = { interval: 0.05, tender: 0.0, bdc: 0.05, eltif: 0.08 }[kind];
+  // the gate opens periodically (interval / eltif) or once on the beat's
+  // approval point (tender / bdc)
+  const windowOpen = kind === 'interval' || kind === 'eltif'
+    ? ((tMs / 8000) % 1) < 0.22
+    : beatP > 0.55;
+  const queueJitter = (i: number, tt: number): number =>
+    Math.sin(hash01(seed + i * 3.3) * 12.9 + tt / 420 + i) * 3.2;
+  let passed = 0;
+  for (let i = 0; i < n; i++) {
+    const rx = hash01(seed + i);
+    const go = windowOpen && i < n * passRate;
+    const x = rect.x + 10 + rx * (rect.w - 20);
+    const y = rect.y + rect.h - 10 - (go ? ((tMs / 12) % Math.max(10, rect.h * 0.5)) : 6 + Math.abs(queueJitter(i, tMs)));
+    ctx.globalAlpha = go ? 0.9 : 0.45;
+    ctx.fillStyle = go ? PALETTE.upVivid : PALETTE.inkSoft;
+    ctx.beginPath();
+    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (go) passed++;
+  }
+  ctx.globalAlpha = 1;
+  // the queue's own read — the count line names the gate's behavior
+  setFont(ctx, Math.max(28, LABEL_FLOOR), 700);
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillText(windowOpen
+    ? `${passed} of ${n} out this window`
+    : kind === 'tender' || kind === 'bdc'
+      ? `${n} in the queue — the gate opens on the board's decision`
+      : `${n} waiting — the window is closed`, rect.x, rect.y - 12);
+}
+
 export function wrapperMatrixScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   const focus = Number(s.focus ?? 0);
@@ -1418,6 +1475,15 @@ export function wrapperMatrixScene(g: SceneCtx): void {
         ['THE CAP', wr.cap, highlight === 'prorate' ? 'down' : 'neutral'],
         ...(guardWillLand ? [['THE GUARD', wr.guard, highlight === 'safeguard' ? 'up' : 'neutral'] as [string, string, 'gold' | 'up' | 'down' | 'neutral']] : []),
       ], t, top, bot, guardWillLand);
+      // U10 — THE QUEUE AT THE GATE: the active wrapper's exit behavior,
+      // played by the investor dots at the card's foot band (below the
+      // ledger stack, above the card's bottom edge).
+      {
+        const kind = (wr.short === 'INTERVAL' ? 'interval'
+          : wr.short === 'TENDER' ? 'tender'
+          : wr.short === 'BDC' ? 'bdc' : 'eltif') as 'interval' | 'tender' | 'bdc' | 'eltif';
+        drawGateQueue(ctx, { x: x + 34, y: bot - 132, w: cw - 68, h: 92 }, kind, t, g.beatP, 11 + i * 7);
+      }
       // the "same shelf, different plumbing" reminder on the contrast beat
       // R2-FLAW-F24: the reminder moves to the SCENE's top chip band (the
       // shipped slot INSIDE the focused card overflowed the 601px column
@@ -1451,20 +1517,17 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       // U-3 (F-04): the collapsed columns carry the DESIGNED short label —
       // written to fit TWO word-boundary rows at the floor; no ellipsis
       // branch can fire on designed copy.
-      const copy = isFocus && mode === 'summary' ? wr.promise.split('.')[0] + '.' : ((wr as any).shortPromise ?? wr.promise.split('.')[0] + '.');
-      setFont(ctx, 44, 400);
-      let rowsFit = wrapText(ctx, copy, cw - 68, 44, 400);
-      let fitSize = 44;
-      while (rowsFit.length > 2 && fitSize > 40) {
-        fitSize -= 2;
-        setFont(ctx, fitSize, 400);
-        rowsFit = wrapText(ctx, copy, cw - 68, fitSize, 400);
-      }
+      // U10/MG-1 (review Part 2+3 — THE COLLAPSED CARD READS): the
+      // collapsed column no longer wraps the long promise into a truncated
+      // fragment over an empty card. It carries its DESIGNED ONE-LINE
+      // descriptor (shortPromise — 'Quarterly offers.' / 'The board
+      // decides.') at the 40px body floor, ONE measured row, never
+      // truncated — the descriptor the feed can actually read.
+      const line = (wr as any).shortPromise ?? wr.promise.split('.')[0] + '.';
+      setFont(ctx, 40, 400);
       ctx.fillStyle = PALETTE.ink;
-      rowsFit.slice(0, 2).forEach((ln, li) => {
-        ctx.globalAlpha = easeOutCubic(clamp01(p * 1.4)) * (isFocus && mode === 'summary' ? 1 : 0.85);
-        ctx.fillText(ln, x + 34, top + 146 + li * 54, cw - 68);
-      });
+      ctx.globalAlpha = easeOutCubic(clamp01(p * 1.4)) * (isFocus && mode === 'summary' ? 1 : 0.85);
+      ctx.fillText(line, x + 34, top + 128, cw - 68);
       ctx.globalAlpha = 1;
     }
   });
@@ -1572,7 +1635,12 @@ export function flowLiquidityScene(g: SceneCtx): void {
   const lx = 200;
   const lw = W * 0.4;
   // the gate — the redemption node (hoisted: the U10 pipe trunk samples it)
-  const gx = W * 0.72, gy = H * 0.52;
+  // CE-3 (review Part 2 — BREATHING ROOM): the gate ring moves out of the
+  // operator's body — at (0.72W, 0.52H) the dotted ring's left arc passed
+  // through the host's head/torso zone (the proration563 frame). The ring
+  // now stages at (0.82W, 0.50H): ≥18px clear of the drawn torso, below
+  // the queue plate's certified band, above the caption zone.
+  const gx = W * 0.82, gy = H * 0.50;
   // the pipes — drawn BEFORE the rows so the cards own their plane
   // U10/P2-14: the five dashed pipes bundle through ONE OVERHEAD TRUNK — a
   // quadratic whose control point sits 170px above the sources' band — so
@@ -2100,7 +2168,7 @@ const CASES = [
     chip: 'INTERVAL FUND',
     stats: [
       { big: '14%', label: 'of shares sought redemption', tag: 'Q1 2026 REQUESTS' },
-      { big: '7%', label: 'repurchase amount (capped)', tag: 'VS 5% STANDARD MINIMUM' },
+      { big: '7%', label: 'repurchase amount (capped)', tag: 'VS 5% STANDARD' },
     ],
     src: 'Reuters, citing Bloomberg + investor letter · Q1 2026 · not independently verified by Reuters',
   },
@@ -2259,7 +2327,7 @@ export function caseFilesScene(g: SceneCtx): void {
     // panel caught on the both-stat beats).
     const slotEmpty = shownStats.length === 1 || (shownStats.length === 2 && t < statAt(1));
     if (slotEmpty) {
-      const stampTxt = `SEC FILING · ${shownStats[0].tag}`;
+      const stampTxt = `SEC FILING · ${String(shownStats[0].tag).split('·')[0].trim()}`;
       const eS = easeOutCubic(clamp01((t - 700) / 600));
       if (eS > 0) {
         ctx.save();
@@ -3178,7 +3246,7 @@ export function bullCaseScene(g: SceneCtx): void {
   ctx.fillStyle = PALETTE.ink;
   ctx.fillText('The strongest honest bull case', 180, 218, 1560);
   ctx.fillStyle = PALETTE.gold;
-  ctx.fillRect(180, 246, 300, 6);
+  ctx.fillRect(180, 246, 480, 8); // the value anchor widened to the certified template width (the one bright mass carries the frame)
 
   // R2-FLAW-F37 (the report's R11 — VARIANT FRAMINGS FOR REPEATED
   // DRAWERS): the bull ledger staged IDENTICALLY on adjacent beats — same
@@ -3927,30 +3995,59 @@ export function systemMapScene(g: SceneCtx): void {
   }
   ctx.restore();
 
-  // the manager — the brass disc. R2-FLAW-F39 (the report's R8 — FIT
-  // CIRCLES TO LABELS): the radius derives from the measured one-line run
-  // ('MANAGER'), and '+ CONTRACT' moves onto its own plate below the hub
-  // — the disc's name can never overflow its circle again.
+  // the manager — A PERSON, not a labeled circle (CD-3, review Part 2):
+  // the film's counterparty — the entity that owns the window — draws as
+  // a second rig figure staged AT the hub: dark-slate torso, bowler hat,
+  // the contract clipboard held at his far hand. The 'MANAGER' nameplate
+  // rides the plate below his feet (the diagram keeps its labels); the
+  // ring + investor nodes are unchanged. The hub disc shrinks to his
+  // SPOTLIGHT (a soft brass pool under the figure) — the counterparty is
+  // cast, the diagram stays readable.
   const me = easeOutCubic(clamp01((t - 400) / 600));
   setFont(ctx, LABEL_FLOOR, 700);
   const hubLabelW = ctx.measureText('MANAGER').width;
   const hubR = Math.max(64, hubLabelW / 2 + 26);
+  if (me > 0) {
+    ctx.save();
+    ctx.globalAlpha = me;
+    // the spotlight pool — the hub's brass disc becomes the manager's
+    // floor pool (the diagram's centre still reads as the hub)
+    const mg = ctx.createRadialGradient(cx - 10, cy + 40, 8, cx, cy + 40, hubR + 34);
+    mg.addColorStop(0, rgba(PALETTE.goldDisplay, 0.30));
+    mg.addColorStop(1, rgba(PALETTE.goldDisplay, 0));
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 40, hubR + 34, 0, Math.PI * 2);
+    ctx.fill();
+    // the manager figure — rig 1.06 at the hub's ground line (cy + 74);
+    // the ring's inner diameter is ~2·(R − 62) ≈ 276px, the figure's
+    // drawn height 241 × 1.06 ≈ 256px — he stands INSIDE the ring.
+    drawStickmanV2(
+      ctx, cx, cy + 74, 1.06, t,
+      {
+        pose: POSES.think,
+        variant: 'manager',
+        look: -0.5,
+        alpha: 1,
+        shadow: 0.75,
+        hostBody: false,
+        scarf: false,
+        pin: false,
+        headStyle: 'becker',
+        // CD-3: a diagram actor — no figure bands (the actor lives INSIDE
+        // the hub's own registered rect; its bands must not collide with it)
+        noRegister: true,
+        // the contract clipboard resolves through the prop ledger (the
+        // manager's distinguishing prop, systemMap only)
+        clipboard: resolveProp(String(g.beat.scene.sceneKey ?? g.beat.scene.type), 'clipboard', true),
+      },
+      23
+    );
+    ctx.restore();
+  }
+  // the nameplate — the hub's second line, its own band below the figure
   ctx.save();
   ctx.globalAlpha = me;
-  const mg = ctx.createRadialGradient(cx - 14, cy - 14, 6, cx, cy, hubR);
-  mg.addColorStop(0, PALETTE.goldDisplay);
-  mg.addColorStop(1, PALETTE.goldDeep);
-  ctx.fillStyle = mg;
-  ctx.beginPath();
-  ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = rgba(PALETTE.ink, 0.75);
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = '#101B33';
-  ctx.textAlign = 'center';
-  ctx.fillText('MANAGER', cx, cy + 12);
-  // the contract plate — the hub's second line, its own band below
   ctx.fillStyle = 'rgba(7,14,30,0.82)';
   const contractW = ctx.measureText('+ CONTRACT').width + 44;
   roundRect(ctx, cx - contractW / 2, cy + hubR + 14, contractW, 52, 12);
@@ -3960,7 +4057,11 @@ export function systemMapScene(g: SceneCtx): void {
   roundRect(ctx, cx - contractW / 2, cy + hubR + 14, contractW, 52, 12);
   ctx.stroke();
   ctx.fillStyle = PALETTE.goldInk;
+  ctx.textAlign = 'center';
   ctx.fillText('+ CONTRACT', cx, cy + hubR + 48);
+  // the manager's name — his own plate, under the figure's feet
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillText('MANAGER', cx, cy + hubR - 6);
   ctx.textAlign = 'left';
   ctx.restore();
 

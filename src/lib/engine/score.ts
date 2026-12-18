@@ -332,3 +332,29 @@ export function themeCoda(): ScoreNote[] {
   return themeScore(THEME_BARS).filter((n) => n.startSec >= 7 * BAR - 0.05)
     .map((n) => ({ ...n, startSec: n.startSec - 7 * BAR }));
 }
+
+/**
+ * U9 (review Part 3 — THE SCORE MOTIF: wallpaper becomes a score) — the
+ * film's 2-bar D-minor SIGNATURE, the report's exact note row: D3 · F3 ·
+ * A2 · D3 (strings answering to the felt piano). It STRIKES at the
+ * chapter opens and at the film's two payoffs (the $50,000 reveal, the
+ * closing sentence), so the bed stops being one texture tiled for 28
+ * minutes and starts scoring its own story beats. Deterministic note
+ * data — the offline sf2 render and the DSP fallback both consume it.
+ */
+export interface MotifTrigger { startMs: number; label: string }
+
+export const MOTIF: Array<{ t: number; d: number; midi: number; vel: number; voice: 'strings' | 'piano' | 'bass' }> = [
+  { t: 0.00, d: 0.35, midi: 50, vel: 0.9,  voice: 'strings' }, // D3
+  { t: 0.40, d: 0.30, midi: 53, vel: 0.7,  voice: 'strings' }, // F3
+  { t: 0.75, d: 0.40, midi: 45, vel: 0.8,  voice: 'bass'    }, // A2
+  { t: 1.15, d: 0.60, midi: 50, vel: 0.95, voice: 'piano'   }, // D3 felt
+];
+
+/** The fixed payoff triggers (the film's own beats; the chapter opens are
+ *  added at mix time from the timeline's chapter cards). */
+export const MOTIF_TRIGGERS: MotifTrigger[] = [
+  { startMs: 47200, label: 'c1-question' },   // the question lands
+  { startMs: 15670, label: 'c1-50k' },        // the $50,000 reveal
+  { startMs: 1621800, label: 'c9-sentence' }, // the closing sentence
+];

@@ -27,6 +27,7 @@ import {
   Mood, CHAPTER_MOODS, scaledScore, ScoreNote,
   themeScore, themeCoda, THEME_DUR,
   SR_BGM, BPM, LOOP_DUR, LOOP_LEN,
+  MOTIF, MOTIF_TRIGGERS,
 } from './score';
 import { loadBedLoops, BedLoop } from './beds';
 
@@ -274,6 +275,33 @@ function addKMotif(L: Float32Array, R: Float32Array, startSec: number, gain: num
   }
 }
 
+/**
+ * U9 (review Part 3 — THE SCORE MOTIF) — the 2-bar D-minor signature as a
+ * DSP gesture: the report's note row (D3 · F3 · A2 · D3) in a felt-piano
+ * voice (soft attack, warm decay + the octave shimmer) over a whisper
+ * string swell. Deterministic, scrub-safe; sits ABOVE the bed's duck
+ * floor so it reads as a motif, not wallpaper.
+ */
+function addMotif(L: Float32Array, R: Float32Array, startSec: number, gain: number): void {
+  for (const n of MOTIF) {
+    const n0 = Math.round((startSec + n.t) * SR_OUT);
+    const dur = Math.round((n.d + 0.9) * SR_OUT);
+    const f = 440 * Math.pow(2, (n.midi - 69) / 12);
+    for (let i = n0; i < Math.min(L.length, n0 + dur); i++) {
+      const t = (i - n0) / SR_OUT;
+      // felt-piano envelope: soft 18ms attack, exponential decay
+      const env = Math.min(1, t / 0.018) * Math.exp(-t * 3.2) * n.vel * gain * 0.16;
+      // the tone: fundamental + warm 2nd harmonic + the octave shimmer
+      const s =
+        Math.sin(2 * Math.PI * f * t) * 0.9 +
+        Math.sin(2 * Math.PI * f * 2 * t) * 0.22 * Math.exp(-t * 5) +
+        Math.sin(2 * Math.PI * f * 4 * t) * 0.08 * Math.exp(-t * 8);
+      L[i] += s * env * 0.92;
+      R[i] += s * env;
+    }
+  }
+}
+
 function addRiser(L: Float32Array, R: Float32Array, startSec: number, durSec: number, gain: number): void {
   const rng = seededRandom(Math.round(startSec * 1000) + 7);
   const n0 = Math.round(startSec * SR_OUT);
@@ -516,15 +544,28 @@ export function addCoin(
   L: Float32Array, R: Float32Array,
   startSec: number, gain: number
 ): void {
+  // SD-3 (review Part 2 — THE MATERIAL COIN): the old two-partial ping
+  // read as a UI chime. A struck COIN carries BELL-METAL inharmonics —
+  // the partials do not sit at integer ratios (2.756× / 5.404× — the
+  // classic bell row) and the strike has a tiny noise contact at the
+  // front. Same trigger points, a real material timbre.
   const ping = (t0: number, f: number, amp: number): void => {
     const n0 = Math.round((startSec + t0) * SR_OUT);
     const dur = Math.round(0.45 * SR_OUT);
+    let seed = 71291;
+    const rng = () => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return ((seed >>> 0) / 4294967296) * 2 - 1;
+    };
     for (let i = n0; i < Math.min(L.length, n0 + dur); i++) {
       const t = (i - n0) / SR_OUT;
       const env = Math.exp(-t * 9) * amp * gain * 0.16;
+      // the inharmonic metal row + the strike's contact grit (2ms)
       const s =
         Math.sin(2 * Math.PI * f * t) * env +
-        Math.sin(2 * Math.PI * f * 1.34 * t) * env * 0.35;
+        Math.sin(2 * Math.PI * f * 2.756 * t) * env * 0.30 * Math.exp(-t * 14) +
+        Math.sin(2 * Math.PI * f * 5.404 * t) * env * 0.12 * Math.exp(-t * 22) +
+        rng() * env * 0.12 * Math.exp(-t * 220);
       L[i] += s * 0.85;
       R[i] += s;
     }
@@ -574,14 +615,27 @@ export function addWalkPlant(
   L: Float32Array, R: Float32Array,
   startSec: number, gain: number
 ): void {
+  // SD-3 (review Part 2 — THE FOOTFALL'S MATERIAL): the pure sine thump
+  // read as a synth blip. A footfall is FLESH ON FLOOR: a 2ms noise
+  // contact (the shoe's sole meeting the ground) under the 95Hz body —
+  // the grit is what makes it diegetic.
   const n0 = Math.round(startSec * SR_OUT);
   const dur = Math.round(0.09 * SR_OUT);
+  let seed = 51121;
+  const rng = () => {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    return ((seed >>> 0) / 4294967296) * 2 - 1;
+  };
+  let lp = 0;
   for (let i = n0; i < Math.min(L.length, n0 + dur); i++) {
     const t = (i - n0) / SR_OUT;
     const env = Math.sin(Math.min(1, t / 0.09) * Math.PI) * gain * 0.07;
     // a 95Hz thump sweeping down — flesh on floor, not a drum
     const f = 95 - 38 * (t / 0.09);
-    const s = Math.sin(2 * Math.PI * f * t) * env;
+    // the contact grit — a low-passed noise burst gone in 12ms
+    lp += 0.45 * (rng() - lp);
+    const grit = lp * Math.exp(-t * 260) * gain * 0.05;
+    const s = Math.sin(2 * Math.PI * f * t) * env + grit;
     L[i] += s * 0.9;
     R[i] += s;
   }
@@ -1003,6 +1057,10 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
     const xfInEnd = s0 + (hasPrev ? xfFrames : 0); // no fade-in on the opener
     let pos48 = 0;
     let variant = 0;
+    // U9 — the loop-thinning state (every 4th loop loses its top voice)
+    let thinLoop = false;
+    let thinLoopCount = -1;
+    let thinLp = 0, thinLpR = 0;
     let loop = loops.get(`${sect.mood}:${variant}`)!;
     for (let i = s0; i < drawEnd; i += CHUNK) {
       const end = Math.min(drawEnd, i + CHUNK);
@@ -1029,11 +1087,37 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
         if (j < xfInEnd) xf *= Math.sqrt(Math.max(0, (j - s0) / xfFrames));
         else if (j >= s1 && hasNext) xf *= Math.sqrt(Math.max(0, 1 - (j - s1) / xfFrames));
         const g = duck * tail * xf;
+        // U9 (review Part 3 — LOOP VARIATION): every 4th loop of a chapter
+        // loses its top voice — a one-pole low-pass darkens the bed's
+        // timbre (the sf2 wavs are pre-mixed, so the top-voice strip is
+        // realized as the spectral equivalent) and sits 20% quieter. The
+        // wallpaper becomes variation: the bed AUDIBLY breathes over the
+        // chapter instead of tiling one texture. Deterministic in the
+        // loop counter — scrub-safe.
+        let lg = g;
+        if (thinLoop) {
+          const x = (loop.L[sIdx] + (loop.L[idx2] - loop.L[sIdx]) * frac);
+          thinLp += 0.22 * (x - thinLp);
+          const y = (loop.R[sIdx] + (loop.R[idx2] - loop.R[sIdx]) * frac);
+          thinLpR += 0.22 * (y - thinLpR);
+          L[j] += thinLp * lg * 0.8;
+          R[j] += thinLpR * lg * 0.8;
+          pos48 += 1;
+          if (pos48 >= loopLen48) {
+            pos48 -= loopLen48;
+            thinLoopCount++;
+            thinLoop = thinLoopCount % 4 === 3;
+            if (!thinLoop) { thinLp = 0; thinLpR = 0; }
+          }
+          continue;
+        }
         L[j] += (loop.L[sIdx] + (loop.L[idx2] - loop.L[sIdx]) * frac) * g;
         R[j] += (loop.R[sIdx] + (loop.R[idx2] - loop.R[sIdx]) * frac) * g;
         pos48 += 1;
         if (pos48 >= loopLen48) {
           pos48 -= loopLen48;
+          thinLoopCount++;
+          thinLoop = thinLoopCount % 4 === 3;
           // PANEL-9 R4: rotate through however many variants exist (2–4);
           // never index past the last rendered variant (fresh clones before
           // the bed re-render still ship 2).
@@ -1053,6 +1137,22 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
     const start = cc.startMs / 1000;
     addRiser(L, R, start, 0.9, bgmVolume * 0.5 + 0.5);
     addKMotif(L, R, start + 0.55, Math.max(0.4, bgmVolume));
+  }
+
+  // ── 4a. U9 (review Part 3) — THE SCORE MOTIF at its trigger points ────
+  // The 2-bar D-minor signature strikes at every chapter open and at the
+  // film's two payoffs (the $50,000 reveal, the closing sentence) — the
+  // motif RETURNS at the story beats instead of the bed wallpapering one
+  // texture for 28 minutes. Deterministic note data from score.ts, DSP
+  // felt-piano/strings voices, ducked under the VO by the same envelope
+  // the bed rides (the motif sits above the duck floor — it is a gesture,
+  // not a bed).
+  {
+    const motifAt = [
+      ...tl.chapterCards.map((cc) => ({ startMs: cc.startMs, label: `ch${cc.chapter + 1}-open` })),
+      ...MOTIF_TRIGGERS,
+    ].filter((m) => m.startMs / 1000 < totalSec - 2);
+    for (const m of motifAt) addMotif(L, R, m.startMs / 1000, bgmVolume);
   }
 
   // ── 4b. v2 SFX: whoosh on every hard cut, ding on data landings (PATCH 7) ──

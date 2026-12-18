@@ -39,11 +39,18 @@ const TTS_BATCH = 8;
  *  give the narration an emotional contour that Edge TTS cannot infer on
  *  its own. Applied on top of the user's chosen base rate/pitch. */
 export const VO_STYLE_DELTAS: Record<string, { rate: number; pitch: number }> = {
+  // SD-2 (review Part 2 — DELIVERY CONTRAST): the shipped deltas were
+  // sub-audible (calm -6 vs urgent +6 read as the same flat delivery).
+  // The classes now sit far enough apart that a beat's vocal direction is
+  // AUDIBLE: the cold open's urgency runs faster and a step higher, the
+  // payoffs slow low and held, quotes lift lighter. The cache is
+  // key-hashed on the resolved rate/pitch, so the next Kaggle TTS run
+  // re-synthesizes exactly the changed classes; length stays manifest-true.
   neutral: { rate: 0, pitch: 0 },
-  calm:    { rate: -6, pitch: 0 },   // slower, measured — data chapters
-  urgent: { rate: 6, pitch: 1 },    // the cold open, the paradox
-  reveal: { rate: -10, pitch: -2 }, // slow, low, held — the twist, payoffs
-  quote:  { rate: -2, pitch: 3 },   // lighter — quoted characters
+  calm:    { rate: -8, pitch: 0 },    // slower, measured — data chapters
+  urgent:  { rate: 9,  pitch: 2 },    // the cold open, the paradox — driven
+  reveal:  { rate: -12, pitch: -3 },  // slow, low, held — the twist, payoffs
+  quote:   { rate: -2, pitch: 3 },    // lighter — quoted characters
 };
 
 function audioCtxShared(): AudioContext {

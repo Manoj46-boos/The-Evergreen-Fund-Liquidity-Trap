@@ -184,15 +184,34 @@ function iceSlice(ctx: CanvasRenderingContext2D, cx: number, cy: number, R: numb
   ctx.restore();
 }
 
-/** the punch block (shared; per-variant slot). */
+/** the punch block (shared; per-variant slot).
+ *  U8a (review Part 3 — THE SAFE-AREA LAW): every text block lives inside
+ *  the 88% safe frame — the block's ink box is measured and clamped, so
+ *  a headline can never touch or cross the frame edge again (the v1
+ *  bottom clip / v2 top clip the review convicted, verified at rows 0
+ *  and 719 of the shipped renders). Clipping becomes impossible by
+ *  construction. */
 function punchBlock(
   ctx: CanvasRenderingContext2D, W: number, H: number,
   punch: string[], px0: number, py: number, maxW: number, startSize = 140
 ): void {
-  const pSize = fitCheck(ctx, punch, startSize, 44, maxW, FONT_DISPLAY);
+  const SAFE_TOP = H * 0.06, SAFE_BOT = H * 0.94;
+  let pSize = fitCheck(ctx, punch, startSize, 44, maxW, FONT_DISPLAY);
+  // the block's ink box must fit the safe band vertically: cap height
+  // above the first baseline + the descender under the last one
+  const blockInk = (s: number): number => s * 0.80 + (punch.length - 1) * s * 1.04 + s * 0.24;
+  while (pSize > 44 && blockInk(pSize) > SAFE_BOT - SAFE_TOP) {
+    pSize -= 2;
+    setFont(ctx, pSize, 700, FONT_DISPLAY);
+  }
+  let pyAdj = Math.max(py, SAFE_TOP + pSize * 0.80);
+  const lastBase = pyAdj + (punch.length - 1) * pSize * 1.04;
+  if (lastBase + pSize * 0.24 > SAFE_BOT) {
+    pyAdj = SAFE_BOT - pSize * 0.24 - (punch.length - 1) * pSize * 1.04;
+  }
   const strokeW = Math.max(9, Math.round(pSize * 0.085));
   ctx.save();
-  ctx.translate(px0, py);
+  ctx.translate(px0, pyAdj);
   ctx.rotate(-0.012);
   ctx.textAlign = 'left';
   ctx.lineJoin = 'round';
@@ -222,6 +241,8 @@ function badgeBlock(
   const plateW = Math.max(bigW, subW) + 104;
   const plateH = 205;
   if (anchor === 'right') bx = W - plateW - bx;
+  // U8a — THE SAFE-AREA LAW: the badge plate clamps inside the 88% frame
+  by = Math.max(H * 0.06, Math.min(by, H * 0.94 - plateH));
   ctx.save();
   ctx.fillStyle = 'rgba(1, 4, 12, 0.55)';
   roundRect(ctx, bx - 7, by + 11, plateW, plateH, 34);

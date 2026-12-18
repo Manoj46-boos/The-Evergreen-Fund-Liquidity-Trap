@@ -146,7 +146,14 @@ export function drawHost(
   // CHARACTER it was missing entirely, the "rigid tweened presenter" read).
   // Pure f(beatT, wordTimes) — scrub-safe.
   if (o.wordTimes && o.wordTexts && o.beatT !== undefined) {
-    const sq = 1 - 0.022 * accentPulse(o.beatT, o.wordTimes, o.wordTexts);
+    // CA-3 (review Part 2 — THE ACCENT SQUASH READS): the shipped 2.2%
+    // compress was 1-2px at the feed figure — calibrated below visibility.
+    // The dose rises to 5% with a rig compensation (full 5% at the small
+    // staging band the feed actually sees, easing to ~2.8% at hero rigs
+    // where 5% would read as a stutter). Volume-preserving: the width
+    // term is the exact inverse. Pure f(beatT, wordTimes) — scrub-safe.
+    const sqAmp = 0.05 * Math.min(1, 1.5 / Math.max(0.35, scale));
+    const sq = 1 - sqAmp * accentPulse(o.beatT, o.wordTimes, o.wordTexts);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(2 - sq, sq);
@@ -464,11 +471,17 @@ function drawMouthV2(
     ctx.closePath();
     ctx.fill();
   } else {
-    // the neutral mouth — a filled soft slot (same fill logic at rest)
-    ctx.fillStyle = col;
+    // U1 (review Part 3 — THE RESTING MOUTH ARC): the face exists between
+    // words — a soft closed-mouth curve (the report's rest-arc read),
+    // never a vanishing dot slot. The resting face reads as a face at
+    // every rig, which is where the cold viewer's premium verdict forms.
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(2.2, 2.6);
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.ellipse(mx, 14.5, 7, 2.2, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-8 + mx, 12.5);
+    ctx.quadraticCurveTo(mx, 16.8, 8 + mx, 12.5);
+    ctx.stroke();
   }
 }
 
@@ -1226,9 +1239,33 @@ export function handGlyph(
   // the navy suit. The mass scales to 0.82 (1.07s × 0.80s — the report's
   // exact factor) and gains a 2.5px ink outline so the hand reads as a
   // DRAWN glyph with a contour, not a floating balloon.
-  const mw = s * 1.3 * 0.82, mh = s * 0.98 * 0.82;
-  roundRect(ctx, -mw / 2, -mh / 2, mw, mh, s * 0.44 * 0.82);
+  // U1 (review Part 3 — THE GLOVE, NOT A MITTEN): the mitten shrinks a
+  // further 12% (0.82 → 0.72 of the original mass) and gains TWO finger
+  // grooves — two ink lines cut INTO the mass between knuckle bumps — so
+  // the resting hand reads as a gloved hand with fingers, not a white
+  // balloon, at every rig the film stages.
+  const U1_GLOVE = 0.72;
+  const mw = s * 1.3 * U1_GLOVE, mh = s * 0.98 * U1_GLOVE;
+  roundRect(ctx, -mw / 2, -mh / 2, mw, mh, s * 0.44 * U1_GLOVE);
   ctx.restore();
+  // U1 — the two finger grooves: ink lines across the mass's face,
+  // perpendicular to the forearm, at 1/3 and 2/3 of the mass height —
+  // three finger volumes, two strokes, sub-feed-pixel-safe.
+  {
+    const g1 = s * U1_GLOVE * 0.42, g2 = s * U1_GLOVE * 0.74;
+    ctx.strokeStyle = 'rgba(10,23,48,0.72)';
+    ctx.lineWidth = Math.max(1.8, 2.2 / Math.max(0.6, rigScale));
+    ctx.lineCap = 'round';
+    for (const g of [g1, g2]) {
+      const gy2 = y + Math.cos(a) * (s * 0.4 - s * 0.52 * U1_GLOVE + g);
+      const gx2 = x + Math.sin(a) * (s * 0.4 - s * 0.52 * U1_GLOVE + g);
+      const nx2 = Math.sin(a + Math.PI / 2), ny2 = Math.cos(a + Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(gx2 - nx2 * mw * 0.30, gy2 - ny2 * mw * 0.30);
+      ctx.lineTo(gx2 + nx2 * mw * 0.30, gy2 + ny2 * mw * 0.30);
+      ctx.stroke();
+    }
+  }
   // PHASE-5 (D-09 — ARTICULATION): at close-up rig scales (host 2.65,
   // cast 1.45+) the plain capsule silhouette reads as a lemon. Three
   // finger scallops on the leading edge — arcs sharing the capsule's
@@ -1626,7 +1663,7 @@ export function drawStickmanV2(
      *  Phase 1): 'worker' draws the flat-cap variant — "the worker gets
      *  a cap". Accessory + color per role, never scale: the ownerWorker
      *  panels read as CAST, not copies. */
-    variant?: 'prof' | 'worker';
+    variant?: 'prof' | 'worker' | 'manager';
     /** BLUEPRINT Phase 2 (report §11): the reaction-beat jaw multiplier —
      *  the shock/wry/warm poses drive a 2x jaw opening on the twist so the
      *  gasp reads at 320px. Drive from the reaction envelope at the call
@@ -1695,6 +1732,22 @@ export function drawStickmanV2(
      *  scale with the figure and read at the 320px gate. */
     briefcase?: boolean;
     lunchbox?: boolean;
+    /** CD-3: the manager's contract clipboard — ledger-resolved (systemMap). */
+    clipboard?: boolean;
+    /** CD-2 (review Part 2 — THE FACE ANSWERS THE BEAT): the beat's vocal
+     *  direction key ('calm' | 'neutral' | 'urgent' | 'reveal' | 'quote')
+     *  biases the face's rest registers — urgency lifts the brows and
+     *  widens the eyes, reveals warm the mouth, quotes drop one brow (the
+     *  skeptical read). The pose pools already act the body by expression
+     *  (PROGRAM C-1); the face joins them. */
+    expression?: string;
+    /** CD-3 (review Part 2 — THE MANAGER IS A PERSON): DIAGRAM ACTORS —
+     *  figures drawn INSIDE a scene's own registered diagram node (the
+     *  systemMap's manager at the hub) — set noRegister so the rig skips
+     *  the always-on figure-band registry: the actor is diagram content
+     *  (like the ring tokens), not a staged presenter, and its bands must
+     *  not collide with the node rect it lives in. */
+    noRegister?: boolean;
   },
   seed = 0
 ): void {
@@ -1821,13 +1874,15 @@ export function drawStickmanV2(
   // envelope is rig-true at every scale. The guard's figureType pass
   // arbitrates against the reading-text registry; designed touches are
   // declared via declareHostContact as anywhere else.
-  registerFigure(
-    `figureHead@${Math.round(cx)},${Math.round(groundY)}`,
-    // R2: the envelope narrows to the drawn head + hair margin (62·scale —
-    // the shipped 80·scale covered 40px of air each side at hero rigs and
-    // grazed neighbouring text registers diagonally).
-    cx - 31 * scale, groundY - 241 * scale, 62 * scale, 181 * scale
-  );
+  if (!r.noRegister) {
+    registerFigure(
+      `figureHead@${Math.round(cx)},${Math.round(groundY)}`,
+      // R2: the envelope narrows to the drawn head + hair margin (62·scale —
+      // the shipped 80·scale covered 40px of air each side at hero rigs and
+      // grazed neighbouring text registers diagonally).
+      cx - 31 * scale, groundY - 241 * scale, 62 * scale, 181 * scale
+    );
+  }
   if (r.hostBody) {
     // CONTACT VERBS: while a hand is planted on a scene object the certified
     // body envelope narrows to the body core (the reaching arm is accounted
@@ -2022,6 +2077,29 @@ export function drawStickmanV2(
     lAU: pose0.lAU - counter * AMP.shoulderCounterDeg,
     rAU: pose0.rAU + counter * AMP.shoulderCounterDeg,
   };
+  // CD-2 (review Part 2 — THE FACE ANSWERS THE BEAT): the beat's vocal
+  // direction biases the face's REST registers — the body pools already
+  // act by expression (PROGRAM C-1 in poseAt); the face joins with the
+  // same key. Zero when the caller passes no expression (every packaging
+  // call site stays untouched). Pure f(pose, key).
+  if (r.expression) {
+    const eb = r.expression;
+    if (eb === 'urgent') {
+      pose.browRaise = Math.min(1, (pose.browRaise ?? 0) + 0.22);
+      pose.eyeL = Math.max(pose.eyeL ?? 1, 1.1);
+      pose.eyeR = Math.max(pose.eyeR ?? 1, 1.1);
+    } else if (eb === 'reveal') {
+      pose.smile = Math.min(1, (pose.smile ?? 0) + 0.3);
+      pose.browRaise = Math.min(1, (pose.browRaise ?? 0) + 0.08);
+    } else if (eb === 'quote') {
+      // the skeptical read — one brow down-forward, a held half-smile
+      pose.browAngle = (pose.browAngle ?? 0) + 9;
+      pose.smile = Math.max(pose.smile ?? 0, 0.18);
+      pose.eyeL = 0.82;
+    } else if (eb === 'calm') {
+      pose.smile = Math.max(pose.smile ?? 0, 0.12);
+    }
+  }
   // BLUEPRINT Phase 2: the two rotation terms the rig never had —
   // PELVIS TILT (the hip line tilts; the torso grows from the tilted
   // pelvis) and SHOULDER TILT (the shoulder anchors counter it). Walked
@@ -2054,7 +2132,14 @@ export function drawStickmanV2(
   // ground (v2 layered shadow; P3-2 skew + P3-3 one-light offset inside)
   // AUDIT-ROUND-2 (fix 19): the shadow belongs to the FAR pass — it grounds
   // the figure behind anything the caller interposes between the phases.
-  if ((r.shadow ?? 1) > 0 && drawFar) groundShadowV2(ctx, 0, 0, 1, r.shadowSkew ?? 0, r.shadowRot ?? 0);
+  if ((r.shadow ?? 1) > 0 && drawFar) {
+    // U2/CA-1 (review Part 2+3 — THE SHADOW ANSWERS THE WALK): the ground
+    // shadow is no longer a static ellipse — it scales 1 ± 0.06 with the
+    // walk bob (body low at the step = shadow wider/darker, body tall at
+    // the pass = shadow lifts). Pure f(walkPhase) — scrub-safe.
+    const bobK = r.walkPhase !== undefined ? Math.abs(Math.cos(((r.walkPhase % 1) + 1) % 1 * Math.PI * 2)) : 0;
+    groundShadowV2(ctx, 0, 0, (r.shadow ?? 1) * (1 + 0.06 * bobK), r.shadowSkew ?? 0, r.shadowRot ?? 0);
+  }
 
   const ink = PALETTE.ink;
   const farInk = ink;
@@ -2117,6 +2202,22 @@ export function drawStickmanV2(
   // the rolled sleeves reference `prof` at the far-arm draw, which
   // precedes the torso block.)
   const prof = r.variant === 'prof';
+  // CR-1 (review Part 2 — THE SHOULDER ANCHOR LAW): both arms spring from
+  // the DELTOID line, not the collar. The shoulder joint sits at the
+  // torso's top corners (±13 rig units off the neck pivot, +8 down) and
+  // the deltoid caps (drawn with the torso mass) sit at that line — the
+  // arms read as anchored ON a body, never growing out of the neck.
+  // The drop is 8 units: a visible deltoid line below the collar (the
+  // convicted "arms grow from the neck" read) while keeping the raised
+  // vocabulary hands clear of the headline band at hero rigs — the sweep
+  // arbitrates the trade. Declared above BOTH arm draws.
+  const SH_X = 13, SH_Y = 8;
+  // CD-3 (review Part 2 — THE MANAGER IS A PERSON): the film's
+  // counterparty — the entity that owns the window — draws as a SECOND
+  // rig figure (dark-slate torso, bowler hat, clipboard held on the far
+  // hand), never as a labeled circle. One distinguishing prop, one
+  // silhouette, cast by value like the worker and the owner.
+  const manager = r.variant === 'manager';
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE: the worker's
   // flat cap (report: "the worker gets a cap"). Drawn on the becker
   // head's crown: a brim bar + a soft dome, both in the head's own ink
@@ -2152,7 +2253,7 @@ export function drawStickmanV2(
     const counterSmear = (r.smear ?? 0) * 0.40;
     const farAU = pose.lAU + counterSmear * 8;   // small upward counter
     const farAL = pose.lAL - counterSmear * 12;  // small outward counter
-    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, INK.armFar[0], INK.armFar[1], INK.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass
+    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + SH_Y + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, INK.armFar[0], INK.armFar[1], INK.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass · CR-1 anchor (far arm keeps its certified x: the deltoid CAP carries the shoulder read; the near arm owns the anchor shift)
     farHandRef = farHand;
     bbTouch(farHand.ex, farHand.ey, 18); // PHASE 3 bbox: far hand glyph
     // 100-JUDGE PANEL REPORT (fix A3 — THE ROLLED SLEEVE, far arm): the
@@ -2182,7 +2283,7 @@ export function drawStickmanV2(
         const handR = 26 * scale; // glyph 15 + point-finger extension + ink margin
         const fhx = r.flip ? cx - farHand.ex * scale : cx + farHand.ex * scale;
         const fhy = groundY + farHand.ey * scale;
-        registerFigure(`handFar@${Math.round(fhx)},${Math.round(fhy)}`, fhx - handR, fhy - handR, handR * 2, handR * 2);
+        if (!r.noRegister) registerFigure(`handFar@${Math.round(fhx)},${Math.round(fhy)}`, fhx - handR, fhy - handR, handR * 2, handR * 2);
       }
     // AUDIT-2 / 0.1: the far shoe steps with its limb (farInk) — depth,
     // not a second colour system. U6: the host's far shoe joins the
@@ -2381,7 +2482,7 @@ export function drawStickmanV2(
     // FP0 (Verdict P0 — CAST BY VALUE): the worker stops sharing the host's
     // bronze tee — his torso mass drops to a lighter WARM GRAY-INK so the
     // ownerWorker pair differentiates by VALUE, not just by cap shape.
-    const torsoMass = prof ? ink : worker ? '#5E7B9E' : OUTFIT.tee;
+    const torsoMass = prof ? ink : worker ? '#5E7B9E' : manager ? '#39445C' : OUTFIT.tee;
     // VAULT NOIR v3 — TAILORED MATERIAL: the suit body fills with a
     // vertical gradient (lit chest → shadowed hem) so the torso reads as
     // cloth under the key light, not as a flat capsule.
@@ -2412,65 +2513,74 @@ export function drawStickmanV2(
     ctx.strokeStyle = ink;
     ctx.lineWidth = STROKE.figure;
     ctx.stroke();
-    // P1 — THE GOLD VEST PANEL: same torso rail, FP0 two-tone split at the
-    // 50% torso line (vest owns the chest band 0.50..0.98, the tee owns the
-    // belly), inset ~12% so the tee's ink outline still frames it. Filled +
-    // 2px ink outline; the deep-V tee notch below returns the tee at the
-    // center chest. FP0 CAST: the worker does NOT wear the brand vest — the
-    // gray-ink torso is his silhouette (the gold vest is the host's alone).
+    // U1 (review Part 3 — THE ONE-MASS COSTUME): the 5-7 polygon vest
+    // assembly (chest panel + two suspenders + deep-V notch, each a gold
+    // island separated by background gaps) is REPLACED by ONE gold torso
+    // mass — a single rounded trapezoid covering the body front (0.44 →
+    // 0.98 rail) with the tailoring (lapel V + brass edge) drawn ON the
+    // mass as line work. No seams, no gaps, no torn-scrap read at 1080p;
+    // the silhouette stays the one owned color. The pocket square and the
+    // signature pin (the packaging kit's two accents) ride ON the mass.
+    // FP0 CAST: the worker does NOT wear the brand mass — his gray-ink
+    // torso is his silhouette (the gold body is the host's alone).
     if (!prof && !worker) {
-      // VAULT NOIR v3 — the suit front carries its own gradient + a brass
-      // lapel line instead of the old flat gold vest.
       const vestGrad = ctx.createLinearGradient(0, ty0, 0, ty1);
-      vestGrad.addColorStop(0, hexLerp(OUTFIT.vest, '#9FC0E8', 0.30));
-      vestGrad.addColorStop(1, hexLerp(OUTFIT.vest, '#050912', 0.30));
+      vestGrad.addColorStop(0, hexLerp(OUTFIT.vest, '#9FC0E8', 0.26));
+      vestGrad.addColorStop(0.55, OUTFIT.vest);
+      vestGrad.addColorStop(1, hexLerp(OUTFIT.vest, '#050912', 0.34));
       ctx.fillStyle = vestGrad;
       ctx.beginPath();
-      ctx.moveTo(rX(0.50, wW * 0.88), rY(0.50, wW * 0.88));
-      ctx.quadraticCurveTo(rX(0.62, wW * 0.96), rY(0.62, wW * 0.96), rX(0.75, wC * 0.82), rY(0.75, wC * 0.82));
-      ctx.quadraticCurveTo(rX(0.90, wC * 0.80), rY(0.90, wC * 0.80), rX(0.98, wS * 0.78), rY(0.98, wS * 0.78));
-      ctx.lineTo(lX(0.98, wS * 0.78), lY(0.98, wS * 0.78));
-      ctx.quadraticCurveTo(lX(0.90, wC * 0.80), lY(0.90, wC * 0.80), lX(0.75, wC * 0.82), lY(0.75, wC * 0.82));
-      ctx.quadraticCurveTo(lX(0.62, wW * 0.96), lY(0.62, wW * 0.96), lX(0.50, wW * 0.88), lY(0.50, wW * 0.88));
+      ctx.moveTo(rX(0.44, wW * 0.92), rY(0.44, wW * 0.92));
+      ctx.quadraticCurveTo(rX(0.60, wW * 0.98), rY(0.60, wW * 0.98), rX(0.78, wC * 0.88), rY(0.78, wC * 0.88));
+      ctx.quadraticCurveTo(rX(0.92, wC * 0.86), rY(0.92, wC * 0.86), rX(0.99, wS * 0.86), rY(0.99, wS * 0.86));
+      ctx.lineTo(lX(0.99, wS * 0.86), lY(0.99, wS * 0.86));
+      ctx.quadraticCurveTo(lX(0.92, wC * 0.86), lY(0.92, wC * 0.86), lX(0.78, wC * 0.88), lY(0.78, wC * 0.88));
+      ctx.quadraticCurveTo(lX(0.60, wW * 0.98), lY(0.60, wW * 0.98), lX(0.44, wW * 0.92), lY(0.44, wW * 0.92));
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = rgba('#9FC0E8', 0.75);
-      ctx.lineWidth = 2;
+      // ONE mass, ONE ink outline — the tailored contour (stroked inside
+      // the fill edge; silhouette width unchanged for the guard)
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = STROKE.figure * 0.62;
       ctx.stroke();
-      // the brass LAPEL — one hairline down the vest's near edge: the
-      // tailored signature (replaces the old gold-vest read)
+      // the tailoring lives ON the mass: the lapel V — two hairlines from
+      // the collar opening to the mid-chest button point, plus the brass
+      // edge along the near lapel. Line work, never seams.
+      ctx.strokeStyle = rgba(PALETTE.ink, 0.55);
+      ctx.lineWidth = Math.max(1.6, STROKE.figure * 0.34);
+      ctx.lineCap = 'round';
+      const btnX = (rX(0.60, 0) + lX(0.60, 0)) / 2;
+      const btnY = rY(0.66, 0);
+      ctx.beginPath();
+      ctx.moveTo(btnX - 4, rY(0.47, 0));
+      ctx.quadraticCurveTo(rX(0.52, wW * 0.24), rY(0.55, 0), btnX - 2, btnY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(btnX + 4, rY(0.47, 0));
+      ctx.quadraticCurveTo(lX(0.52, wW * 0.24), rY(0.55, 0), btnX + 2, btnY);
+      ctx.stroke();
+      // the brass lapel edge — one hairline down the mass's near edge
       ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.85);
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(rX(0.56, wW * 0.92), rY(0.56, wW * 0.92));
-      ctx.quadraticCurveTo(rX(0.74, wC * 0.84), rY(0.74, wC * 0.84), rX(0.97, wS * 0.80), rY(0.97, wS * 0.80));
+      ctx.moveTo(rX(0.50, wW * 0.96), rY(0.50, wW * 0.96));
+      ctx.quadraticCurveTo(rX(0.72, wC * 0.90), rY(0.72, wC * 0.90), rX(0.97, wS * 0.84), rY(0.97, wS * 0.84));
       ctx.stroke();
-      // PROGRAM B-2 (100-JUDGE VISUAL AUDIT — A SIGNATURE KIT THAT SURVIVES
-      // 320px): TWO GOLD SUSPENDERS — straight 6px (accent-weight)
-      // verticals over the shoulders to the waist band, each with a brass
-      // buckle dot at the waist. Hook two of four: at the feed gate the
-      // torso reads as a TAILORED body (two gold straps) instead of one
-      // gold panel — "so the torso reads at the gate".
-      {
-        ctx.strokeStyle = PALETTE.goldDisplay;
-        ctx.lineWidth = STROKE.accent;
-        ctx.lineCap = 'round';
-        for (const side of [1, -1]) {
-          const sx0 = side === 1 ? rX(0.16, wW * 0.30) : lX(0.16, wW * 0.30);
-          const sy0 = side === 1 ? rY(0.16, wW * 0.30) : lY(0.16, wW * 0.30);
-          const sx1 = side === 1 ? rX(0.78, wW * 0.26) : lX(0.78, wW * 0.26);
-          const sy1 = side === 1 ? rY(0.78, wW * 0.26) : lY(0.78, wW * 0.26);
-          ctx.beginPath();
-          ctx.moveTo(sx0, sy0);
-          ctx.lineTo(sx1, sy1);
-          ctx.stroke();
-          // the buckle — a brass dot where the strap meets the waist band
-          ctx.fillStyle = PALETTE.goldDeep;
-          ctx.beginPath();
-          ctx.arc(sx1, sy1, STROKE.accent * 0.62, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+      // the shirt V — the light steel shirt shows INSIDE the lapel opening
+      // (the tailored read the old deep-V notch carried; the one-mass draws
+      // it as a small triangle between the lapel lines, above the button)
+      ctx.fillStyle = hexLerp(OUTFIT.tee, '#9FC0E8', 0.42);
+      ctx.beginPath();
+      ctx.moveTo(btnX - wW * 0.10, rY(0.47, 0));
+      ctx.lineTo(btnX, btnY);
+      ctx.lineTo(btnX + wW * 0.10, rY(0.47, 0));
+      ctx.closePath();
+      ctx.fill();
+      // the button — one brass dot at the V's point (the tailored read)
+      ctx.fillStyle = PALETTE.goldDeep;
+      ctx.beginPath();
+      ctx.arc(btnX, btnY, Math.max(2.6, STROKE.accent * 0.5), 0, Math.PI * 2);
+      ctx.fill();
       // 100-JUDGE VISUAL AUDIT (U-04 — THE POCKET SQUARE): the packaging
       // costume's brass pocket square joins the film costume — one small
       // parallelogram peeking from the breast line, the two-tone accent
@@ -2547,15 +2657,6 @@ export function drawStickmanV2(
           ctx.restore();
       }
       }
-
-      // the deep-V notch — the shirt shows through the vest's opening
-      ctx.fillStyle = hexLerp(OUTFIT.tee, '#9FC0E8', 0.45);
-      ctx.beginPath();
-      ctx.moveTo(rX(0.97, wS * 0.34), rY(0.97, wS * 0.34));
-      ctx.lineTo(rX(0.62, 0), rY(0.62, 0));
-      ctx.lineTo(lX(0.97, wS * 0.34), lY(0.97, wS * 0.34));
-      ctx.closePath();
-      ctx.fill();
     }
     // shoulder caps — small rounded delts at the shoulder line (vest gold:
     // the deltoid sits on the vest's shoulder strap; the worker's stay on
@@ -2856,8 +2957,15 @@ export function drawStickmanV2(
       const tLyp = (target.y - groundY) / scale;
       const ikP = armIk(shXp, shYp, tLxp, tLyp, U_ARM, L_ARM, pt.bend ?? 1);
       const st = pt.enforce ? 1 : (pt.strength ?? 1);
-      pose.rAU = pose.rAU + (ikP.aU - pose.rAU) * st;
-      pose.rAL = pose.rAL + (ikP.aL - pose.rAL) * st;
+      // CA-1 (review Part 2 — THE PRE-SWING): the arm no longer eases
+      // straight to its IK target — early in the verb's strength ramp the
+      // solved angles bias AWAY from the target (a 14° wind-up, strongest
+      // at strength 0, gone by strength 0.4), so the hand SWINGS to the
+      // object and lands on it with the anticipation the animation
+      // grammar prescribes. Pure f(strength) — scrub-safe.
+      const ps = Math.max(0, 1 - st / 0.4) * 14 * (pt.bend ?? 1);
+      pose.rAU = pose.rAU + (ikP.aU + ps - pose.rAU) * st;
+      pose.rAL = pose.rAL + (ikP.aL + ps * 0.6 - pose.rAL) * st;
       if (pt.hand) pose.rHand = pt.hand;
     }
     // the fingertip's scene-space rect — TIGHT pad (±13·scale: the drawn
@@ -2968,6 +3076,8 @@ export function drawStickmanV2(
   // AUDIT-ROUND-3 iter-2: ONE INK on every limb — the gold sleeve routing
   // is retired (see the note at ARM_MASS's grave above).
   const nearArmCol = ink;
+  // (the SH_X/SH_Y shoulder-anchor constants are declared above the far
+  //  arm — both arm draws consume them; see the CR-1 note there.)
   // PHASE 3 (audit §8 — RESTORED ARM SMEAR): the three-speedline trail on
   // the strike arc, drawn BEFORE the arm so the ink limb stays on top.
   // The hand's position one strike-phase ago is reconstructed from the
@@ -3029,15 +3139,15 @@ export function drawStickmanV2(
       }
     }
   }
-  const hand = limb2(ctx, neckX + 4 + Math.sin(shT) * 4, neckY + 3 - Math.sin(shT) * 9 + shDrop, pose.rAU - recoilAU, pose.rAL - recoilAL, U_ARM, L_ARM, INK.armNear[0], INK.armNear[1], INK.armNear[2], nearArmCol, 0, 0.92); // iter-3: elbow mass
+  const hand = limb2(ctx, neckX + SH_X + Math.sin(shT) * 4, neckY + SH_Y - Math.sin(shT) * 9 + shDrop, pose.rAU - recoilAU, pose.rAL - recoilAL, U_ARM, L_ARM, INK.armNear[0], INK.armNear[1], INK.armNear[2], nearArmCol, 0, 0.92); // iter-3: elbow mass · CR-1 shoulder anchor
   bbTouch(hand.ex, hand.ey, 18); // PHASE 3 bbox: near hand glyph
   // 100-JUDGE PANEL REPORT (fix A3 — THE ROLLED SLEEVE, near arm): same
   // band as the far arm — the near limb is the one the camera reads.
   if (!prof) {
     taper(ctx,
-      neckX + 4 + Math.sin(shT) * 4, neckY + 3 - Math.sin(shT) * 9 + shDrop,
-      neckX + 4 + Math.sin(shT) * 4 + Math.sin(pose.rAU * D2R) * U_ARM * 0.58,
-      neckY + 3 - Math.sin(shT) * 9 + shDrop + Math.cos(pose.rAU * D2R) * U_ARM * 0.58,
+      neckX + SH_X + Math.sin(shT) * 4, neckY + SH_Y - Math.sin(shT) * 9 + shDrop,
+      neckX + SH_X + Math.sin(shT) * 4 + Math.sin(pose.rAU * D2R) * U_ARM * 0.58,
+      neckY + SH_Y - Math.sin(shT) * 9 + shDrop + Math.cos(pose.rAU * D2R) * U_ARM * 0.58,
       INK.armNear[0] + 5, INK.armNear[0] - 1, '#6E5210');
   }
   // AUDIT-ROUND-3 (Fix 1): the torso rim light block that drew here is
@@ -3082,7 +3192,7 @@ export function drawStickmanV2(
     const handR = 26 * scale;
     const nhx = r.flip ? cx - hand.ex * scale : cx + hand.ex * scale;
     const nhy = groundY + hand.ey * scale;
-    registerFigure(`handNear@${Math.round(nhx)},${Math.round(nhy)}`, nhx - handR, nhy - handR, handR * 2, handR * 2);
+    if (!r.noRegister) registerFigure(`handNear@${Math.round(nhx)},${Math.round(nhy)}`, nhx - handR, nhy - handR, handR * 2, handR * 2);
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
   // Phase 1): "the count host gets rolled sleeves." When the near hand
@@ -3216,7 +3326,7 @@ export function drawStickmanV2(
   // from the FAR hand (the near arm belongs to climb / facepalm), riding
   // farHand's solved position with the walk's own swing — a held prop, never
   // a floating decal (the audit's "nothing free-floats" rule).
-  if ((r.briefcase || r.lunchbox) && farHandRef) {
+  if ((r.briefcase || r.lunchbox || (manager && (r as any).clipboard === true)) && farHandRef) {
     const swing = Math.sin(t / 340 + seed * 2.2) * 0.09;
     ctx.save();
     // the prop hangs FROM the hand (handle at the grip) — the case body
@@ -3241,6 +3351,32 @@ export function drawStickmanV2(
       ctx.stroke();
       ctx.fillStyle = PALETTE.gold;
       roundRect(ctx, -6, 5, 12, 9, 3);
+      ctx.fill();
+    } else if (manager) {
+      // CD-3 — THE CLIPBOARD: the manager's distinguishing prop — the
+      // slate board with the paper and the two brass clips, held at the
+      // grip. The counterparty carries the CONTRACT (the film's own
+      // subject) in his hand.
+      notePropDraw('clipboard');
+      ctx.fillStyle = '#39445C';
+      roundRect(ctx, -20, -10, 40, 52, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#F6F1E3';
+      roundRect(ctx, -14, -4, 28, 38, 3);
+      ctx.fill();
+      // the paper's rule lines — the contract's own text, data-true shape
+      ctx.strokeStyle = 'rgba(10,23,48,0.45)';
+      ctx.lineWidth = 2;
+      for (const ly of [6, 14, 22]) {
+        ctx.beginPath();
+        ctx.moveTo(-9, ly);
+        ctx.lineTo(9, ly);
+        ctx.stroke();
+      }
+      // the top brass clip
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, -8, -12, 16, 7, 2.5);
       ctx.fill();
     } else {
       notePropDraw('lunchbox');
@@ -3535,7 +3671,37 @@ export function drawStickmanV2(
   // juts toward the look direction — the silhouette change that reads
   // as a DIFFERENT PERSON, not a scaled host. Caps ride the yaw/nod
   // transform stack already in place (drawn in head-local space).
-  if (worker) {
+  if (manager) {
+    // CD-3 — THE BOWLER: the manager's crown — a round dome + a brim that
+    // runs BOTH sides (a bowler, not the worker's flat cap). Same ivory-on-
+    // crown discipline: the dome sits above the brow band so the glasses
+    // and eyes stay clear. The silhouette a viewer names in one second:
+    // the man in the bowler owns the window.
+    ctx.fillStyle = '#2C3446';
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 35, 42, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(0, -30, 27, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // the brim — one bar running both sides of the dome's foot
+    ctx.strokeStyle = '#2C3446';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-30, -16);
+    ctx.quadraticCurveTo(0, -22, 30, -16);
+    ctx.stroke();
+    // the hatband glint — one brass hairline at the dome's foot
+    ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.8);
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-24, -17);
+    ctx.quadraticCurveTo(0, -23, 24, -17);
+    ctx.stroke();
+  } else if (worker) {
     // the dome — a clipped arc over the crown, following the egg
     // FP0 (Verdict P0 — CAP OFF THE BROW LINE): the old dome sank to y -22
     // with r27 and covered the top HALF of the face — glasses vanished, the

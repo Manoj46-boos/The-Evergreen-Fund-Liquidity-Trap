@@ -119,7 +119,20 @@ voInputs.forEach((v, i) => {
   filterParts.push(`[${i + 1}:a]adelay=${Math.round(v.delayMs)}|${Math.round(v.delayMs)},volume=${voVol.toFixed(2)}[vo${i}]`);
 });
 const mixParts = voInputs.map((_, i) => `[vo${i}]`);
-const filterComplex = `${filterParts.join(';')};${mixParts.length ? `[bed]${mixParts.map((m) => `${m}`).join('')}` : '[bed]'}amix=inputs=${voInputs.length + 1}:normalize=0:duration=first[mix]`;
+// U12 (review Part 3 — THE PREVIEW PATH MIXES WITH DUCKING): the preview
+// mixed the bed at a fixed 0.45 while the shipped master ducks to 0.22 —
+// every preview judgment (the author's AND the review's) heard a bed the
+// master would never ship. The bed is now SIDE-CHAIN COMPRESSED by the
+// summed VO bus (threshold 0.03, ratio 6, attack 40ms, release 400ms —
+// the same dynamic the renderMix control curve approximates), so preview
+// loudness judgments happen on the shipped dynamics.
+let filterComplex;
+if (mixParts.length) {
+  filterParts.push(`[bed]${mixParts.join('')}amix=inputs=${voInputs.length + 1}:normalize=0[voBus]`);
+  filterComplex = `${filterParts.join(';')};[voBus]asplit=2[voA][voB];[bed][voB]sidechaincompress=threshold=0.03:ratio=6:attack=40:release=400[bedDucked];[bedDucked][voA]amix=inputs=2:normalize=0:duration=first[mix]`;
+} else {
+  filterComplex = `${filterParts.join(';')}[mix]`;
+}
 
 const mixed = path.join(tmpA, 'mix.wav');
 // no shell: the filter graph's [labels] are shell glob characters

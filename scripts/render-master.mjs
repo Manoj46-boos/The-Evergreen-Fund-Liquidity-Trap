@@ -87,6 +87,16 @@ if (!arg('skip-gates')) {
     console.error('style-gate RED — fix frames before rendering (or --skip-gates to override)');
     process.exit(1);
   }
+  // U4 (review Part 3 — THE CADENCE LAW GATES THE RENDER): the master also
+  // refuses a cut whose holds go static past the report's floors (8s in
+  // the first 10 minutes, 12s later) — a red cadence costs 40s here, a
+  // retention-leaking master costs a Kaggle session.
+  console.log('pre-flight: cadence-gate --law …');
+  const cg = spawnSync(process.execPath, [path.join(REPO, 'tools', 'cadence-gate.mjs'), '--law'], { stdio: 'inherit', cwd: REPO });
+  if (cg.status !== 0) {
+    console.error('cadence-gate RED — a static stretch breaks the cadence law (or --skip-gates to override)');
+    process.exit(1);
+  }
 }
 const t0 = Date.now();
 for (const c of chunks) {

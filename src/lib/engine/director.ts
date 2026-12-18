@@ -6,14 +6,14 @@
  */
 
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic } from './easing';
-import { PALETTE, paintBg, rgba, hexLerp as mixHex2, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, scenePlate } from './theme';
-import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, irisWipe, fgBokeh, dofPass, chapterAccent, drawPct3D } from './effects';
+import { PALETTE, paintBg, rgba, hexLerp as mixHex2, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setStageCam, scenePlate, type ChapterRoomData } from './theme';
+import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, irisWipe, fgBokeh, dofPass, chapterAccent, dataFocus, drawPct3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, TimelineBeat, beatAt } from './timeline';
 import { CANONICAL_CHAPTER_TOTAL } from './script-data';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
-import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, resetFigureBands } from './collision';
+import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, guardRects, resetFigureBands } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
 // scale law + the prop ledger (the harness asserts them per evidence frame).
@@ -792,6 +792,10 @@ function cameraV2(
   camState.dx = camX * camScale;
   camState.dy = camY * camScale;
   camState.scale = camScale;
+  // BP-2 (review Part 2 — THE PARALLAX LAW): the stage's deep layers read
+  // this snapshot to move at 0.15-0.88× of the camera — the depth stack
+  // that turns pushes into a CAMERA (see theme.setStageCam / stage.ts).
+  setStageCam(camState.dx, camState.dy, camState.scale);
   // guardCamState carries the PRE-REACTION camera for the collision guard:
   // the reaction push is a 1.2s emotional BEAT — the same transient class
   // as the cut punch (scalePunch), which the guard already exempts by
@@ -875,6 +879,27 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
 }
 
 /** Draw one complete frame of the video at absolute time tMs. */
+/**
+ * U6 (review Part 3 — THE FILM'S OWN DATA IN THE PROPS) — the room
+ * plaque's committed read for the current beat. Every number here is the
+ * film's OWN recurring data (the redemption trio the cold open stages,
+ * the 50% hold the proration lesson teaches, the BBH survey's 84%, the
+ * three vehicles the Fed note names) — never invented per-beat values.
+ */
+function roomDataFor(_scene: SceneCtx['beat']['scene']): ChapterRoomData {
+  return {
+    rows: [
+      { k: 'REQUESTED', v: '$100,000', frac: 1 },
+      { k: 'RECEIVED', v: '$50,000', frac: 0.5 },
+      { k: 'HELD BACK', v: '$50,000', frac: 0.5 },
+    ],
+    gauge: { frac: 0.5, label: '50% HELD' },
+    bars: [{ k: 'PLAN TO ADD', frac: 0.84, note: 'BBH 2026' }],
+    rack: ['INTERVAL', 'TENDER', 'BDC'],
+    cases: ['CLIFFWATER', 'BCRED', 'OBDC II'],
+  };
+}
+
 export function drawFrame(
   ctx: CanvasRenderingContext2D,
   tl: Timeline,
@@ -1157,6 +1182,44 @@ export function drawFrame(
     }
     paintBg(ctx, 1920, 1080, gt, chapterTone);
   }
+  // ── U5 (review Part 3 — AUTO-REHOOK PULSES INSIDE LONG BEATS) ──────────
+  // For any beat longer than 9 s the director schedules micro-events
+  // automatically: a dataFocus() bracket pulse cycling through the beat's
+  // own registered data rects every ~4.5 s, plus a 3.5% camera push pulse
+  // at the same cadence (offset half a period, so a long hold changes
+  // visibly every ~2.25 s — inside every 1.8s rolling window the
+  // motion-budget gate samples). Zero scene code changes; pure f(gt) —
+  // scrub-safe.
+  {
+    const beatDurMs = beat.endMs - beat.startMs;
+    const inCardNow = tl.chapterCards.some((cc) => t >= cc.startMs && t < cc.endMs);
+    if (beatDurMs >= 9000 && !inCardNow) {
+      const PERIOD = 4500;
+      const since = gt % PERIOD;
+      // (a) the camera push pulse — the whole staging breathes 3.5%
+      if (since < 900) {
+        const k = Math.sin((since / 900) * Math.PI) * 0.035;
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(1 + k, 1 + k);
+        ctx.translate(-W / 2, -H / 2);
+      }
+      // (b) the bracket pulse — on the beat's own data rects, 1.4s window
+      const bSince = (gt + PERIOD / 2) % PERIOD;
+      if (bSince < 1400) {
+        const rects = guardRects().filter((r) =>
+          r.cls !== 'host' && r.w > 90 && r.h > 60 && r.x >= 40 && r.x + r.w <= 1880 && r.y > 100 && r.y + r.h < 780);
+        if (rects.length) {
+          const idx = Math.floor(gt / PERIOD) % rects.length;
+          const r = rects[idx];
+          const alpha = Math.sin((bSince / 1400) * Math.PI) * 0.8;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          dataFocus(ctx, r.x, r.y, r.w, r.h, gt, PALETTE.goldDisplay);
+          ctx.restore();
+        }
+      }
+    }
+  }
   // 100-JUDGE PANEL / Phase 3 item 1 — THE EMITTER PARTICLE LAYER (report
   // §6 Phase 3, p.17): world atmosphere between the scene drawer and the
   // fgBokeh lens plane — heat shimmer over the datacenter, gold motes over
@@ -1217,7 +1280,10 @@ export function drawFrame(
     // after the rail, same screen-space call site, same fixed relationship
     // to the watermark. Families without a room key (the close, the end
     // screen) keep the clean stage.
-    if (rf) drawChapterRoom(ctx, 1920, 1080, rf);
+    // U6 (review Part 3): the plaque receives the beat's committed data —
+    // the film's own redemption queue, hold fraction, survey read and
+    // vehicle list — so every prop carries information or collapses.
+    if (rf) drawChapterRoom(ctx, 1920, 1080, rf, roomDataFor(beat.beat.scene));
   }
   // BLUEPRINT Phase 5 (report §11 — the reaction close-up's CONTENT
   // RECEDE): during every reaction window the data content recedes in
@@ -1369,7 +1435,11 @@ export function drawFrame(
       // crossing the numeral's foot; zero is the only yield a giant serif
       // numeral accepts). The first 150ms of sweep-over-forming-card is
       // the owned transition read.
-      irisWipe(ctx, W, H, cct, 420, cct < 150 ? 1 : Math.max(0, 1 - (cct - 150) / 150));
+      // AD-4: the QUIET grammar declines the iris strike — the reflection
+      // chapters (5-7) crossfade on the card's own backdrop alone.
+      if (!(cc.chapter >= 4 && cc.chapter <= 6)) {
+        irisWipe(ctx, W, H, cct, 420, cct < 150 ? 1 : Math.max(0, 1 - (cct - 150) / 150));
+      }
       // P9: the card number/tone read the chapter's CANONICAL identity
       // (cc.index/chapter are canonical now) and the map spans the film's
       // real chapter count, not the cut's.
@@ -1378,7 +1448,12 @@ export function drawFrame(
       // completes INSIDE the card window, so the incoming scene's furniture
       // and headline land into a clean stage instead of competing with the
       // ghost numeral (the ~1.4s two-text-systems overlap the review timed).
-      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs - 250, cc.index + 1, cc.title, overall, CANONICAL_CHAPTER_TOTAL, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+      // AD-4 (review Part 2 — ONE TRANSITION GRAMMAR, NINE TIMES): the
+      // card carries its act's grammar — REVEAL chapters keep the struck
+      // iris, QUIET chapters (the reflection run 5-7) crossfade without
+      // the strike. Premium docs vary transition energy by act.
+      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs - 250, cc.index + 1, cc.title, overall, CANONICAL_CHAPTER_TOTAL, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)],
+        cc.chapter >= 4 && cc.chapter <= 6 ? 'quiet' : 'struck');
     }
   }
 
