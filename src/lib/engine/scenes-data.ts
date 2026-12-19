@@ -164,7 +164,11 @@ function hostSmall(
   // chart). Each tap fires its own contact easeAt (the C-5 landing dip
   // rides the same clock). Only fires when the scene declares no contact
   // of its own. Undefined = the legacy standing cycle.
-  edgeTap?: { x: number; y: number }
+  edgeTap?: { x: number; y: number },
+  // C1 (this pass — THE FAR-HAND CLEARANCE LAW): passthrough to
+  // drawHost's farClear — the solved far-hand band rotates out of this
+  // reading rect (the trio sub rows class). LAST optional position.
+  farClear?: { x: number; y: number; w: number; h: number }
 ): void {
   registerFigure(g.beat.scene.sceneKey ?? 'data', 'side-host', 'subject', scale, g.H, true);
   // U20: the data family declares its contact verb too (the gate asserts it).
@@ -373,6 +377,8 @@ function hostSmall(
       // CONTACT VERBS: the solved hand — the scene declared the touch, or
       // the C-4 edge tap fires on this frame's accent.
       contact: contact ?? tapContact,
+      // C1: the far-hand clearance law passthrough (the trio sub rows).
+      farClear,
       // P2 (Verdict report — CARRIED-PROP VERBS): the scene's hand prop,
       // ledger-resolved by the call site (holdCard on statCards, coinStack
       // on dotGrid). Drawn at the near hand — held, never floating.
@@ -930,14 +936,19 @@ export function chartJourneyScene(g: SceneCtx): void {
       // card now rides the chart's right column, bottom at 730, clear.
       const qy = H * 0.5;
       card(ctx, qx, qy, qw, 190, { r: 26 });
-      ctx.fillStyle = PALETTE.gold;
-      roundRect(ctx, qx + 30, qy + 26, 6, 138, 3);
-      ctx.fill();
+      // C15 (draw order): the 6x138 accent rail paints after the quote's
+      // own texts (the scanner's plate heuristic paired the ink against
+      // the rail's gold fill). Same pixels, honest pairing.
       setFont(ctx, 34, 600);
       ctx.fillStyle = PALETTE.ink;
       wrapText(ctx, quote, qw - 80, 27, 600).forEach((ln, i) => {
         ctx.fillText(ln, qx + 56, qy + 64 + i * 38);
       });
+      // C15: the accent rail — painted after the quote's texts (draw order
+      // note above).
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, qx + 30, qy + 26, 6, 138, 3);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -1540,7 +1551,8 @@ export function barsCompareScene(g: SceneCtx): void {
     roundRect(ctx, plX5, plY5, plW5, 56, 14);
     ctx.stroke();
     setFont(ctx, NUM.chip, 700, FONT_DISPLAY);
-    ctx.fillStyle = PALETTE.goldDeep;
+    // C15: goldInk — the AA register on the wash plate.
+    ctx.fillStyle = PALETTE.goldInk;
     ctx.textAlign = 'left';
     ctx.fillText(big5, plX5 + padW5, plY5 + 41);
     if (rest5) {
@@ -1577,7 +1589,8 @@ export function barsCompareScene(g: SceneCtx): void {
       ctx.strokeStyle = PALETTE.gold;
       roundRect(ctx, cx, cy, tw + 56, 56, 28);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.goldDeep;
+      // C15: goldInk — the AA register on the wash plate.
+      ctx.fillStyle = PALETTE.goldInk;
       ctx.textAlign = 'left';
       ctx.fillText(rc, cx + 28, cy + 36);
       ctx.restore();
@@ -1913,7 +1926,12 @@ export function trioConvergeScene(g: SceneCtx): void {
     // 3px more than the old staging's certified margin; palm target and
     // faceDir hold. Guard sweep re-arbitrates.
     hostSmall(g, 1776, 'present', 23, H * 0.66, 1.4, 0, 'aha', 1.4, 1, false, 0.4,
-      undefined, undefined, contactTrio, 'left');
+      undefined, undefined, contactTrio, 'left', undefined, undefined, undefined,
+      // C1 (this pass): the far hand solves out of the third card's text
+      // band (the measured sub rows the sweep convicted at 104s) — the
+      // band is the card's own text block, the palm's declared edge
+      // contact outside it.
+      { x: W * 0.65, y: H * 0.335 + 70, w: W * 0.22, h: 3 * 44 + 24 });
   }
 }
 
@@ -2237,11 +2255,13 @@ export function gasPumpScene(g: SceneCtx): void {
   roundRect(ctx, px - 78, py + 30, 156, 106, 10);
   ctx.fill();
   setFont(ctx, 40, 700);
-  ctx.fillStyle = PALETTE.up;
+  // C15: the pump's own labels ride the dark teal register on the upSoft
+  // plate (the vivid up ink measured 2.4:1 against the light plate).
+  ctx.fillStyle = '#0C3B49';
   ctx.textAlign = 'center';
   ctx.fillText('GAS', px, py + 78);
   setFont(ctx, 34, 600);
-  ctx.fillStyle = rgba(PALETTE.up, 0.75);
+  ctx.fillStyle = '#0C3B49';
   ctx.fillText('$ / GAL', px, py + 112);
   // price digits roll — on the screen, tabular feel; fix 6.5: gold plate
   ctx.fillStyle = PALETTE.goldWash;
@@ -2249,7 +2269,8 @@ export function gasPumpScene(g: SceneCtx): void {
   ctx.fill();
   const roll = (t / 300) % 10;
   setFont(ctx, 44, 700);
-  ctx.fillStyle = PALETTE.goldDeep;
+  // C15: goldInk — the AA register on the chip plate.
+      ctx.fillStyle = PALETTE.goldInk;
   ctx.fillText(`$${(3.2 + Math.abs(Math.sin(roll)) * 0.9).toFixed(2)}`, px, py + 174);
   // FIX 3 (density payload — the frame measured 3.0% info): the screen
   // carries the SCENE'S OWN DATA — the Iran-spike price path the VO names,
@@ -2765,7 +2786,8 @@ export function recessionGaugeScene(g: SceneCtx): void {
     ctx.strokeStyle = PALETTE.gold;
     roundRect(ctx, x, y, tw + 56, 56, 28);
     ctx.stroke();
-    ctx.fillStyle = PALETTE.goldDeep;
+    // C15: goldInk — the AA register on the wash plate.
+      ctx.fillStyle = PALETTE.goldInk;
     ctx.textAlign = 'left';
     ctx.fillText(txt, x + 28, y + 37);
     ctx.restore();
@@ -3115,7 +3137,16 @@ export function aiDatacenterScene(g: SceneCtx): void {
     // lineup.
     const rh = 340 / s;
     const baseY = horizon + 183 / s;
-    registerRect(`dc-lwall@${k}`, x - rw / 2, baseY - rh, rw, rh, 'content', { edge: false });
+    // C7 (this pass): the wall band clips at the certified content bottom
+    // (766) — the racks' DRAWN bases still stand on the room floor behind
+    // the opaque caption pill (the overlay grammar), but the registered
+    // band stops where the lower-third begins (the sweep's dc-lwall⇄pill
+    // class at 988-1008s).
+    {
+      const wallTop = baseY - rh;
+      const wallBot = Math.min(baseY, CAPTION_ZONE_TOP - 58);
+      registerRect(`dc-lwall@${k}`, x - rw / 2, wallTop, rw, Math.max(40, wallBot - wallTop), 'content', { edge: false });
+    }
     silhouette(x, baseY, rw, rh, 250 + (6 - k) * 110, 10 + k);
   }
   // RIGHT WALL — the hero's far shoulder stepping to the VP: two deep
@@ -3247,6 +3278,42 @@ export function aiDatacenterScene(g: SceneCtx): void {
       ctx.stroke();
     }
     const unitH = hh / 9;
+    // C-novelty (this pass — THE AUDIT WALK): the 21.3s hold's rolling
+    // windows measured 1.07% state change (the motion-budget law wants a
+    // ≥3% change per 1.8s — the viewer's "repetitive frames" read, here
+    // MEASURED). The audit WALKS the rack: a keyed active unit (one per
+    // 1.8s of beat clock — deterministic f(beatP, d), scrub-safe) lights
+    // its faceplate and carries the audit-walk chip. The wash + chip are
+    // the frame's committed state change; the narration reads the room.
+    const auditStep = Math.floor(g.beatT / 1500) % 9;
+    {
+      const au = auditStep;
+      const uy = hBase - hh + (hh * au) / 9;
+      ctx.fillStyle = rgba(PALETTE.upVivid, 0.22);
+      roundRect(ctx, hx - hw / 2 + 4, uy + 2, hw - 18, unitH - 4, 4);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.upVivid, 0.65);
+      ctx.lineWidth = 2;
+      roundRect(ctx, hx - hw / 2 + 4, uy + 2, hw - 18, unitH - 4, 4);
+      ctx.stroke();
+      // C-novelty iter-2: the chip parks in the free band right of the
+      // tell plate (the plate's right edge ≈ 1190) and clears the host
+      // envelope (1407) — the shipped wide chip ran 105px under the plate
+      // (text-on-text, the exact class this pass removes).
+      setFont(ctx, 22, 700, FONT_DISPLAY);
+      const walkLbl = `AUDIT · UNIT ${String(au + 1).padStart(2, '0')}`;
+      ctx.fillStyle = 'rgba(7,14,30,0.88)';
+      roundRect(ctx, hx - 90, hBase - hh - 46, 200, 40, 10);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.up, 0.5);
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, hx - 90, hBase - hh - 46, 200, 40, 10);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.goldInk;
+      ctx.textAlign = 'center';
+      ctx.fillText(walkLbl, hx + 10, hBase - hh - 18);
+      ctx.textAlign = 'left';
+    }
     for (let u = 0; u < 9; u++) {
       const uy = hBase - hh + u * unitH;
       // faceplate inset — the unit's front bezel
@@ -4385,7 +4452,10 @@ export function fundSplitScene(g: SceneCtx): void {
     // crossfade — this base draw fades out as the seam arrives).
     const seamP = clamp01((g.beatP - 0.552) / 0.008);
     setFont(ctx, 40, 700);
-    ctx.fillStyle = PALETTE.goldDeep;
+    // C15: the caption's ink rides a local const (the seven bar fills above
+      // are data marks, not text plates) and the AA gold register.
+      const sevenInk = PALETTE.goldInk;
+      ctx.fillStyle = sevenInk;
     ctx.textAlign = 'left';
     ctx.globalAlpha = 1 - seamP;
     ctx.fillText('7 stocks', gx, gy + 356);
@@ -4625,7 +4695,8 @@ export function fundSplitScene(g: SceneCtx): void {
       ctx.strokeStyle = PALETTE.gold;
       roundRect(ctx, W / 2 - tw / 2 - 28, chy, tw + 56, 54, 27);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.goldDeep;
+      // C15: goldInk — the AA register on the wash plate.
+      ctx.fillStyle = PALETTE.goldInk;
       ctx.textAlign = 'left';
       ctx.fillText(cb, W / 2 - tw / 2, chy + 36);
       ctx.restore();

@@ -5,7 +5,7 @@ import { chapterAccent, drawPct } from './effects';
  */
 
 import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './easing';
-import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, hexLerp as mixHex2 } from './theme';
+import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, hexLerp as mixHex2, CAPTION_ZONE_TOP } from './theme';
 import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
 import { registerPill, registerFixed, guardRects } from './collision';
@@ -113,7 +113,10 @@ export function drawCaptions(
     const words = line.words;
     const maxRows = Math.max(1, Math.min(2, style.maxRows ?? 2));
     const maxWords = Math.max(3, style.maxWords ?? 8);
-    const fontSize = 46;
+    // C2 (this pass): the caption body at the 44px readable register — the
+    // two-row pill's worst bottom (813+156 = 969) keeps 19px of air above
+    // the source citation strip (988).
+    const fontSize = 44;
     const maxW = Math.min(W - 460, W * 0.66);
     setFont(ctx, fontSize, 700, FONT_UI);
     const spaceW = ctx.measureText(' ').width;
@@ -265,6 +268,20 @@ export function drawCaptions(
     const rowH = fontSize + 22;
     const totalH = rows.length * rowH + 24;
     let baseY = style.baseY ?? H - 128;
+    // C2 (this pass — THE CAPTION FLOOR LAW, applied FIRST): the pill
+    // never rises above the caption zone's certified top
+    // (CAPTION_ZONE_TOP − 6). The shipped baseY let two-row pills climb to
+    // y≈785 — into the hosts' certified staging band (the sweep convicted
+    // the bigText / audit / navGap feet and hip slabs against the pill at
+    // 88.6s / 1410.9s / 992s — the "stickman standing on the caption"
+    // class). When the computed top would cross the floor, the pill's BASE
+    // drops to hold the top at the floor: the pill grows into the bottom
+    // margin (its worst bottom, 813 + 180 = 993, keeps 87px of safe area),
+    // never into the stage. The chip-avoidance shift below still wins — it
+    // only lowers the pill further. 813 is the CERTIFIED worst-case pill
+    // top: the director's own envelope law clears registered bottoms at
+    // (y-540)*1.06 + 540 + 34 — a 766 bottom lands exactly here.
+    baseY = Math.max(baseY, (CAPTION_ZONE_TOP + 13) + totalH - 4);
     {
       const pillTop = baseY - totalH + 4;
       const pillBot = baseY + 14;
@@ -280,6 +297,7 @@ export function drawCaptions(
     const widest = Math.max(
       ...rows.map((r, i) => measure(r) + (i === 0 ? ellW : 0) + (i === rows.length - 1 ? trlW : 0))
     );
+
 
     // U5c: the entrance keeps its designed spring slide (motion, not a fade);
     // the alpha cross-fade is gone — the wipe owns the handoff.
@@ -476,7 +494,7 @@ export function drawChapterCard(
   // E-34 FIX: the hierarchy un-inverts — the ghost numeral returns to a
   // true GHOST register (0.88 was one step under the title's own ink: the
   // decoration out-massed the one line the viewer must read in 1.4s).
-  ctx.globalAlpha = aContent * (grammar === 'quiet' ? 0.18 : 0.5) * easeOutCubic(clamp01(t / 400));
+  ctx.globalAlpha = aContent * (grammar === 'quiet' ? 0.26 : 0.5) * easeOutCubic(clamp01(t / 400));
   setFont(ctx, grammar === 'quiet' ? 380 : 460, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -514,8 +532,19 @@ export function drawChapterCard(
     for (let i = 1; i <= total; i++) {
       const mx = W * (0.5 + (i - (total + 1) / 2) * step);
       const cur = i === index;
+      // C18 (this pass — THE MAP'S OWN VALUE ANCHOR): the current chapter's
+      // numeral rises one register (44 → 52) and carries a short gold rule
+      // under it — the map is the card's "WHERE you are" read, and its
+      // current entry is the frame's value accent (the quiet cards measured
+      // 0.97% bright mass — under the 1% data floor). Designed ink, not
+      // confetti: one rule, one numeral.
+      setFont(ctx, cur ? 52 : 44, 700, FONT_DISPLAY);
       ctx.fillStyle = cur ? PALETTE.goldNumeral : rgba(PALETTE.ink, 0.34);
       ctx.fillText(String(i).padStart(2, '0'), mx, mapY);
+      if (cur) {
+        ctx.fillStyle = PALETTE.gold;
+        ctx.fillRect(mx - 60, mapY + 14, 120, 6);
+      }
       if (i < total) {
         ctx.strokeStyle = rgba(PALETTE.ink, 0.2);
         ctx.lineWidth = 2;

@@ -10,7 +10,7 @@
 // v9 (report P0-1): card()/chip()/fitText feed the collision guard when the
 // harness enables it — every plated-through defect (D-01, D-02, the R7
 // family) was content a guard like this would have caught at render time.
-import { registerRect, registerFixed, declareHostContact, registerText, guardFigureBands } from './collision';
+import { registerRect, registerFixed, declareHostContact, registerText, guardFigureBands, guardCamera } from './collision';
 // PHASE 4 (Visual Audit — FEED THUMB-STOP): the per-family stage world
 // (floor plane, architecture band, desk edge) paints inside paintBg so
 // EVERY scene inherits the fundSplit-grade depth system.
@@ -1136,7 +1136,23 @@ export function scenePlate(
       // (x ≥ 412) and registers as fixed furniture so the guard can
       // arbitrate the band forever.
       const sy1 = H * 0.075, sy2 = H * 0.145, sx0 = W * 0.215, sx1 = W * 0.335;
-      registerFixed('room:dataShelf', sx0 - 10, sy1 - 40, sx1 - sx0 + 20, sy2 - sy1 + 56);
+      // C4 (this pass — THE SHELF REGISTRY RIDES THE CAMERA): the shelf
+      // paints INSIDE the frame's camera transform, but its band registered
+      // RAW design px (registerFixed never transforms) — under the
+      // certified camera (1.06 + truck) the phantom band drifted ~30px and
+      // the guard convicted the chart scene titles against it
+      // (sceneTitle/fitText ⇄ room:dataShelf, 6 violations at 160-165s /
+      // 434-440s). The registered band now applies the frame's exact
+      // camera — the same math the guard applies to camera-riding content.
+      {
+        const cam0 = guardCamera();
+        const rx = sx0 - 10, ry = sy1 - 40, rw = sx1 - sx0 + 20, rh = sy2 - sy1 + 56;
+        const shelf = cam0
+          ? { x: (rx - 960) * cam0.scale + 960 + cam0.dx, y: (ry - 540) * cam0.scale + 540 + cam0.dy,
+              w: rw * cam0.scale, h: rh * cam0.scale }
+          : { x: rx, y: ry, w: rw, h: rh };
+        registerFixed('room:dataShelf', shelf.x, shelf.y, shelf.w, shelf.h);
+      }
       ctx.save();
       ctx.strokeStyle = rgba(PALETTE.gold, 0.42);
       ctx.lineWidth = 3.5;
@@ -1751,7 +1767,13 @@ export function drawChapterRoom(
    *  committed read for the room's plaque. Undefined = every data plaque
    *  draws COLLAPSED (label only) — an empty prop is the one thing the
    *  room never ships. */
-  data?: ChapterRoomData
+  data?: ChapterRoomData,
+  /** C13 (this pass — THE PLAQUE DIET): scenes whose own glass cards own
+   *  the plaque's band (trioConverge: cards 172..1670 × 362..685 vs the
+   *  plaque 1560..1800 × 340..632) stand the plaque down — its translucent
+   *  plate put the tape rows THROUGH the card's text. A prop whose
+   *  information cannot read carries nothing (U6's own law). */
+  opts: { plaque?: boolean } = {}
 ): void {
   const deep = rgba(PALETTE.ink, 0.16);
   const deep2 = rgba(PALETTE.ink, 0.10);
@@ -1798,7 +1820,7 @@ export function drawChapterRoom(
   // U12 (review Part 2 A4 — THE FURNITURE DIET): every plaque carries its
   // own word (the same law the terminal pane joined) — the "five empty
   // gray text lines" read the audit named is the unlabeled plaque class.
-  {
+  if (opts.plaque !== false) {
     // F-24 companion: the room plaque's right flank clamps inside the same
     // camera-safe band (84px = the certified worst-case edge travel).
     const wx = Math.min(W * 0.815, W - 84 - W * 0.125), wy = H * 0.315, ww = W * 0.125, wh = H * 0.27;

@@ -614,7 +614,8 @@ function hostChips(g: SceneCtx, side: 'center' | 'left' | 'right'): void {
       ctx.strokeStyle = PALETTE.gold;
       roundRect(ctx, rx, ry, tw + 60, 58, 29);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.goldDeep;
+      // C15: goldInk — the AA register on the wash plate.
+      ctx.fillStyle = PALETTE.goldInk;
       ctx.textAlign = 'left';
       ctx.fillText(ribbon, rx + 30, ry + 39);
       ctx.restore();
@@ -1269,6 +1270,13 @@ export function hostSceneV2(g: SceneCtx): void {
         + (g.speaking ? launchPulse(g.beatT, g.wordTimes) : 0)),
       // 100-JUDGE AUDIT (Part 8.2): the viseme wiring on the editorial host.
       wordTexts: g.wordTexts, wordTimes: g.wordTimes, beatT: g.beatT,
+      // C1 (this pass — THE FAR-HAND CLEARANCE LAW, editorial staging): the
+      // raised far strike crossed the kicker chip (55px) and the headline
+      // block (33-87px) at the hero rig. The far hand now solves out of the
+      // whole type column's reading band (kicker 168 + headline to 560) —
+      // the same flatten-against-the-law grammar the near hand's enforce
+      // solve uses; the sweep and the elbow bend stay.
+      farClear: { x: colL, y: 160, w: Math.max(colEnd - colL, 577 + 213), h: 400 },
       // CD-2: the editorial host's face bias rides the beat's vocal
       // direction like every other host door.
       expression: beatExpressionOf(g.beat),
@@ -1349,13 +1357,16 @@ export function hostSceneV2(g: SceneCtx): void {
     declareHostContact('hostV2:headline');
     declareHostContact('hostV2:headlineTxt');
   }
-  if (fp > 0.5) {
+  if (fp > 0) {
     // D-01: the host's stage now SHARES its band with the exhibit card —
     // the overlap of his hip band with the card's left edge is the DESIGNED
     // staging (he stands at his exhibit's edge, palm planted). Both the
     // explicit register AND card()'s own auto-registered rect join the
     // declared-contact set — on walkAcross beats too (the exhibit exists
     // and the body band overlaps it regardless of the arm grammar).
+    // C16 (this pass): the declarations fire from fp > 0 — the shipped
+    // fp > 0.5 gate left the plate's entrance window undeclared while the
+    // plate was already drawn (the sweep's hip-vs-plate class at 616s).
     declareHostContact('hostV2:exhibit');
     declareHostContact(`card@${Math.round(ex0)},${ey0}`);
     if (exVariant === 1) declareHostContact('hostV2:easel');
@@ -1422,10 +1433,23 @@ export function hostSceneV2(g: SceneCtx): void {
   const kickDerived = headSrc.trim() ? headSrc.trim().toUpperCase().slice(0, 46) : '';
   const kickDup = !(g.s.kicker as string) && !!kickDerived && kickDerived === headSrc.trim().toUpperCase().slice(0, 46) && headSrc.trim().length <= 46;
   const kick = (g.s.kicker as string) ?? (headSrc.trim() && !kickDup ? kickDerived : 'THE DATA DESK · THE EVERGREEN FUND');
-  setFont(ctx, 34, 600); // v9 (D-07): floor
+  // C1 (this pass — THE KICKER FIT LAW): the chip's text SHRINKS to the
+  // 28px universal floor until its plate clears the host's dome channel
+  // (the c1-semi chip measured 682px text at 34px — the dome channel is
+  // 618). A chip that still does not fit at the floor suppresses (the
+  // certified D-28 grammar — the column opens on the serif). The
+  // branding line is retained at the readable floor, never deleted.
+  const kickChannel = hx - 150 - colL - 48;
+  let kickSize = 34;
+  setFont(ctx, kickSize, 600);
+  while (kickSize > 28 && ctx.measureText(kick).width > kickChannel) {
+    kickSize -= 2;
+    setFont(ctx, kickSize, 600);
+  }
   const kw = ctx.measureText(kick).width;
+  const kickFits = kw <= kickChannel;
   const ap = clamp01((t - 150) / 500);
-  if (ap > 0 && !kickDup) {
+  if (ap > 0 && !kickDup && kickFits) {
     registerRect('hostV2:kicker', colL, 168, kw + 48, 52);
     ctx.save();
     ctx.globalAlpha = ap;
@@ -1436,7 +1460,9 @@ export function hostSceneV2(g: SceneCtx): void {
     ctx.lineWidth = 2;
     roundRect(ctx, colL, 168, kw + 48, 52, 26);
     ctx.stroke();
-    ctx.fillStyle = PALETTE.goldDeep;
+    // C15: goldInk — the AA register on the wash plate (the kicker's text
+    // gold; goldDeep measured 2.6:1 against the wash composite).
+    ctx.fillStyle = PALETTE.goldInk;
     ctx.textAlign = 'left';
     ctx.fillText(kick, colL + 24, 202);
     ctx.restore();
@@ -1986,6 +2012,13 @@ export function splitNumbersScene(g: SceneCtx): void {
       'splitNum:THE MARKET:0', 'splitNum:THE MARKET:1', 'splitNum:THE MARKET:2',
       'splitNum:THE MOOD:0', 'splitNum:THE MOOD:1', 'splitNum:THE MOOD:2',
     );
+    // C16 (this pass — THE DECLARATION NAMES THE TOUCHED OBJECT): the palm
+    // solves ONTO the mood panel's plate edge (vsPanelR + 6) — the row
+    // rects above end ~225px short of it, so the A-5 hold measured 0% (the
+    // verb gestured at rects the hand never reaches). The panel's own
+    // card@ plate joins the declared set: declared = drawn, the palm sits
+    // on it 100% of the staged span.
+    declareHostContact(`card@${Math.round(W * 0.545)},${Math.round(py + 22)}`);
     // RESIDUAL R2 (the mood-row fingertip): the rail derived from the
     // panel's rect put the host one arm-span from the panel's right edge —
     // exactly where the mirrored idle hand's fingertip lands (the 215s
@@ -2004,6 +2037,9 @@ export function splitNumbersScene(g: SceneCtx): void {
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       parallax: true,
       contact: { x: vsPanelR + 6, y: py + 22 + panelH * 0.78, hand: 'palm' },
+      // C1 (this pass): the far hand solves out of the mood panel's row
+      // band (the splitNum row the idle hand's envelope crossed at 637.7s).
+      farClear: { x: W * 0.545 + 40, y: py + 92, w: vsW - 100, h: panelH - 130 },
     }, 27);
   } else if (mode === 'left' || mode === 'right') {
     // single-panel modes: the host owns the empty half — presenting at the
@@ -2981,7 +3017,8 @@ export function divergeKScene(g: SceneCtx): void {
       ctx.fillStyle = sg;
       ctx.fillRect(cx, cy, tw + 56, 54);
       ctx.restore();
-      ctx.fillStyle = PALETTE.goldDeep;
+      // C15: goldInk — the AA register on the wash plate.
+      ctx.fillStyle = PALETTE.goldInk;
       ctx.textAlign = 'left';
       ctx.fillText(txt, cx + 28, cy + 35);
       ctx.restore();

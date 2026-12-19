@@ -696,7 +696,11 @@ function cameraV2(
   const rP = reactionAt(sceneKey, gt, groupDur);
   // the pre-reaction camera (the reaction beat is guard-exempt — see the
   // guardCamState publish below the exit grammar)
-  const prX = camX, prY = camY, prS = camScale;
+  // C3 (this pass): the exempted guard camera carries the CERTIFIED
+  // envelope — the shipped prS captured the hero push UN-clamped (1.19
+  // under the 1.06 law) and the reaction-window samples convicted content
+  // the drawn camera never cropped (the c4-trade tile-exit class).
+  const prX = camX, prY = camY, prS = Math.min(camScale, 1.06);
   if (rP > 0) {
     const spec = REACTIONS[sceneKey];
     const rs = 1 + spec.amp * rP;
@@ -842,6 +846,13 @@ function cameraV2(
   guardCamState.dx = rP > 0 ? prX : camX;
   guardCamState.dy = rP > 0 ? prY : camY;
   guardCamState.scale = rP > 0 ? prS : camScale;
+  // C4 (this pass): the guard camera publishes BEFORE the scene draw — the
+  // room furniture that registers camera-riding bands (the data shelf) reads
+  // guardCamera() during bg; the shipped publish sat after the scene loop,
+  // so those bands registered against a null camera (raw design px) and the
+  // guard convicted scene titles against the phantom band. The post-loop
+  // publish below stays (idempotent, covers the overlay layer).
+  if (collisionGuard.enabled) setGuardCamera(guardCamState.dx, guardCamState.dy, guardCamState.scale);
   // VAULT NOIR v3: the camera stack pivots on the FRAME centre (any canvas
   // size composes identically to the 1080p design)
   ctx.translate(W / 2 + camX, H / 2 + camY);
@@ -1321,7 +1332,12 @@ export function drawFrame(
     // U6 (review Part 3): the plaque receives the beat's committed data —
     // the film's own redemption queue, hold fraction, survey read and
     // vehicle list — so every prop carries information or collapses.
-    if (rf) drawChapterRoom(ctx, 1920, 1080, rf, roomDataFor(beat.beat.scene));
+    // C13 (this pass): the plaque STANDS DOWN on trioConverge — the three
+    // glass cards own the plaque's band and the translucent plate printed
+    // the tape rows through the card's text.
+    const PLAQUE_STANDDOWN = new Set(['trioConverge']);
+    if (rf) drawChapterRoom(ctx, 1920, 1080, rf, roomDataFor(beat.beat.scene),
+      { plaque: !PLAQUE_STANDDOWN.has(beat.beat.scene.type) });
   }
   // BLUEPRINT Phase 5 (report §11 — the reaction close-up's CONTENT
   // RECEDE): during every reaction window the data content recedes in

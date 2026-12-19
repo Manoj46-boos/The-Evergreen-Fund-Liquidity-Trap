@@ -38,6 +38,11 @@ export interface PresenterShot {
   hostBody?: boolean;
   faceScale?: number;
   parallax?: boolean;
+  /** C1 (this pass): the far-hand clearance law passthrough (stickman-v2's
+   *  farClear/farLevel — the solved far-hand band rotates out of the
+   *  reading rect / holds the shoulder line). */
+  farClear?: { x: number; y: number; w: number; h: number };
+  farLevel?: boolean;
   /** a pre-composed pose (the scene's walk/lean staging) — when present it
    *  replaces the gesture-keyed poseAt and the ambience composes onto it */
   pose?: import('./stickman').Pose;
@@ -128,6 +133,8 @@ export function drawPresenter(
       pointAt: shot.pointAt,
       prop: shot.prop,
       parallax: shot.parallax ?? true,
+      farClear: shot.farClear,
+      farLevel: shot.farLevel,
     },
     shot.seed
   );

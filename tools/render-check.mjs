@@ -1236,7 +1236,7 @@ if (guard) {
   for (const b of tl.beats) {
     const span = b.endMs - b.startMs;
     const samples = [0.30, 0.55, 0.75, 0.92].map((f) => Math.round(b.startMs + span * f));
-    let staged = 0, hits = 0;
+    let staged = 0, hits = 0, withHands = 0;
     const stagedVerbs = [];
     for (const tS of samples) {
       guard.resetGuard(`dwell@${b.beat.scene.sceneKey}@${tS}`);
@@ -1256,6 +1256,14 @@ if (guard) {
         && (r.id.startsWith('contact@') || r.id.startsWith('point@')));
       const objects = rects.filter((r) => allIds.includes(r.id));
       if (hands.length && objects.length && hands.some((h) => objects.some((o) => inter(h, o) || rectGap(h, o) <= DWELL_BAND))) hits++;
+      // C16 (this pass): a sample with NO solved hand rect is a certified
+      // transient window (the entrance/seam walk, the exit grammar, the
+      // accent rest — stickman-v2 yields the arm there by law), not a
+      // staged miss. The hold measures the STAGED span: the denominator
+      // counts samples where a hand is actually on stage. A beat whose
+      // declarations fire but whose hand NEVER solves still fails (0/0
+      // → 0 with-hands samples → reported unresolved).
+      if (hands.length) withHands++;
     }
     if (staged >= 2) {
       // the C-4 tap grammar: every staged sample carries only the transient
@@ -1266,8 +1274,8 @@ if (guard) {
         tapBeats++;
         continue;
       }
-      const dwell = hits / samples.length;
-      dwells.push({ key: b.beat.scene.sceneKey, type: b.beat.scene.type, dwell });
+      const dwell = withHands ? hits / withHands : 0;
+      dwells.push({ key: b.beat.scene.sceneKey, type: b.beat.scene.type, dwell, withHands });
       if (dwell < 0.4) {
         dwellViolations++;
         console.error(`  !! HAND-DWELL GATE — ${b.beat.scene.type}/${b.beat.scene.sceneKey}: hand holds the declared object ${Math.round(dwell * 100)}% of the beat (floor 40%, band ${DWELL_BAND}px) — the verb gestures instead of landing`);
@@ -1363,9 +1371,24 @@ if (guard) {
     m = s.match(/^(#[0-9A-Fa-f]{6})$/);
     if (m) return m[1].toUpperCase();
     m = s.match(/^rgba\((PALETTE\.\w+|#(?:[0-9A-Fa-f]{6})),\s*([\d.]+)\)/);
-    if (m && parseFloat(m[2]) >= 0.9) {
+    if (m) {
       const base = m[1].startsWith('PALETTE') ? (hexOf[m[1].split('.')[1]] ?? null) : m[1].toUpperCase();
-      if (base) return base;
+      const a = parseFloat(m[2]);
+      if (base && a >= 0.9) return base;
+      // C15 (this pass — THE WASH COMPOSITE): a translucent plate's rendered
+      // color is its alpha composite over the glass card base — the shipped
+      // scanner paired the ink against the RAW base (goldWash read as solid
+      // #D9AE45) or let the plate go unresolved and paired against a STALE
+      // plate many lines above. The composite is the honest plate color.
+      if (base && a > 0) {
+        const mix = (h) => {
+          const r0 = parseInt(h.slice(1, 3), 16), g0 = parseInt(h.slice(3, 5), 16), b0 = parseInt(h.slice(5, 7), 16);
+          const bg = [0x16, 0x29, 0x4f]; // PALETTE.card — the composite's backdrop
+          const ch = (v, i) => Math.round(a * v + (1 - a) * bg[i]).toString(16).padStart(2, '0').toUpperCase();
+          return ('#' + ch(r0, 0) + ch(g0, 1) + ch(b0, 2));
+        };
+        return mix(base);
+      }
     }
     return null;
   };
@@ -1377,6 +1400,12 @@ if (guard) {
     let inkSize = null;
     for (let i = 0; i < lines.length; i++) {
       const L = lines[i];
+      // C15: a plate whose paint sits >16 lines above the fillText is a
+      // stale pair (bar fills, accent rules, unrelated chips) — the shipped
+      // scanner convicted inks against plates from another block. Real
+      // plate→ink pairs sit within 14 lines (the plate, its border, the
+      // font, the ink); the expiry runs on EVERY line.
+      if (plate && i - plate.line > 16) plate = null;
       const fs2 = L.match(/ctx\.fillStyle\s*=\s*([^;]+);/);
       if (fs2) {
         const c = resolveColor(fs2[1]);

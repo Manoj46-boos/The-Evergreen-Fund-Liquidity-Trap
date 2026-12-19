@@ -314,9 +314,29 @@ export function figureRailFor(
   // with zero allowance for the certified drift/push (the wrapperMatrix
   // right rail flagged at 335s). The margin widens by one drift allowance
   // on both sides; the rail still never crosses the row it clears.
+  // C3 (this pass — THE CAMERA-COMPLETE RAIL LAW): the sweep convicted the
+  // R rail AGAIN at 336-341s/411s (122-220px past the edge): the clamp
+  // budgeted drift alone, but the measured compound is drift + trucks
+  // (camX ≈ 130 design px), the subject layer's 0.40 parallax differential
+  // (the staged cx rides 0.4·camX·s), and the 1.06 camera scale carrying
+  // the 88·rig hip slab. Solved exactly for screen_right ≤ W−10 with
+  // parallax OFF (the matrix hosts present a BASE-PLANE row — the U2 plane
+  // rule): rail_max = W/2 + (W/2 − 10 − T)/S − (88·rig + 8).
   return side === 'L'
     ? Math.max(135, leftMost - env)
-    : Math.min(W - 135, rightMost + env);
+    : Math.min(figureRailMaxR(W, rig), rightMost + env);
+}
+
+/** C3: the camera-complete RIGHT rail bound — the largest staged x whose
+ *  committed ink (88·rig hip slab + 8px air) stays inside the frame at the
+ *  certified worst camera (T=130 design truck, S=1.06 scale). Callers that
+ *  stage a right-rail host MUST keep parallax off (the U2 base-plane rule)
+ *  or add the 0.4·T·S parallax term themselves. */
+export function figureRailMaxR(W: number, rig: number): number {
+  const T = 130; // measured steady-state truck compound (probe: max camX 126)
+  const S = 1.06; // the certified camera cap
+  const hip = 88 * rig + 8;
+  return W / 2 + (W / 2 - 10 - T) / S - hip;
 }
 
 /** P4: the current frame's guard camera (design-grid space), so the

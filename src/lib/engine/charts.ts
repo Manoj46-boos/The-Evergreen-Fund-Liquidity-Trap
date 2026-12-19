@@ -1731,19 +1731,30 @@ export function sourceTag(
   // summary names any citation that still overflows.
   if (tw > maxW) {
     setFont(ctx, size, 400);
-    const words = ((prefix ? prefix + '  ' : '') + body).split(' ');
-    let l1 = '';
-    let l2 = '';
-    for (const w of words) {
-      const test2 = l2 ? l2 + ' ' + w : w;
-      if (l1 && ctx.measureText(test2).width > maxW) { l2 = test2; continue; }
-      if (!l2 && ctx.measureText(l1 ? l1 + ' ' + w : w).width <= maxW) { l1 = l1 ? l1 + ' ' + w : w; }
-      else l2 = test2;
+    const all = ((prefix ? prefix + '  ' : '') + body).split(' ');
+    // C14 (this pass — THE BALANCED WRAP): the shipped greedy loop filled
+    // line 1 to maxW and dumped the remainder on line 2 (ellipsized) — the
+    // audit-strip citations lost their tail words. The split now balances
+    // at the half-width word (both rows ≈ half the citation), then each
+    // row still honors maxW with the word-boundary ellipsis as the true
+    // last resort.
+    const spaceW = ctx.measureText(' ').width;
+    const widths = all.map((w) => ctx.measureText(w).width);
+    const total = widths.reduce((a, b) => a + b, 0) + spaceW * (all.length - 1);
+    let acc = 0, brk = Math.max(1, all.length - 1);
+    for (let wi = 0; wi < all.length - 1; wi++) {
+      acc += widths[wi] + spaceW;
+      if (acc >= total / 2) { brk = wi + 1; break; }
     }
-    if (l2 && ctx.measureText(l2).width > maxW) {
-      // last resort: word-boundary ellipsis on line 2 + the render log
+    let l1 = all.slice(0, brk).join(' ');
+    let l2 = all.slice(brk).join(' ');
+    if (ctx.measureText(l1).width > maxW) {
+      while (l1.includes(' ') && ctx.measureText(l1 + '\u2026').width > maxW) l1 = l1.replace(/\s+[^\s]+$/, '');
+      l1 += '\u2026';
+    }
+    if (ctx.measureText(l2).width > maxW) {
       let t2 = l2;
-      while (ctx.measureText(t2 + '\u2026').width > maxW && t2.includes(' ')) t2 = t2.replace(/\s+[^\s]+$/, '');
+      while (t2.includes(' ') && ctx.measureText(t2 + '\u2026').width > maxW) t2 = t2.replace(/\s+[^\s]+$/, '');
       l2 = t2 + '\u2026';
       console.warn(`[sourceTag] citation wrapped + trimmed: "${l1} / ${l2}"`);
     }
@@ -1783,7 +1794,28 @@ export function sourceTag(
   ctx.lineTo(plateX + 58, citeY - 12);
   ctx.stroke();
   ctx.textAlign = 'left';
-  if (prefix) {
+  // C14 (this pass): the PREFIX path draws the WRAPPED rows — the shipped
+  // draw printed the full unwrapped body on row 1 (the plate measured the
+  // wrapped l1) and the citation clipped at the frame edge mid-word.
+  if (twoLineSrc) {
+    const l1Body = twoLineSrc.l1.replace(/^Sources?:\s*/, '');
+    if (prefix) {
+      setFont(ctx, size, 700);
+      ctx.fillStyle = PALETTE.goldInk;
+      ctx.fillText(prefix, plateX + 70, citeY);
+      const pw = ctx.measureText(prefix).width;
+      setFont(ctx, size, 400);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(l1Body, plateX + 70 + pw + 14, citeY);
+    } else {
+      setFont(ctx, size, 400);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(twoLineSrc.l1, plateX + 70, citeY);
+    }
+    setFont(ctx, size, 400);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.fillText(twoLineSrc.l2, plateX + 70, citeY + 38);
+  } else if (prefix) {
     setFont(ctx, size, 700);
     ctx.fillStyle = PALETTE.goldInk;
     ctx.fillText(prefix, plateX + 70, citeY);

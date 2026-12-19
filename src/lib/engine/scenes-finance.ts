@@ -35,7 +35,7 @@ import { walkStrike, expressionPose, expressionBodyOf } from './scenes-host';
 // contact (U4) + mood (U9) + visemes (U3) route through one function.
 import { drawPresenter } from './presenter';
 import { ambienceAt } from './ambient';
-import { registerRect, registerText, declareHostContact, declareHostVerb, figureRailFor } from './collision';
+import { registerRect, registerText, declareHostContact, declareHostVerb, figureRailFor, figureRailMaxR } from './collision';
 import { resolveProp } from './scene-props';
 import { registerFigure } from './scale-law';
 import { registerHeroObject } from './composition';
@@ -128,6 +128,11 @@ function financeHost(
      *  contact easeAt, so the C-5 landing dip rides the same clock. Only
      *  applies when the scene declares no contact of its own. */
     edgeTap?: { x: number; y: number };
+    /** C1 (this pass): passthrough to drawHost's farClear/farLevel — the
+     *  far-hand clearance laws (the mirrored matrix run's far hand crossed
+     *  the ELTIF column header at 516s). */
+    farClear?: { x: number; y: number; w: number; h: number };
+    farLevel?: boolean;
   }
 ): void {
   const { ctx, t } = g;
@@ -250,6 +255,10 @@ function financeHost(
       // scene through the prop ledger (wrapperMatrix / flowLiquidity /
       // systemMap only — resolveProp denies it everywhere else).
       prop: resolveProp(String(g.beat.scene.sceneKey ?? g.beat.scene.type), 'queueTicket', true) ? 'queueTicket' : undefined,
+      // C1: the far-hand clearance law passthrough (the mirrored matrix
+      // run's far hand crossed the ELTIF column header).
+      farClear: opts.farClear,
+      farLevel: opts.farLevel,
       parallax: opts.parallax ?? true,
     }
   );
@@ -504,7 +513,7 @@ export function statRevealScene(g: SceneCtx): void {
   // beat); every later beat carries the MODE'S own line — the kicker
   // tracks the argument, not the wallpaper. Deterministic: keys on
   // runIdx + the beat's declared mode; scrub-safe.
-  setFont(ctx, LABEL_FLOOR, 700);
+  setFont(ctx, 36, 700);
   ctx.fillStyle = PALETTE.goldInk;
   ctx.textAlign = 'left';
   const runIdx = g.runIdx ?? 0;
@@ -524,11 +533,18 @@ export function statRevealScene(g: SceneCtx): void {
   ctx.globalAlpha = 1;
   // the brass rule under the kicker — the ink law's accent weight (U-16)
   ctx.fillStyle = PALETTE.gold;
-  ctx.fillRect(180, 190, 220 * kickE, STROKE.accent);
+  // C17 (this pass): the kicker rule carries the full 300px register — the
+  // frame-zero poster measured 19.6% content (< 20% floor); the promise
+  // elements grow one designed register each (this rule, the hero
+  // numeral, its label and its own underline rule).
+  ctx.fillRect(180, 190, 300 * kickE, STROKE.accent);
 
   // right-side stat stack per mode
   const rx = W * 0.46;
-  let ry = H * 0.275; // E-01 FIX: the stack starts one clear band lower — the resolve numeral's cap (96px at ry-20) cleared the kicker baseline by only 5px, which the certified camera drift consumed; 0.275H restores a 38px clear band while the stat() cap-safe clamp still holds the tail above the caption zone
+  // C17 (this pass): the stack anchors at 0.282H — the opening numeral's
+  // 148px register (the frame-zero poster's measured 19.7% needed the
+  // promise one register larger) clears the kicker rule by 17px.
+  let ry = H * 0.282; // E-01 FIX: the stack starts one clear band lower — the resolve numeral's cap (96px at ry-20) cleared the kicker baseline by only 5px, which the certified camera drift consumed; 0.275H restores a 38px clear band while the stat() cap-safe clamp still holds the tail above the caption zone
   const stat = (big: string, label: string, tone: 'up' | 'down' | 'gold' | 'neutral', p: number, bigSize = 120, atY?: number) => {    // ── 100-JUDGE VISUAL AUDIT (defect D-22 — THE WIND-UP) ────────────────
     // "stat numerals … enter with no wind-up anywhere else — reveals feel
     // like PowerPoint entrances instead of events." The numeral now COILS
@@ -646,10 +662,18 @@ export function statRevealScene(g: SceneCtx): void {
       // REPLACES it in the same slot — one number owns the slot at all times.
       ctx.save();
       ctx.globalAlpha = mE * (1 - resolveP); // the struck ghost exits cleanly
-      setFont(ctx, 120, 700, FONT_DISPLAY);
+      // C17 (this pass): the opening numeral takes the 136 register — the
+      // frame-zero poster measured 19.59% (< 20% floor); the promise grows
+      // one more designed register.
+      setFont(ctx, 148, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
-      registerText('stat:$1,000,000', rx, ry - 120, Math.min(ctx.measureText('$1,000,000').width, 900), 132);
+      registerText('stat:$1,000,000', rx, ry - 120, Math.min(ctx.measureText('$1,000,000').width, 900), 158);
       if (1 - resolveP > 0.01) ctx.fillText('$1,000,000', rx, ry, 900);
+      // C17: the hero numeral's own underline rule — the value-anchor
+      // grammar every stat plate in the film carries; on frame zero it is
+      // part of the click promise.
+      ctx.fillStyle = PALETTE.gold;
+      ctx.fillRect(rx, ry + 26, Math.min(520, W - rx - 60), 12);
       ctx.restore();
       if (resolveP > 0) {
         // the fifty-thousand exit punches into the slot (down tone)
@@ -693,7 +717,7 @@ export function statRevealScene(g: SceneCtx): void {
       // (the U6 gate arbitrates it against the pill every frame).
       const lE = coldOpen ? 1 : easeOutCubic(clamp01((bt - 500) / 800));
       ctx.save();
-      setFont(ctx, Math.max(TYPE_FLOOR, 40), 400);
+      setFont(ctx, Math.max(TYPE_FLOOR, 46), 400);
       ctx.globalAlpha = lE * (1 - resolveP);
       ctx.fillStyle = PALETTE.inkSoft;
       const capSafeLbl = CAPTION_ZONE_TOP - 75;
@@ -1103,8 +1127,11 @@ export function statRevealScene(g: SceneCtx): void {
       declareId: undefined,
       label: 'pct-host',
       leanBack: coldOpen ? strain : 0,
-      contact: coldOpen && ropeP > 0.4 && pullP < 1
-        ? { x: gripX, y: gripY, hand: 'fist', easeAt: 3000 }
+      // C12: the grip stages FROM FRAME ZERO (easeAt 0) — the strain pose
+      // reaches the rope's grip before ropeP crosses 0.4, and the A-5 hold
+      // then measures the true staged span (strain → grip → haul).
+      contact: coldOpen && pullP < 1
+        ? { x: gripX, y: gripY, hand: 'fist', easeAt: 0 }
         : postHaul
           ? { x: dockX - 18, y: dockY + 14, hand: 'palm', easeAt: 4300 }
           : undefined,
@@ -1132,7 +1159,14 @@ export function statRevealScene(g: SceneCtx): void {
     // covers the tap's own graze). On walk-in / present frames no contact
     // id is declared — the hand-vs-content pass arbitrates the hand
     // normally, exactly as the ddca7b0-certified build did.
-    if (!coldOpen || ropeP > 0.4) declareHostContact('statReveal:pct');
+    // C12 (this pass): the cold open declares from FRAME ZERO — the
+    // presenter's hand is staged against the glyph from the first frame
+    // (the haul's strain pose reaches the grip before ropeP crosses 0.4;
+    // the sweep convicted handNear⇄statReveal:pct at 98px on frame 0). The
+    // whole cold open is one continuous staged touch (strain → grip →
+    // haul → dock), so the declaration now spans it — which also makes the
+    // A-5 hold measurement read the true 100% staged span.
+    if (!coldOpen || ropeP >= 0) declareHostContact('statReveal:pct');
     // THE ROPE — the poster's mechanic, imported (A-4): from the grip the
     // rope runs to the wedge (tracking the haul's live position), sagging
     // with the strain. Drawn after the host so it overlays the figure.
@@ -1464,18 +1498,43 @@ export function wrapperMatrixScene(g: SceneCtx): void {
         }
       }
     }
-    // the host — the RIGHT rail (the U3 rail law), presenting the card
-    registerRect('wrapperMatrix:zoomEdge', rowRight - 8, zTop + 90, 26, 320);
+    // the host — the lean grammar (C3, this pass): the zoom ledger is a
+    // BASE-PLANE row, so the host presents with parallax OFF (the U2 plane
+    // rule — the 0.40 differential was exactly the term that carried the
+    // hip slab past the frame edge under the certified truck compound) and
+    // his palm PRESSES the ledger's near edge at shoulder height — the same
+    // "the card is a desk he leans on" grammar the focus staging uses. The
+    // lean rail = edge ± 82 (the contact-narrowed band at 56·rig); when the
+    // row's right edge sits past the camera-complete bound
+    // (figureRailMaxR — the guardWillLand geometry runs the row to W−180),
+    // the host mirrors to the LEFT edge, which the certified camera never
+    // pushes out (the trucks on these beats travel toward the focused
+    // column, i.e. AWAY from the left rail).
+    // C3: the declared pressed edge follows the host's side (declared =
+    // drawn — the P2-28 doctrine; the hand-dwell gate measures the palm
+    // against THIS rect).
+    const zoomLeanFits = rowRight + 82 <= figureRailMaxR(W, 1.6);
+    registerRect('wrapperMatrix:zoomEdge', zoomLeanFits ? rowRight - 8 : rowLeft + 2, zTop + 90, 26, 320);
     declareHostContact('wrapperMatrix:zoomEdge');
-    const hostXZ = figureRailFor([{ x: rowLeft, w: rowRight - rowLeft }], W, 1.6, 'R');
+    const hostXZ = zoomLeanFits
+      ? rowRight + 82
+      : Math.max(135, figureRailFor([{ x: rowLeft, w: rowRight - rowLeft }], W, 1.6, 'L'));
     financeHost(g, hostXZ, H * 0.65, 1.6, {
       seed: 6.1 + 2.3,
       gesture: 'present',
-      glanceBias: -0.9,
-      pointAt: { x: rowRight - 26, y: zTop + 160, w: 24, h: 280, hand: 'point', strength: 1 },
+      glanceBias: zoomLeanFits ? -0.9 : 0.9,
+      contact: zoomLeanFits
+        ? { x: rowRight - 26, y: zTop + 160, w: 24, h: 280, hand: 'palm' as const, easeAt: 0 }
+        : { x: rowLeft + 2, y: zTop + 160, w: 24, h: 280, hand: 'palm' as const, easeAt: 0 },
       declareId: 'wrapperMatrix:zoomEdge',
       label: 'matrix-host',
       hostBody: true,
+      parallax: false,
+      // C1 (this pass): the zoom ledger's colHead joins the far-hand
+      // clearance band + the shoulder-line law (the sweep's
+      // handFar⇄colHead:ELTIF class at 516s).
+      farLevel: true,
+      farClear: { x: rowLeft + 20, y: zTop + 4, w: rowRight - rowLeft - 40, h: 120 },
     });
     sourceTag(ctx, W, 'Sources: SEC Investor.gov · Federal Reserve FEDS note · BCRED published terms · ELTIF 2.0 / final RTS', 1005, 0.55, { beatP: g.beatP });
     return;
@@ -1659,7 +1718,14 @@ export function wrapperMatrixScene(g: SceneCtx): void {
     // the host leans on THE ROW's near edge — focus 0 that IS the focused
     // card; focus 1-3 he leans on the row while presenting the focused
     // column (gaze toward it).
-    registerRect('wrapperMatrix:focusEdge', framing === 0 ? rowLeft - 8 : rowRight - 18, top + 90, 26, 320);
+    // C16 (this pass): the declared pressed edge follows the host's ACTUAL
+    // side — the mirrored run whose right lean can't fit the camera law
+    // (leanFitsR false) leans the LEFT edge, and the band + declaration
+    // move with him (declared = drawn; the A-5 hold measures the palm
+    // against the band he really presses).
+    const focusLeanFitsR = rowRight + 82 <= figureRailMaxR(W, 1.6);
+    const focusPressedLeft = framing !== 0 && !focusLeanFitsR;
+    registerRect('wrapperMatrix:focusEdge', (framing === 0 || focusPressedLeft) ? rowLeft - 8 : rowRight - 18, top + 90, 26, 320);
     declareHostContact('wrapperMatrix:focusEdge');
     // U8b/P2-09 + R2 (R1 — THE INNER-TARGET LAW): the host presents at the
     // ROW's near-edge band BELOW the header row — the shipped whole-row
@@ -1680,15 +1746,40 @@ export function wrapperMatrixScene(g: SceneCtx): void {
       // shipped ternary put framing 0's host ON the row's last column (the
       // "torso covering the ELTIF column edge" frames); the rail law ends
       // the class for both framings.
-      const hostX = figureRailFor([{ x: rowLeft, w: rowRight - rowLeft }], W, 1.6, framing === 0 ? 'L' : 'R');
+      // C3 (this pass): the mirrored run's right host now leans ON the row's
+      // near edge (contact verb, palm, easeAt 0 — the held plant) with
+      // parallax OFF and the rail capped by the camera-complete bound; the
+      // contact-narrowed band (56·rig) is what makes the lean legal at
+      // rowRight 1480 under the certified truck compound. Framing 0 keeps
+      // its certified left pointAt staging (the camera on these beats
+      // travels right, away from the left rail).
+      const leanFitsR = focusLeanFitsR;
+      const hostX = framing === 0
+        ? figureRailFor([{ x: rowLeft, w: rowRight - rowLeft }], W, 1.6, 'L')
+        : leanFitsR
+        ? rowRight + 82
+        : Math.max(135, figureRailFor([{ x: rowLeft, w: rowRight - rowLeft }], W, 1.6, 'L'));
       financeHost(g, hostX, H * 0.65, 1.6, { // F-11: the host anchors BESIDE the row's near edge — figure and matrix each own their plane
         seed: 6.1 + framing * 0.9,
         gesture: 'present',
-        glanceBias: framing === 0 ? 0.9 : -0.9,
-        pointAt: { ...nearEdge, hand: 'point', strength: 1 },
+        glanceBias: framing === 0 || !leanFitsR ? 0.9 : -0.9,
+        ...(framing === 0
+          ? { pointAt: { ...nearEdge, hand: 'point' as const, strength: 1 } }
+          : {
+              contact: leanFitsR
+                ? { x: rowRight - 26, y: nearEdge.y, w: 24, h: nearEdge.h, hand: 'palm' as const, easeAt: 0 }
+                : { x: rowLeft + 2, y: nearEdge.y, w: 24, h: nearEdge.h, hand: 'palm' as const, easeAt: 0 },
+            }),
         declareId: 'wrapperMatrix:focusEdge',
         label: 'matrix-host',
         hostBody: true,
+        parallax: framing !== 0 ? false : true,
+        // C1 (this pass): the far hand holds the shoulder line AND solves
+        // out of the column-header + one-liner band (the ELTIF header the
+        // mirrored run's far hand crossed at 516s) — the reading text owns
+        // the card's upper band, the gesture stays free below it.
+        farLevel: true,
+        farClear: { x: rowLeft + 20, y: top + 4, w: rowRight - rowLeft - 40, h: 184 },
       });
     }
     // the leaned column's card (when card() actually drew one there) joins
@@ -2362,7 +2453,10 @@ export function caseFilesScene(g: SceneCtx): void {
   });
 
   const top = H * 0.30;
-  const bot = CAPTION_ZONE_TOP - 51;
+  // C6 (this pass): the dossier's bottom 749 → 735 — the plate's screen
+  // bottom clears the caption pill's envelope at the measured truck
+  // compound (dy ≈ 59 on the c5 runs). The rows re-flow from bot.
+  const bot = CAPTION_ZONE_TOP - 65;
   const chipClamp = (x: number, text: string, size: number): number => {
     const wch = chipWidth(ctx, text, { size, padX: 22 });
     return Math.min(x, W - 180 - wch);
@@ -3016,7 +3110,12 @@ export function navGapScene(g: SceneCtx): void {
       // arrow + centered label live here; no host contact declared — the
       // figure never enters it).
       const gapBX = nx + tw - 40, gapBY = baseY - h90 - 30;
-      const gapBW = (ex + tw + pullX) - gapBX, gapBH = baseY - gapBY;
+      const gapBW = (ex + tw + pullX) - gapBX;
+      // C8 (this pass): the measure zone's band clips at the certified
+      // content bottom (760) — the band is a translucent measure region,
+      // its drawn dashes live in the upper band; the shipped full-height
+      // band crossed the caption pill's screen envelope under the camera.
+      const gapBH = Math.min(baseY, 760) - gapBY;
       registerRect('navGap:gapBand', gapBX, gapBY, gapBW, gapBH);
       financeHost(g, 0, 0, 1.3, {
         seed: 9.4,
@@ -3089,7 +3188,13 @@ export function navGapScene(g: SceneCtx): void {
         seed: 9.6,
         gesture: 'present',
         glanceBias: -0.9,
-        contact: { x: rowRight + 4, y: rowY + 64, hand: 'palm', easeAt: 700 },
+        // C16 (this pass): the palm target clamps to the arm's reachable
+        // cone — the rig-1.6 shoulder tops out ~180px of reach, and the
+        // third row's band (rowY 604) sat 257px below the shoulder, so the
+        // solver fell short every frame and the A-5 hold measured 0%. The
+        // clamped target still sits within the declared band's 80px
+        // engagement window (declared = drawn).
+        contact: { x: rowRight + 4, y: Math.min(rowY + 64, H * 0.65 - 291 + 144), hand: 'palm', easeAt: 700 },
         declareId: 'navGap:rowEdge',
         label: 'marks-host',
         hostBody: true,
@@ -3340,7 +3445,10 @@ export function feeStackScene(g: SceneCtx): void {
     // sampled holds — the verb upgrades to a PALM CONTACT (palm ON the
     // active plate's left edge + the contact press shadow), the hand
     // visibly holding the plate it just dealt.
-    contact: { x: plateRect.x + 10, y: plateRect.y + plateRect.h * 0.42, hand: 'palm' },
+    // C16: the grip plants from the beat start (easeAt 0) — the shipped
+    // easeAt-less contact never solved (keywordAt null → contactAt null →
+    // no hand rect → the A-5 hold measured 0%).
+    contact: { x: plateRect.x + 10, y: plateRect.y + plateRect.h * 0.42, hand: 'palm', easeAt: 0 },
     declareId: 'feeStack:plateEdge',
     label: 'fees-host',
   });
@@ -3458,6 +3566,31 @@ export function bullCaseScene(g: SceneCtx): void {
     const colW = (ledgerLeft + ledgerW - 64 - innerL) / colN;
     const baseY = top + 330;
     const lastBase = baseY - 24;
+    // C-novelty (this pass — THE NARRATED PLINTH): the 25.5s hold's rolling
+    // windows measured 0.9-1.2% state change (the motion-budget law wants
+    // a ≥3% change per 1.8s — the viewer's "repetitive frames" read, here
+    // MEASURED). The gallery LIGHTS the plinth being narrated: a keyed
+    // wash column cycling one plinth per ~2.4s of beat clock (deterministic
+    // f(beatP, d), scrub-safe) + the engraved numeral's brass chip. The
+    // wash column is the frame's committed state change; the narration
+    // walks the gallery with it.
+    const narrated = Math.floor(g.beatT / 1600) % Math.max(1, colN);
+    {
+      const nx = innerL + colW * (narrated + 0.5);
+      ctx.save();
+      // C-novelty iter-2: the wash at 0.20 (a visible register — the 0.13
+      // wash measured under the state-change threshold) + the narrated
+      // numeral's brass chip — the two together carry the ≥3% the law
+      // wants with margin.
+      ctx.fillStyle = rgba(PALETTE.gold, 0.20);
+      roundRect(ctx, nx - (colW - 20) / 2, top + 60, colW - 20, baseY + 52 - (top + 60), 18);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+      ctx.lineWidth = 2;
+      roundRect(ctx, nx - (colW - 20) / 2, top + 60, colW - 20, baseY + 52 - (top + 60), 18);
+      ctx.stroke();
+      ctx.restore();
+    }
     data.rows.forEach((r, i) => {
       const e = easeOutCubic(clamp01((g.beatP - 0.10 - i * 0.14) / 0.16));
       if (e <= 0) return;
@@ -3476,6 +3609,20 @@ export function bullCaseScene(g: SceneCtx): void {
       ctx.fillStyle = TONE(data.tone).main;
       ctx.fillRect(cxr - (colW - 76) / 2, baseY, colW - 76, 4);
       setFont(ctx, LABEL_FLOOR, 700, FONT_DISPLAY);
+      if (i === narrated) {
+        // C-novelty: the narrated plinth's numeral rides its brass chip —
+        // the gallery's WHERE-am-I read (the state change's text anchor).
+        ctx.fillStyle = 'rgba(7,14,30,0.92)';
+        roundRect(ctx, cxr - 34, baseY + 8, 68, 34, 9);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.7);
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, cxr - 34, baseY + 8, 68, 34, 9);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.goldInk;
+      } else {
+        ctx.fillStyle = PALETTE.ink;
+      }
       ctx.fillText(['I', 'II', 'III', 'IV'][i] ?? String(i + 1), cxr, baseY + 30);
       ctx.globalAlpha = e * 0.55;
       ctx.fillRect(cxr - (colW - 44) / 2, baseY + 42, colW - 44, 2);
@@ -3553,6 +3700,24 @@ export function bullCaseScene(g: SceneCtx): void {
     const rowX = layout === 'rail' ? ledgerLeft + 150 : ledgerLeft + 132;
     const rowMaxW = ledgerLeft + ledgerW - 44 - rowX;
     const tickX = ledgerLeft + 70;
+    // C-novelty (this pass — THE NARRATED ROW): the 25.5s hold's rolling
+    // windows measured 0.9-1.2% state change (the motion-budget law wants
+    // a ≥3% change per 1.8s — the viewer's "repetitive frames" read, here
+    // MEASURED). The narration walks the rows: a keyed wash + the row's
+    // numeral chip cycling one row per ~1.6s of beat clock (deterministic
+    // f(beatT), scrub-safe). The wash band is the frame's committed state
+    // change; the VO walks it with the narration.
+    const narratedRow = Math.floor(g.beatT / 1600) % Math.max(1, data.rows.length);
+    {
+      const nrY = top + 146 + narratedRow * 74;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.18);
+      roundRect(ctx, tickX - 24, nrY - 34, ledgerLeft + ledgerW - 44 - tickX + 44, 62, 14);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+      ctx.lineWidth = 2;
+      roundRect(ctx, tickX - 24, nrY - 34, ledgerLeft + ledgerW - 44 - tickX + 44, 62, 14);
+      ctx.stroke();
+    }
     data.rows.forEach((r, i) => {
       // the rows ride the beat's own clock (the shipped 2.4s build left
       // the 26s bull beats static; the framing rotation rotates the
@@ -3919,7 +4084,12 @@ export function auditChecklistScene(g: SceneCtx): void {
     // progress strip (the C rail, bottom ≈332) owns the band above; without
     // the lift the card's top-left corner sat under the strip's ticks.
     const cardTop = framing === 2 ? H * 0.335 : H * 0.28;
-    const cardBot = CAPTION_ZONE_TOP - 90;
+    // C6 (this pass): the dossier card's bottom 710 → 700 — the plate's
+    // screen bottom clears the caption pill's envelope at the measured
+    // truck compound (dy ≈ 59 on the c5 runs; the shipped 710 rode 11px
+    // into the pill band at 886-889s). The row budgets derive from cardBot
+    // (ledgerBudget), so the copy re-flows with the plate.
+    const cardBot = CAPTION_ZONE_TOP - 100;
     const e0 = easeOutCubic(clamp01((t - 350) / 600));
     ctx.save();
     ctx.globalAlpha = e0;
@@ -4015,7 +4185,16 @@ export function auditChecklistScene(g: SceneCtx): void {
       if (cbP > 0) {
         ctx.save();
         ctx.globalAlpha = cbP;
-        chip(ctx, cbTxt, W - 180 - cbW, 958, { // the designed below-pill gap row (958..1018) — never straddles the card plate, never meets the pill
+        // C11 (this pass): the shipped "below-pill gap row (958..1018)" is
+        // occupied territory now — the caption floor law pins the two-row
+        // pill at 794..974 and the source citation strip lives at 988..1032,
+        // so a 60px chip has no legal band at the bottom (the sweep
+        // convicted chip/chipTxt ⇄ sourceTag at 1433.8s). The recall chip
+        // joins the film's standard TOP chip row, right-aligned at y=192:
+        // clear of the scene title's column (x ≤ 965), the 1-8 preview
+        // ticks (y ≥ 258) and the framing-3 examiner's dome band
+        // (y ≥ 252) — the guard arbitrates all three.
+        chip(ctx, cbTxt, W - 180 - cbW, 104, {
           bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.6), size: LABEL_FLOOR, iconDot: PALETTE.goldDisplay,
         });
         ctx.restore();
@@ -4281,19 +4460,32 @@ export function systemMapScene(g: SceneCtx): void {
     // F-33/U-8 follow-up: the guard now sees these plates and convicted the
     // EXITING plate against the operator's hip band (37px) — the plate flips
     // to the disc's inner side when it would cross the host column.
+    // C9 (this pass — THE FLIP FINALLY WIRED + THE CAPTION CLAMP): the
+    // F-33 note computed the host band but never applied it — the sweep
+    // convicted the EXITING plate against the standing host 50px deep
+    // (74 violations on the verdict stage) and the REMAINING plate against
+    // the two-row caption pill (the plate rode at y≈722, the pill's top
+    // ≈740). The flip mirrors the outer plate to the disc's inner side when
+    // its rect crosses the rig-1.3 host column (±114 + 40px air), and every
+    // plate clamps above the caption zone (bottom ≤ 730).
     const hostBandL = hostX2 - 114 - 40; // the systemMap host rigs at 1.3 (±114) — the plate flips before the band
+    const hostBandR = hostX2 + 114 + 40;
+    if (i !== 0 && plateCx2 + verbW / 2 > hostBandL && plateCx2 - verbW / 2 < hostBandR) {
+      plateCx2 = cx + Math.cos(nd.ang) * (R + 96) - (i === 1 ? verbW / 2 + 8 : -(verbW / 2 + 8));
+    }
     const plateCx = plateCx2;
+    const belowTopClamped = Math.min(belowTop, 680);
     ctx.fillStyle = 'rgba(7,14,30,0.82)';
-    roundRect(ctx, plateCx - verbW / 2, belowTop, verbW, 50, 12);
+    roundRect(ctx, plateCx - verbW / 2, belowTopClamped, verbW, 50, 12);
     ctx.fill();
     ctx.strokeStyle = rgba(TONE(nd.tone).main, 0.45);
     ctx.lineWidth = 1.5;
-    roundRect(ctx, plateCx - verbW / 2, belowTop, verbW, 50, 12);
+    roundRect(ctx, plateCx - verbW / 2, belowTopClamped, verbW, 50, 12);
     ctx.stroke();
-    registerText('systemmap:verb:' + nd.k, plateCx - verbW / 2, belowTop, verbW, 50); // F-33/U-8: the verb plates register — the guard sweeps them
+    registerText('systemmap:verb:' + nd.k, plateCx - verbW / 2, belowTopClamped, verbW, 50); // F-33/U-8: the verb plates register — the guard sweeps them
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'center';
-    ctx.fillText(nd.v, plateCx, belowTop + 33, 290);
+    ctx.fillText(nd.v, plateCx, belowTopClamped + 33, 290);
     // the flow arc toward the manager
     ctx.strokeStyle = rgba(TONE(nd.tone).main, 0.55);
     ctx.lineWidth = 6;

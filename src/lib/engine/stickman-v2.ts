@@ -1614,6 +1614,14 @@ export function drawStickmanV2(
      * default 0.40 — the certified register). */
     parallax?: boolean;
     parallaxAmt?: number;
+    /** C1 (this pass — THE FAR-HAND CLEARANCE LAWS): the far arm solves
+     *  against the scene's reading type with its own kinematics.
+     *  farLevel — the far hand's glyph never rises above the shoulder line
+     *  (the editorial host's law: the raised far strike crossed the kicker
+     *  chip and the headline block). farClear — the solved hand band
+     *  rotates out of this design-space reading rect (trio's sub rows). */
+    farLevel?: boolean;
+    farClear?: { x: number; y: number; w: number; h: number };
     /** PANEL-12 / P3-2: perspective-floor scenes pass the vanishing-point
      * skew for the soft ground-shadow ellipse (aiDatacenter). */
     shadowSkew?: number;
@@ -1967,11 +1975,13 @@ export function drawStickmanV2(
       // hostBodyWalk — the pill pass treats the walk window the way it
       // treats certified camera transitions (the figure is transient; the
       // settled framing is what the caption-plating rule protects).
+      const hipTop = groundY - 118 * scale;
+      const hipBot = Math.min(hipTop + 142 * scale, 766);
       registerRect(
         r.walkPhase !== undefined
           ? `hostBodyWalk@${Math.round(cx)},${Math.round(groundY)}`
           : `hostBodyHip@${Math.round(cx)},${Math.round(groundY)}`,
-        cx - envHalf * scale, groundY - 118 * scale, envHalf * 2 * scale, 142 * scale,
+        cx - envHalf * scale, hipTop, envHalf * 2 * scale, Math.max(40, hipBot - hipTop),
         'host',
         // RESIDUAL R1: walk marker rides with the walk id; the slab also
         // carries noEdge — its ±88 half-width is the ARM-REACH allowance
@@ -2019,15 +2029,26 @@ export function drawStickmanV2(
     // measure the stance too (±44 — the stepped root already rides cx);
     // the walking stride keeps its true ±80 (the swing is committed ink).
     const feetHalf = r.walkPhase !== undefined ? 80 : (r.contact ? 44 : 32);
-    registerRect(
-      `stickman@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - feetHalf * scale, groundY - 12 * scale, feetHalf * 2 * scale, 37 * scale,
-      'host',
-      // RESIDUAL R1: the stride band carries the walk marker — the edge
-      // rule exempts the walk window (the same transient class the pill
-      // pass exempts); the planted-foot D3 rule stays live.
-      { walk: r.walkPhase !== undefined }
-    );
+    // C2 (this pass — THE COMMITTED-BOTTOM CLIP): the feet band clips at
+    // the certified content bottom (766 — the director's own envelope law).
+    // The DRAWN shoes keep their full extent (behind the opaque caption
+    // pill's top pad — the lower-third overlay grammar); the band the
+    // guard arbitrates stops where the pill's screen envelope begins, so
+    // the certified staging no longer convicts against the caption's
+    // camera-carry (the sweep's feet-vs-pill class on the c1-semi holds).
+    {
+      const feetTop = groundY - 12 * scale;
+      const feetBot = Math.min(feetTop + 37 * scale, 766);
+      registerRect(
+        `stickman@${Math.round(cx)},${Math.round(groundY)}`,
+        cx - feetHalf * scale, feetTop, feetHalf * 2 * scale, Math.max(20, feetBot - feetTop),
+        'host',
+        // RESIDUAL R1: the stride band carries the walk marker — the edge
+        // rule exempts the walk window (the same transient class the pill
+        // pass exempts); the planted-foot D3 rule stays live.
+        { walk: r.walkPhase !== undefined }
+      );
+    }
   } else {
     // D-10 (the walk-aware slab): the ±122 standing slab registered a
     // MID-STRIDE walker too — at every walk-in entrance the slab crossed
@@ -2045,9 +2066,11 @@ export function drawStickmanV2(
     // envelopes); the walking stride keeps its true ±80.
     const slabHalf = r.walkPhase !== undefined ? 80 : 34;
     if (r.walkPhase === undefined || cx > slabHalf * scale + 2) {
+      const slabTop = groundY - 12 * scale;
+      const slabBot = Math.min(slabTop + 48 * scale, 766);
       registerRect(
         `stickman@${Math.round(cx)},${Math.round(groundY)}`,
-        cx - slabHalf * scale, groundY - 12 * scale, slabHalf * 2 * scale, 48 * scale,
+        cx - slabHalf * scale, slabTop, slabHalf * 2 * scale, Math.max(20, slabBot - slabTop),
         'content',
         // RESIDUAL R1: walk marker on the non-hostBody slab too.
         { walk: r.walkPhase !== undefined }
@@ -2319,9 +2342,39 @@ export function drawStickmanV2(
     // the gesture. The counter is 40% of the near arm's accent, opposing
     // direction — body balance reads as "a real gesture", not "a pose".
     const counterSmear = (r.smear ?? 0) * 0.40;
-    const farAU = pose.lAU + counterSmear * 8;   // small upward counter
-    const farAL = pose.lAL - counterSmear * 12;  // small outward counter
-    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + SH_Y + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, INK.armFar[0], INK.armFar[1], INK.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass · CR-1 anchor (far arm keeps its certified x: the deltoid CAP carries the shoulder read; the near arm owns the anchor shift)
+    // C1 (this pass — THE FAR-HAND CLEARANCE LAWS): the far arm's accent
+    // raise crossed the editorial type column (the kicker chip 55px, the
+    // headline block 33px) and trio's sub rows at chest height — the sweep
+    // convicted every one. Two scene-facing laws solve the arm with its own
+    // kinematics (limb2's endpoint math, no boil) BEFORE the draw:
+    //   farLevel  — the far hand's glyph never rises above the shoulder
+    //   line: the emphatic above-the-shoulder far strike retires; the
+    //   sweep, the elbow bend and the counter-balance all stay.
+    //   farClear  — the solved hand band rotates out of the given reading
+    //   rect (the same flatten-against-the-edge grammar the near hand's
+    //   enforce solve uses). Max 14 iterations, then the arm holds.
+    let farAU = pose.lAU + counterSmear * 8;   // small upward counter
+    let farAL = pose.lAL - counterSmear * 12;  // small outward counter
+    const farSX = neckX - 4 + Math.sin(shT) * -4;
+    const farSY = neckY + SH_Y + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6;
+    if (r.farLevel) {
+      for (let k = 0; k < 20 && Math.cos(farAU * D2R) * U_ARM + Math.cos(farAL * D2R) * L_ARM < 0; k++) {
+        farAU += 4; farAL += 5;
+      }
+    }
+    if (r.farClear) {
+      const handR0 = (pose.lHand === 'point' ? 26 : 21) * scale;
+      const sgnF = r.flip ? -1 : 1;
+      for (let k = 0; k < 14; k++) {
+        const hx0 = cx + sgnF * (farSX + Math.sin(farAU * D2R) * U_ARM + Math.sin(farAL * D2R) * L_ARM) * scale;
+        const hy0 = groundY + (farSY + Math.cos(farAU * D2R) * U_ARM + Math.cos(farAL * D2R) * L_ARM) * scale;
+        const hit = hx0 + handR0 > r.farClear.x && hx0 - handR0 < r.farClear.x + r.farClear.w
+          && hy0 + handR0 > r.farClear.y && hy0 - handR0 < r.farClear.y + r.farClear.h;
+        if (!hit) break;
+        farAU += 4; farAL += 6;
+      }
+    }
+    const farHand = limb2(ctx, farSX, farSY, farAU, farAL, U_ARM, L_ARM, INK.armFar[0], INK.armFar[1], INK.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass · CR-1 anchor (far arm keeps its certified x: the deltoid CAP carries the shoulder read; the near arm owns the anchor shift)
     farHandRef = farHand;
     bbTouch(farHand.ex, farHand.ey, 18); // PHASE 3 bbox: far hand glyph
     // 100-JUDGE PANEL REPORT (fix A3 — THE ROLLED SLEEVE, far arm): the
@@ -2336,9 +2389,9 @@ export function drawStickmanV2(
       // BRONZE (#6E5210), a full register darker than the shirt: the read is
       // "gold workshirt, sleeves pushed up", with a clear cuff edge at feed.
       taper(ctx,
-        neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6,
-        neckX - 4 + Math.sin(shT) * -4 + Math.sin(farAU * D2R) * U_ARM * 0.58,
-        neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6 + Math.cos(farAU * D2R) * U_ARM * 0.58,
+        farSX, farSY - 5,
+        farSX + Math.sin(farAU * D2R) * U_ARM * 0.58,
+        farSY - 5 + Math.cos(farAU * D2R) * U_ARM * 0.58,
         INK.armFar[0] + 5, INK.armFar[0] - 1, '#6E5210');
     }
       handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
