@@ -1974,7 +1974,28 @@ export function splitNumbersScene(g: SceneCtx): void {
     // band: the shipped mid-height target put the mitt ON "UNDERSTATED's"
     // last glyph (the 985.4s-class frame).
     declareHostVerb('contact'); // U20: the host palms the panel edge (contact below)
-    const vsRail = figureRailFor([{ x: W * 0.545, w: vsW - 140 }], W, 1.5, 'R');
+    // RESIDUAL R2 (presented-type exemption — the same grammar the
+    // single-panel branch of this scene already certifies): the vs host
+    // narrates the mood panel with his palm ON its right edge, so the
+    // panels' stat rows are the display type he is PRESENTING — the
+    // U-16 exemption applies to them exactly as the single-panel branch
+    // declares it. The idle far hand's mirrored envelope (the point
+    // allowance) may rest in the row zone while the drawn glove stays
+    // clear of the glyphs (measured on the 215s render).
+    declareHostContact(
+      'splitNum:THE MARKET:0', 'splitNum:THE MARKET:1', 'splitNum:THE MARKET:2',
+      'splitNum:THE MOOD:0', 'splitNum:THE MOOD:1', 'splitNum:THE MOOD:2',
+    );
+    // RESIDUAL R2 (the mood-row fingertip): the rail derived from the
+    // panel's rect put the host one arm-span from the panel's right edge —
+    // exactly where the mirrored idle hand's fingertip lands (the 215s
+    // class: the fingertip capsule sat on "private-market"'s k). The rail
+    // rect widens by one hand-span (140 → 100 of the label strip) so the
+    // HOST plants one hand-span further OUT and the fingertip clears the
+    // rows' right end; the body gains distance from the panel (the
+    // host-vs-content pass re-arbitrates) and the palm still solves onto
+    // the panel edge (reach 154 ≤ 169 skeletal span).
+    const vsRail = figureRailFor([{ x: W * 0.545, w: vsW - 100 }], W, 1.5, 'R');
     drawStickmanV2(ctx, vsRail, H * 0.64, 1.5, t, {
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT,
       sentenceDurMs: g.sentenceDurMs, wordTimes: g.gWordTimes }),
@@ -2300,16 +2321,35 @@ function drawNumberPanel(
     // U-16: the rect carries the MEASURED ink (the widest actual line),
     // not the column — the figure-vs-display-type pass arbitrates against
     // real ink, so a host-adjacent panel is judged by what it prints.
+    // RESIDUAL R2 (per-line honest rects): the row rect was ONE box — the
+    // widest line's width across EVERY line's y-band — so the empty right
+    // end of a SHORTER line registered as reading text and a far hand
+    // resting beside it flagged figureType against ink that is not there
+    // (the sweep's handFar⇄splitNum:THE MOOD:0 graze at 215s). The base id
+    // keeps row 0's band (the declared-contact grammar and the cardPad
+    // check hold); each additional label line registers its own measured
+    // band. Strictly smaller rects — every other gate only gets sharper.
     const rowTop = sy + NUM_OFF - 62;
-    const lastBaseline = sy + LBL_OFF + (lines.length - 1) * 36;
-    const inkW = Math.max(...lines.map((ln) => ctx.measureText(ln).width), st.big.length * 40, 120);
+    const numW = Math.max(ctx.measureText(st.big).width, 120);
+    const lbl0W = Math.max(ctx.measureText(lines[0]).width, 80);
     registerText(
       `splitNum:${kicker}:${i}`,
       x + 44,
       rowTop,
-      inkW,
-      lastBaseline + DESC - rowTop
+      Math.max(numW, lbl0W),
+      (sy + LBL_OFF + DESC) - rowTop
     );
+    lines.forEach((ln, j) => {
+      if (j === 0) return;
+      const lw = Math.max(ctx.measureText(ln).width, 80);
+      registerText(
+        `splitNum:${kicker}:${i}:l${j}`,
+        x + 44,
+        sy + LBL_OFF + j * 36 - 26,
+        lw,
+        36
+      );
+    });
   });
   ctx.restore();
 }

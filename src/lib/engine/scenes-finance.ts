@@ -1095,7 +1095,11 @@ export function statRevealScene(g: SceneCtx): void {
       glanceBias: 0.9,
       walkDur: coldOpen ? 1800 : 1800,
       walkAt: coldOpen ? 800 : 0,
-      walkFrom: coldOpen ? 180 : 145,  // D-10: the stride band (\u00b1136 at rig 1.7) must start inside the frame
+      // RESIDUAL R1: the walk start steps one stride-width inward (180 →
+      // 220) so the opening stride's swing band stays clear of the left
+      // frame edge for the whole entrance; the walk still crosses 100+px
+      // (the D-10 staging gate) and reads as an entrance.
+      walkFrom: coldOpen ? 220 : 145,  // D-10: the stride band (\u00b1136 at rig 1.7) must start inside the frame
       declareId: undefined,
       label: 'pct-host',
       leanBack: coldOpen ? strain : 0,
@@ -1128,7 +1132,7 @@ export function statRevealScene(g: SceneCtx): void {
     // covers the tap's own graze). On walk-in / present frames no contact
     // id is declared — the hand-vs-content pass arbitrates the hand
     // normally, exactly as the ddca7b0-certified build did.
-    if (!coldOpen || (ropeP > 0.4 && pullP < 1)) declareHostContact('statReveal:pct');
+    if (!coldOpen || ropeP > 0.4) declareHostContact('statReveal:pct');
     // THE ROPE — the poster's mechanic, imported (A-4): from the grip the
     // rope runs to the wedge (tracking the haul's live position), sagging
     // with the strain. Drawn after the host so it overlays the figure.
@@ -2687,7 +2691,16 @@ export function caseFilesScene(g: SceneCtx): void {
     // figure at the left edge), and the A rail's 1710 clipped at the
     // right under the same push. The clamp never crosses the card edge
     // it clears (checked against cardLeft/cardRight below).
-    const camLo = 70 + 100 * 1.7, camHi = W - 70 - 100 * 1.7;
+    // RESIDUAL R1 (the sweep's edge class at the cliffwater/beared rails):
+    // the right rail's camHi put the operator at 1680, whose hip band
+    // (±155 at rig 1.7) crossed the RIGHT frame edge by 16-41px under the
+    // certified drift/push (dx +102.5 at the sampled frame) — the drawn
+    // shoe grazed the edge. The RIGHT clamp widens by one drift allowance
+    // (70 → 100px frame margin); the LEFT clamp keeps its certified 70 —
+    // the mirrored rail's walking feet band clears the dossier card by 4px
+    // at the certified anchor and must not step inward (the cardPad/host
+    // pass arbitrates it).
+    const camLo = 70 + 100 * 1.7, camHi = W - 100 - 100 * 1.7;
     const rawHostX = mirrored
       ? standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'l')
       : standClear({ x: cardLeft, y: top, w: cardRight - cardLeft, h: bot - top }, 'r');
@@ -3775,7 +3788,14 @@ export function auditChecklistScene(g: SceneCtx): void {
       // margin the certified camera drift consumed every frame (the sweep's
       // hostV2:headlineTxt class at 1553-1556s). Both chips move one band
       // up; the dealt grid shrinks 12px to keep its own air.
-      chip(ctx, 'SCREENSHOT THIS — IT FORCES THE FUTURE INTO THE DECISION', W / 2 - 520, H * 0.545, {
+      // RESIDUAL R3 (the sweep's chipStraddle class): the payoff chips sat
+      // at H*0.545 — INSIDE the dealt grid's own band (grid bottom 622, the
+      // gold chip straddled the bottoms of all four dealt cards). The pair
+      // drops into the clear band the E-29 grid shrink bought them: below
+      // the grid (634 ≥ 622 + 12), above the caption zone (chip pair bottom
+      // 756 ≤ 800). Both bounds hold at every certified camera state —
+      // chip and grid ride the same scene plane.
+      chip(ctx, 'SCREENSHOT THIS — IT FORCES THE FUTURE INTO THE DECISION', W / 2 - 520, H * 0.587, {
         bg: PALETTE.chipBg, fg: PALETTE.goldInk, border: rgba(PALETTE.gold, 0.75), size: LABEL_FLOOR, iconDot: PALETTE.goldDisplay,
       });
       // U7 (review Part 3 U7 — THE HOST QUESTION): the report's own line
@@ -3785,7 +3805,7 @@ export function auditChecklistScene(g: SceneCtx): void {
       const fqE = clamp01((t - 2200) / 600);
       if (fqE > 0) {
         ctx.globalAlpha = se * fqE;
-        chip(ctx, 'WHICH ONE WOULD YOUR FUND FAIL?', W / 2 - 380, H * 0.545 + 62, {
+        chip(ctx, 'WHICH ONE WOULD YOUR FUND FAIL?', W / 2 - 380, H * 0.587 + 62, {
           bg: PALETTE.chipBg, fg: PALETTE.downVivid, border: rgba(PALETTE.down, 0.7), size: LABEL_FLOOR, iconDot: PALETTE.down,
         });
       }

@@ -1627,8 +1627,25 @@ export function barsCompareScene(g: SceneCtx): void {
   // still landing on row two's bar cap.
   // R2: the gripped row is the DESIGNED touch — declared.
   if (bars.length > 1) declareHostContact(`barRow:${String(bars[1].label).slice(0, 14)}`);
-  hostSmall(g, 150, 'present', 13, H * 0.66, 1.5, 0, 'aha', 1.4, 1, true, 0.4, // F-07 RETRACTED AT FULL RES: the row labels (x 240, y above 460) clear the figure — the sheet-scale 'head over year label' did not reproduce; the anchor stays certified
-    undefined, undefined, { x: 286, y: 458, hand: 'fist' as const }, 'right');
+  // RESIDUAL R1 (the sweep's edge class at the launches beat): the host's
+  // hip band rode the certified camera drift (dx −51.8) past the LEFT frame
+  // edge. Two-part fix that keeps the certified anchor and the fist-on-bar
+  // staging (an inward anchor step made the raised forearm cross the
+  // "2023 – 2025" row label — panel-caught): the staging joins the
+  // CERTIFIED PLANE RULE (parallax false — the same rule trioConverge/
+  // statCards certify for hosts whose clearance the camera push's
+  // foreground differential consumes; the satchel ink returns inside the
+  // frame with the differential gone), and the standing contact feet band
+  // narrows to the drawn stance (stickman-v2: 70 → 44 units) so the band
+  // stops over-claiming the edge the drawn ink never touches.
+  // the fist retargets to the bar's own body (the cap's left shoulder) and
+  // the anchor steps half a stance inward (150 → 158): with the plane rule
+  // back at the certified register (parallax true) the drawn figure keeps
+  // the certified elbow line (the raised forearm must not cross the
+  // "2023 – 2025" row label — panel-caught) while the satchel ink and the
+  // narrowed contact feet band (44 units) clear the left edge.
+  hostSmall(g, 158, 'present', 13, H * 0.66, 1.5, 0, 'aha', 1.4, 1, true, 0.4,
+    undefined, undefined, { x: 240, y: 470, hand: 'fist' as const }, 'right');
 }
 
 // ── trioConverge scene ─────────────────────────────────────────────────────
@@ -1691,7 +1708,24 @@ export function trioConvergeScene(g: SceneCtx): void {
     setFont(ctx, 40, 700, FONT_DISPLAY);
     ctx.fillStyle = tone ? tone.main : PALETTE.ink;
     ctx.textAlign = 'center';
-    registerText(`trio:big:${names[i]}`, x + 14, y + 20, w - 28, 48);
+    // RESIDUAL R2 (the U-16 measured-rect law applied to the big row): the
+    // big label registered the FULL column width (w-28) — the empty margins
+    // either side of the glyphs were registered as reading text, so a hand
+    // resting in the margin flagged figureType against ink that does not
+    // exist (the sweep's handFar⇄trio:big graze at 95s). The rect measures
+    // the actual glyphs — the same law trio:sub already certifies.
+    {
+      const bigW = Math.min(ctx.measureText(String(names[i])).width + 8, w - 28);
+      registerText(`trio:big:${names[i]}`, x + w / 2 - bigW / 2, y + 20, bigW, 48);
+      // RESIDUAL R2 (the corridor law): the card's label COLUMN — glyph ink
+      // plus its own margins — is the zone the contact palm's sweep must
+      // never cross (stickman-v2's U-9 park law reads it; the glyph passes
+      // skip it). The certified park on this card's edge was the
+      // corridor-driven short park; the measured-rect fix above removed the
+      // phantom hit that accidentally provided it, so the corridor
+      // registers explicitly and the park is law, not accident.
+      registerText(`trio:bigCol:${names[i]}`, x + 14, y + 20, w - 28, 48, false, { band: 'corridor' });
+    }
     ctx.fillText(names[i], x + w / 2, y + 56, w - 28);
     // the item's sub label — what the card's leg MEANS (U-19: the beats'
     // own words, not the survey's index caption)
@@ -1699,16 +1733,31 @@ export function trioConvergeScene(g: SceneCtx): void {
     ctx.globalAlpha = ap * vp;
     setFont(ctx, Math.max(LABEL_FLOOR, 34), 600);
     ctx.fillStyle = PALETTE.inkSoft;
-    const subLines = wrapText(ctx, realValues[i], w - 64, 34, 600);
+    // RESIDUAL R2 (the 935s graze): the items-mode sub wraps at w-64 — the
+    // widest line ran to the presenter's far-hand envelope. The wrap
+    // narrows one step (w-96: three clean lines, the card's own air)
+    // so the ink ends before the presented card's edge band.
+    const subLines = wrapText(ctx, realValues[i], w - 96, 34, 600);
     subLines.slice(0, 3).forEach((ln, li) => {
-      ctx.fillText(ln, x + w / 2, y + 110 + li * 44, w - 64);
+      ctx.fillText(ln, x + w / 2, y + 110 + li * 44, w - 96);
     });
     // U-16: the reading-text rect measures the ACTUAL lines (not the full
     // column) — the host's palm rests on this card's right edge by design
     // (the contact verb), and the hand-vs-text pass arbitrates against the
     // real ink, not empty column width.
-    const subW = Math.max(...subLines.slice(0, 3).map((ln) => ctx.measureText(ln).width), 1);
-    registerText(`trio:sub:${names[i]}`, x + w / 2 - subW / 2, y + 78, subW, 40 + Math.min(2, subLines.length - 1) * 44);
+    // RESIDUAL R2 (per-line honest rects): the block rect carried the
+    // widest line's width across every line's y-band — a shorter line's
+    // empty right end registered as reading text. Line 0 keeps the base id
+    // (the declared-contact grammar holds); lines 1+ register their own
+    // measured bands. Strictly smaller rects — the other gates sharpen.
+    subLines.slice(0, 3).forEach((ln, li) => {
+      const lw = Math.max(ctx.measureText(ln).width, 1);
+      if (li === 0) {
+        registerText(`trio:sub:${names[i]}`, x + w / 2 - lw / 2, y + 78, lw, 44);
+      } else {
+        registerText(`trio:sub:${names[i]}:l${li}`, x + w / 2 - lw / 2, y + 78 + li * 44, lw, 44);
+      }
+    });
     if (!useItems) {
       // legacy survey beat: the real first→latest reading at the card foot
       ctx.globalAlpha = ap * vp;

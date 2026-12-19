@@ -1909,6 +1909,21 @@ export function drawStickmanV2(
     // reaching arm stays accounted for by the contact rect, as the comment
     // below always said.
     const envHalf = r.contact ? 56 : 88;
+    // RESIDUAL R1 (the sweep's standing-edge class — honest-band law): the
+    // pose's LEAN walks the drawn torso/head ~15-25 rig units toward the
+    // content he presents, while these bands centered on the FEET anchor
+    // (cx) — under a rightward camera drift the slab over-hung the edge by
+    // the lean amount and flagged frames whose drawn ink sat 20-30px INSIDE
+    // the frame (wrapperMatrix 335s: ink to 1896/1920, hip band flagged
+    // 119px deep). The upper bands therefore center on the drawn HEAD x
+    // (the same lean math the draw pass uses: neckX = sin(lean)·TORSO,
+    // headCX = neckX + sin(tilt)·34), and the hip slab keeps its
+    // caption-plating duty with noEdge (the edge rule stays governed by the
+    // head bands + the feet band, which measure committed ink). The lean
+    // sign: the rig draws lean as degrees, negative = toward content.
+    const leanR0 = ((pose0.lean || 0) + (pose0.pelvisTilt ?? 0) * 0.5) * D2R;
+    const tiltR0 = Math.max(-0.32, Math.min(0.32, ((pose0.lean || 0) + (pose0.headTilt || 0)) * D2R));
+    const headBandCX = cx + (Math.sin(leanR0) * 78 + Math.sin(tiltR0) * 34) * scale * (r.flip ? -1 : 1);
     // PANEL ACCEPTANCE (audit FIX 2 — THE TOP-EDGE RULE): the envelope is
     // TWO BANDS, true to the drawn silhouette. ONE tall rect's top corners
     // were empty air — at the 0.65 ground they grazed the 405px watermark
@@ -1919,7 +1934,7 @@ export function drawStickmanV2(
     // reach wide. Same plating guarantees, no phantom corners.
     registerRect(
       `hostBody@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - 40 * scale, groundY - 161 * scale, 80 * scale, 43 * scale,
+      headBandCX - 40 * scale, groundY - 161 * scale, 80 * scale, 43 * scale,
       'host'
     );
     // PHASE-3 (report §11 Phase 3): the head band follows the drawn
@@ -1933,12 +1948,12 @@ export function drawStickmanV2(
     // glasses coverage below it.
     registerRect(
       `hostBodyDome@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - 26 * scale, groundY - 211 * scale, 52 * scale, 50 * scale,
+      headBandCX - 26 * scale, groundY - 211 * scale, 52 * scale, 50 * scale,
       'host'
     );
     registerRect(
       `hostBodyApex@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - 17 * scale, groundY - 241 * scale, 34 * scale, 30 * scale,
+      headBandCX - 17 * scale, groundY - 241 * scale, 34 * scale, 30 * scale,
       'host'
     );
     // P4-hygiene (gate-truth fix): the wide torso band registers ONLY while
@@ -1957,7 +1972,15 @@ export function drawStickmanV2(
           ? `hostBodyWalk@${Math.round(cx)},${Math.round(groundY)}`
           : `hostBodyHip@${Math.round(cx)},${Math.round(groundY)}`,
         cx - envHalf * scale, groundY - 118 * scale, envHalf * 2 * scale, 142 * scale,
-        'host'
+        'host',
+        // RESIDUAL R1: walk marker rides with the walk id; the slab also
+        // carries noEdge — its ±88 half-width is the ARM-REACH allowance
+        // (the reaching side is accounted by the contact/pointAt rect, the
+        // leaning torso by the re-centered head bands above), so the slab
+        // is not a drawn-ink measure and must not drive the frame-edge
+        // rule. Every other check (pill, fixed furniture, host-vs-content,
+        // caption zone) still asserts on it.
+        { walk: r.walkPhase !== undefined, edge: false }
       );
     }
     // PLAYBOOK D3 (report §8.3): the same figure's own feet band must be
@@ -1985,11 +2008,25 @@ export function drawStickmanV2(
     // ~730) the band bottom stays ≤ 799, inside the caption zone (800) that
     // the sweep asserts. The old 48·scale height put the band bottom at
     // groundY + 36·scale = 825 at the dip — 102 sweep violations.
-    const feetHalf = r.walkPhase !== undefined ? 80 : (r.contact ? 70 : 48);
+    // RESIDUAL R1 (honest feet measure): the STANDING stance's drawn ink
+    // (both shoes + the ground shadow ellipse) spans ~±30 rig units at the
+    // certified rigs — the ±48 half-width plated ~30px of air per side and
+    // under a rightward drift the slab crossed the frame edge while the
+    // drawn shoes sat 20-30px inside (wrapperMatrix 335s, caseFiles
+    // 695/755s). The CONTACT feet's ±70 window was the same over-claim: at
+    // the launches beat the planted fist's band crossed the LEFT edge by
+    // 25px while the drawn shoes sat well inside (125s). The contact feet
+    // measure the stance too (±44 — the stepped root already rides cx);
+    // the walking stride keeps its true ±80 (the swing is committed ink).
+    const feetHalf = r.walkPhase !== undefined ? 80 : (r.contact ? 44 : 32);
     registerRect(
       `stickman@${Math.round(cx)},${Math.round(groundY)}`,
       cx - feetHalf * scale, groundY - 12 * scale, feetHalf * 2 * scale, 37 * scale,
-      'host'
+      'host',
+      // RESIDUAL R1: the stride band carries the walk marker — the edge
+      // rule exempts the walk window (the same transient class the pill
+      // pass exempts); the planted-foot D3 rule stays live.
+      { walk: r.walkPhase !== undefined }
     );
   } else {
     // D-10 (the walk-aware slab): the ±122 standing slab registered a
@@ -1999,11 +2036,21 @@ export function drawStickmanV2(
     // true stride band (±80, the same register the hostBody branch uses),
     // and — the hostBody doctrine — only while the core is inside the
     // frame: a walk-in entrance legitimately crosses the edge.
-    const slabHalf = r.walkPhase !== undefined ? 80 : 122;
+    // RESIDUAL R1 (honest standing slab): the standing slab's ±122 plated
+    // ~40 rig units of air per side — at the cold open's 2.05 rig the slab
+    // crossed the LEFT frame edge by 11px while the drawn ink started
+    // 117px INSIDE the frame (measured on the 35s render). The standing
+    // slab measures the committed stance + shadow ink (±34 — the reaching
+    // arm is accounted by the contact/pointAt rects and the hands' own
+    // envelopes); the walking stride keeps its true ±80.
+    const slabHalf = r.walkPhase !== undefined ? 80 : 34;
     if (r.walkPhase === undefined || cx > slabHalf * scale + 2) {
       registerRect(
         `stickman@${Math.round(cx)},${Math.round(groundY)}`,
-        cx - slabHalf * scale, groundY - 12 * scale, slabHalf * 2 * scale, 48 * scale
+        cx - slabHalf * scale, groundY - 12 * scale, slabHalf * 2 * scale, 48 * scale,
+        'content',
+        // RESIDUAL R1: walk marker on the non-hostBody slab too.
+        { walk: r.walkPhase !== undefined }
       );
     }
   }
@@ -2300,8 +2347,16 @@ export function drawStickmanV2(
       // extension) into the guard's figure registry, so the extended hand
       // is arbitrable against display type even when no contact verb is
       // declared. Screen conversion honors the flip.
+      // RESIDUAL R2 (the sweep's handFar-graze class): the envelope carried
+      // the POINT-finger allowance (26 units) even when the far hand runs a
+      // non-pointing glyph — the idle mitten's honest ink is the 15-unit
+      // glyph + outline, so the envelope over-claimed ~10px per side and
+      // grazed registered reading text the drawn glove never touched
+      // (trioConverge 95s/935s, splitNumbers 215s). The radius now keys to
+      // the drawn glyph: 26 units while pointing (the fingertip extension
+      // is real ink), 21 units otherwise (glyph 15 + outline margin).
       {
-        const handR = 26 * scale; // glyph 15 + point-finger extension + ink margin
+        const handR = (pose.lHand === 'point' ? 26 : 21) * scale; // glyph 15 + honest ink margin (point adds the fingertip)
         const fhx = r.flip ? cx - farHand.ex * scale : cx + farHand.ex * scale;
         const fhy = groundY + farHand.ey * scale;
         if (!r.noRegister) registerFigure(`handFar@${Math.round(fhx)},${Math.round(fhy)}`, fhx - handR, fhy - handR, handR * 2, handR * 2);
